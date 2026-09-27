@@ -8,30 +8,24 @@ struct RidesView: View {
     }
 
     var body: some View {
-        Group {
+        List {
+            title
+                .kestrelListRow()
+            section(.sortie, title: "Sorties", subtitle: "Recorded manually")
+            section(.auto, title: "Auto-detected", subtitle: "Bike connected and moving")
+        }
+        .listStyle(.plain)
+        .scrollContentBackground(.hidden)
+        .overlay {
             if rides.isEmpty {
-                VStack(spacing: 0) {
-                    title
-                        .padding(.horizontal, 16)
-                    ContentUnavailableView(
-                        "Your rides appear here",
-                        systemImage: "road.lanes",
-                        description: Text("Just ride; Kestrel records automatically.")
-                    )
-                    .foregroundStyle(Color.bone, Color.boneSecondary)
-                }
-            } else {
-                List {
-                    title
-                        .kestrelListRow()
-                    section(.sortie, title: "Sorties", subtitle: "Recorded manually")
-                    section(.auto, title: "Auto-detected", subtitle: "Bike connected and moving")
-                }
-                .listStyle(.plain)
-                .scrollContentBackground(.hidden)
+                ContentUnavailableView(
+                    "Your rides appear here",
+                    systemImage: "road.lanes",
+                    description: Text("Just ride; Kestrel records automatically.")
+                )
+                .foregroundStyle(Color.bone, Color.boneSecondary)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(Color.background)
     }
 
