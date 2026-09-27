@@ -160,7 +160,7 @@ All screens: black background, content in borderless boxes, Bone text, red only 
 
 ### 3.1 Tab bar
 
-System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Places, Settings**, plus **Navigate** as the separated round search tab on the right. Selected tab tints Bone. It minimises on scroll. While a ride records and its screen is minimised, a bottom accessory above it reads "Recording · 12:41"; tapping it reopens the ride screen (3.4).
+System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings**, plus **Navigate** as the separated round search tab on the right. Places lives inside Navigate (3.8), not as its own tab. Selected tab tints Bone. It minimises on scroll. While a ride records and its screen is minimised, a bottom accessory above it reads "Recording · 12:41"; tapping it reopens the ride screen (3.4).
 
 ### 3.2 Setup flow (first launch only)
 
@@ -181,7 +181,7 @@ The Home tab always shows this layout. It is a bento grid of big boxes in differ
   - Rides 21 (square)
   - Top speed 74 km/h (square, glow from the top-left)
   - Time ridden 13h 57m (wide)
-- **PINNED:** a section title on the background with a chevron; tapping it goes to Places. Below it:
+- **PINNED:** a section title on the background with a chevron; tapping it goes to Navigate, where Places lives. Below it:
   - A wide Parked box with the `motorcycle` symbol, the place name "Balaji Nagar" and "Parked · 2 hr".
   - Home and Work beside it as two stacked half-height boxes.
 - **Start sortie** light box at the very bottom: "START SORTIE" in Panchang, the subline "Record manually. Everyday rides are detected on their own." and a play symbol.
@@ -195,21 +195,22 @@ A full-screen cover with no tab bar.
 - **Opens:** automatically the first time the bike moves after connecting (auto-detected ride), or when a sortie is confirmed from Home.
 - **Stays open:** through stops such as traffic lights.
 - **Ends:** an auto-detected ride ends when the bike disconnects, or with the end slider; it does not restart until the next connection. A sortie ends only with the end slider.
+- **Short rides that end on disconnect:** an auto-detected ride under 100 m that ends because the bike disconnected is held rather than saved or dropped. The next time the app is open and in the foreground, an alert asks: "Your 40 m ride from 8:46 PM ended when your bike disconnected. Save it anyway or discard it?" The options are **Save anyway**, **Discard ride** and **Decide later**. Decide later asks again the next time the app opens.
 
 Layout, top to bottom, all on one screen:
 - **Header:**
   - A round minimise button (`chevron.down`) that returns to the tabs and shows the bottom accessory.
   - "Ride detected" or "Sortie", with "Recording since 8:46" below it.
   - Status text on the right.
-- **Speedometer:** a glow box (glow from the top) filling the remaining height. It holds the semi-digital dial (DESIGN.md 10, Gauges) with the live speed, e.g. 48, in the centre and "km/h" below it. The glow follows the speed. Unknown speed shows "—".
+- **Speedometer:** a glow box (glow from the bottom-leading corner) filling the remaining height. The live speed, e.g. 48, sits top-left with "km/h" beside it, above a rising bar ramp from 0 to 140 km/h (DESIGN.md 10, Gauges). The glow follows the speed. Unknown speed shows "—".
 - **RPM and Gear:**
   - A wide RPM box: 5200 in Panchang with a linear gauge to 10,000.
   - A square Gear box: 3 (N in neutral).
 - **Navigate, Time and Distance:**
   - A square **Navigate** light box with a large `location.fill` arrow and the label "Navigate".
-  - Beside it, two half-height boxes: **Time** 12:41 and **Distance** 5.2 km.
+  - Beside it, two half-height boxes: **Time** 12:41 and **Distance** 5.2 km (metres under 1 km, e.g. 340 m).
   - A heart-rate box is added only when an Apple Watch is connected.
-- **Slide to end ride:** a full-width slide-to-confirm control at the very bottom.
+- **Slide to end ride:** a full-width slide-to-confirm control at the very bottom. The slide opens a confirmation dialog, "End this ride?", with **End ride** or cancel. If the ride is under 100 m, the dialog is "Short ride" instead: "This ride covered 40 m, under 100 m. Save it anyway or discard it?", with **Save anyway** and **Discard ride**.
 
 ### 3.5 Lifetime stats (from the Home lifetime box)
 
@@ -231,9 +232,10 @@ Dark boxes: total distance, total rides (split sorties / auto), total time, aver
 - **Chart** dark box: segmented control Speed / RPM / Lean / Heart / Gears, one Swift Charts line in Bone, a vertical scrubber that moves a marker on the map.
 - Toolbar menu: Rename, Share as image, Export GPX, Delete.
 
-### 3.8 Places
+### 3.8 Places (inside Navigate)
 
-- Title "PLACES" in Panchang.
+Places is part of the Navigate tab, not a tab of its own. Its content sits in Navigate's search sheet below the search field and shortcuts (3.11).
+- Section title "PLACES" in Panchang.
 - **Map** dark box with all places as Bone SF Symbol markers (parked uses `motorcycle`).
 - **Parked** glow box: "Parked · saved automatically · 2 hr ago", "Balaji Nagar", **Go** light button (walking directions).
 - **Pinned** rows, each a dark box: label and name (Home, Work, any custom pin), **Go** chip button (starts navigation). Swipe to rename or delete; drag to reorder.

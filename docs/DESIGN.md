@@ -105,6 +105,7 @@ Actions that are consequential or easy to trigger by accident (start sortie, end
 - Track colour: `Box` on dark surfaces, `Ink` inside a light box.
 - Confirms when released past 90% of the track. Otherwise it springs back (`.bouncy`, or a plain ease-out with Reduce Motion).
 - Haptics are listed in section 8. VoiceOver exposes it as a button with a named action that confirms directly.
+- End ride asks again after the slide with a confirmation dialog ("End this ride?"). If the ride is under 100 m, the same dialog becomes "Short ride" and offers **Save anyway** or **Discard ride** instead.
 - Start sortie: tapping the light box expands it downward to reveal the slider, and the play symbol turns into `xmark` to collapse it.
 
 ### Glow recipe
@@ -140,7 +141,7 @@ SpeedReadout().kestrelBox(glow: .top)
 StatsRow().kestrelBox()
 ```
 
-Glow placement: `.top` for hero numbers, `.topLeading` for stat tiles, `.leading` for list rows, `.bottom` for the bike photo. Opacity range 0.28–0.45; larger boxes use lower opacity.
+Glow placement: `.top` for hero numbers, `.bottomLeading` for the ride speedometer (where its bars start), `.topLeading` for stat tiles, `.leading` for list rows, `.bottom` for the bike photo. Opacity range 0.28–0.45; larger boxes use lower opacity.
 
 **Speed-driven glow:** the ride screen's speedometer box passes `glowIntensity` so its glow follows the live speed, faint at standstill and reaching the 0.45 ceiling near 140 km/h. Opacity never exceeds 0.45. This is the only glow that changes, and it only moves with the data (never loops).
 
@@ -207,7 +208,7 @@ The only non-symbol images in the app are the app icon and the rider's own bike 
 - Glass comes from the system: tab bar, toolbars, navigation bars, sheets, menus and search are left to iOS 26 defaults.
 - Add `.glassEffect()` only to controls that float over a map (navigation banner, map buttons), grouped in a `GlassEffectContainer`.
 - Never glass on content boxes, never glass on glass.
-- Tab bar: Home, Rides, Places, Settings, plus Navigate as the separated search tab (`Tab(role: .search)`). It minimises on scroll (`.tabBarMinimizeBehavior(.onScrollDown)`), and the ride-recording status sits in `.tabViewBottomAccessory`.
+- Tab bar: Home, Rides, Settings, plus Navigate as the separated search tab on the right (`Tab(role: .search)`). Places is not a tab; it lives inside Navigate. It minimises on scroll (`.tabBarMinimizeBehavior(.onScrollDown)`), and the ride-recording status sits in `.tabViewBottomAccessory`.
 - An active ride is shown as a full-screen cover (`.fullScreenCover`) with no tab bar. Its minimise button returns to the tabs, where the bottom accessory ("Recording · 12:41") reopens it. The accessory uses `tabViewBottomAccessory(isEnabled:)`, which needs iOS 26.1.
 
 ---
@@ -230,8 +231,9 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 | Long-press recognised on map | `.impact(weight: .light)` |
 | Go / start navigation | `.impact(flexibility: .rigid)` |
 | Dragging a slide-to-confirm knob | Soft `.impact` taps at 12 steps along the track, rising from 0.3 to 1.0 intensity (Arc-style ramp); none while dragging back |
-| Start sortie | `.start` |
-| End sortie or ride | `.stop` |
+| Slide completed (released past the threshold) | One small hard tap: `.impact(flexibility: .rigid, intensity: 0.8)` |
+| Start sortie | `.start`, when the sortie actually starts |
+| End sortie or ride | `.stop`, when the ride actually ends (after the confirmation dialog) |
 | Ride saved | `.success` |
 | Arrived at destination | `.success` |
 | Bike connected | **Signature "ignition" pattern** (Core Haptics): two short sharp taps, then a brief low rumble |
@@ -249,7 +251,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 
 - Use system springs: `.smooth` for layout changes, `.snappy` for toggles and selection, `.bouncy` sparingly (pin drop, ride saved).
 - Numbers that change live (speed, RPM) use `.contentTransition(.numericText())`.
-- Live gauges (speedometer arc and marker, RPM bar) animate between readings with `.smooth(duration: 0.35)`, which retargets smoothly as new samples arrive.
+- Live gauges (speedometer bar fill, RPM bar) animate between readings with `.smooth(duration: 0.35)`, which retargets smoothly as new samples arrive.
 - Respect Reduce Motion: replace movement with cross-fades.
 - No looping or ambient animations. The glow is static, except the speedometer glow, which follows speed (see 3).
 
@@ -265,10 +267,11 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 - Apple Maps' legal attribution must remain visible; floating controls never cover it.
 
 **Gauges:**
-- **Speedometer:** a semi-digital dial for 0–140 km/h (the RTR 200 4V never goes much past 130).
-  - A 270° arc open at the bottom, with a `BoxRaised` track, a Bone fill up to the current speed and a Bone marker at its tip.
-  - Tick marks every 10 km/h (BoneTertiary) and every 20 km/h (BoneSecondary), with SF Pro caption labels every 20 km/h.
-  - The hero number and "km/h" sit in the centre. Unknown speed shows "—" and hides the marker.
+- **Speedometer:** a semi-digital readout for 0–140 km/h (the RTR 200 4V never goes much past 130). Nothing in it is centred.
+  - The hero number sits top-left with "km/h" beside it in BoneSecondary. Unknown speed shows "—".
+  - A ramp of 29 rounded bars (one per 5 km/h, rising left to right) fills the rest of the box.
+  - Unlit bars are `BoxRaised`. Lit bars are Bone, revealed by a leading mask whose width follows speed continuously, so the fill tip moves smoothly through each bar.
+  - SF Pro caption labels in BoneTertiary every 20 km/h, kept inside the box edges.
 - **RPM:** the number in a wide stat box, with a system `Gauge` (`.accessoryLinearCapacity`, Bone tint) from 0 to 10,000 RPM.
 - The speedometer and the slide-to-confirm control are the only hand-drawn controls. Everything else stays native.
 
