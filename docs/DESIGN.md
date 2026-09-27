@@ -41,7 +41,7 @@ Define each as a colour asset in `Assets.xcassets` and use it by name. Never har
 ### Rules
 
 - **Text is always Bone** on dark surfaces and **Ink** on Bone boxes. Never pure white, never red, never grey hex values.
-- **Red is only a glow.** No red text, icons, buttons, borders, chart lines, badges or map pins.
+- **Red is only a glow.** No red text, icons, buttons, borders, chart lines, badges or map pins. The one exception is the tachometer's faded redline marker on the ride screen (see 10, Gauges).
 - **At most two glowing boxes per screen.** The glow marks what matters most on that screen (live speed, top speed, sorties, the bike itself). The one exception is the Rides list, where every sortie row glows (from the leading edge) to set sorties apart from auto-detected rides.
 - System-drawn parts (toggle knobs, keyboard, alerts, share sheet, the blue user-location dot on maps) stay as iOS draws them. Don't fight them.
 - Toggles use the system default tint.
@@ -105,7 +105,11 @@ Actions that are consequential or easy to trigger by accident (start sortie, end
 - Track colour: `Box` on dark surfaces, `Ink` inside a light box.
 - Confirms when released past 90% of the track. Otherwise it springs back (`.bouncy`, or a plain ease-out with Reduce Motion).
 - Haptics are listed in section 8. VoiceOver exposes it as a button with a named action that confirms directly.
-- End ride asks again after the slide with a confirmation dialog ("End this ride?"). If the ride is under 100 m, the same dialog becomes "Short ride" and offers **Save anyway** or **Discard ride** instead.
+- **End ride:** completing the slide does not end the ride. The slider turns into an inline confirmation panel in its place (`EndRideConfirmation`), a light box that grows up from the bottom while the speedometer box above shrinks.
+  - It has a Panchang uppercase title, an InkSecondary message and two capsule buttons side by side: the secondary on the left (`.kestrelInkSubtle`: Ink at 10% with Ink text) and the primary on the right (`.kestrelInk`: Ink fill with Bone text).
+  - Normal ride: "End this ride?", "Recording stops and the ride is saved to Rides.", **Keep riding** and **End ride**.
+  - Ride under 100 m: "Short ride", "This ride covered 40 m, under 100 m. Save it anyway or discard it?", **Discard** and **Save**, plus a plain **Keep riding** text button underneath.
+  - No system dialog is used here.
 - Start sortie: tapping the light box expands it downward to reveal the slider, and the play symbol turns into `xmark` to collapse it.
 
 ### Glow recipe
@@ -141,7 +145,7 @@ SpeedReadout().kestrelBox(glow: .top)
 StatsRow().kestrelBox()
 ```
 
-Glow placement: `.top` for hero numbers, `.bottomLeading` for the ride speedometer (where its bars start), `.topLeading` for stat tiles, `.leading` for list rows, `.bottom` for the bike photo. Opacity range 0.28–0.45; larger boxes use lower opacity.
+Glow placement: `.top` for hero numbers, `.bottomLeading` for the ride speedometer box, `.topLeading` for stat tiles, `.leading` for list rows, `.bottom` for the bike photo. Opacity range 0.28–0.45; larger boxes use lower opacity.
 
 **Speed-driven glow:** the ride screen's speedometer box passes `glowIntensity` so its glow follows the live speed, faint at standstill and reaching the 0.45 ceiling near 140 km/h. Opacity never exceeds 0.45. This is the only glow that changes, and it only moves with the data (never loops).
 
@@ -251,7 +255,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 
 - Use system springs: `.smooth` for layout changes, `.snappy` for toggles and selection, `.bouncy` sparingly (pin drop, ride saved).
 - Numbers that change live (speed, RPM) use `.contentTransition(.numericText())`.
-- Live gauges (speedometer bar fill, RPM bar) animate between readings with `.smooth(duration: 0.35)`, which retargets smoothly as new samples arrive.
+- Live gauges (the tachometer fill) animate between readings with `.smooth(duration: 0.35)`, which retargets smoothly as new samples arrive.
 - Respect Reduce Motion: replace movement with cross-fades.
 - No looping or ambient animations. The glow is static, except the speedometer glow, which follows speed (see 3).
 
@@ -267,13 +271,13 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 - Apple Maps' legal attribution must remain visible; floating controls never cover it.
 
 **Gauges:**
-- **Speedometer:** a semi-digital readout for 0–140 km/h (the RTR 200 4V never goes much past 130). Nothing in it is centred.
-  - The hero number sits top-left with "km/h" beside it in BoneSecondary. Unknown speed shows "—".
-  - A ramp of 29 rounded bars (one per 5 km/h, rising left to right) fills the rest of the box.
-  - Unlit bars are `BoxRaised`. Lit bars are Bone, revealed by a leading mask whose width follows speed continuously, so the fill tip moves smoothly through each bar.
-  - SF Pro caption labels in BoneTertiary every 20 km/h, kept inside the box edges.
-- **RPM:** the number in a wide stat box, with a system `Gauge` (`.accessoryLinearCapacity`, Bone tint) from 0 to 10,000 RPM.
-- The speedometer and the slide-to-confirm control are the only hand-drawn controls. Everything else stays native.
+- **Speedometer box:** the speed plus a tachometer, grouped and roughly centred vertically in the box.
+  - **Speed:** the hero number sits left-aligned directly above the tachometer, with "km/h" beside it in BoneSecondary. Unknown speed shows "—".
+  - **Tachometer:** 25 equal-height bars, one per 500 rpm from 0 to 12,000 rpm, slanted to the right about 14° like the bike's own cluster. Unlit bars are `BoxRaised`. Lit bars are Bone, revealed by a mask with the same slant whose edge follows RPM continuously.
+  - **Redline:** a thin line under the bars from 9,000 to 12,000 rpm in `KestrelRed`. It fades in from transparent at 9,000 to solid at 10,000, because the exact redline (9k or 10k) is unknown.
+  - **Labels:** SF Pro caption labels every 2,000 rpm (0 to 12, in thousands) in BoneTertiary, kept inside the box edges.
+- **RPM box:** a plain wide stat box with the number and the title "RPM", with no gauge.
+- The tachometer, the slide-to-confirm control and the end-ride confirmation panel are the only hand-built controls. Everything else stays native.
 
 **Charts (Swift Charts):**
 - Lines in Bone, 2 pt. Grid lines BoneSecondary at 20% opacity. No fills under lines, no red.

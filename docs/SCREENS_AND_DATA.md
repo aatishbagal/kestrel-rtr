@@ -202,15 +202,17 @@ Layout, top to bottom, all on one screen:
   - A round minimise button (`chevron.down`) that returns to the tabs and shows the bottom accessory.
   - "Ride detected" or "Sortie", with "Recording since 8:46" below it.
   - Status text on the right.
-- **Speedometer:** a glow box (glow from the bottom-leading corner) filling the remaining height. The live speed, e.g. 48, sits top-left with "km/h" beside it, above a rising bar ramp from 0 to 140 km/h (DESIGN.md 10, Gauges). The glow follows the speed. Unknown speed shows "—".
+- **Speedometer:** a glow box (glow from the bottom-leading corner) filling the remaining height. The live speed, e.g. 48, sits left-aligned with "km/h" beside it, directly above a slanted-bar tachometer from 0 to 12,000 rpm with a faded redline from 9k to 10k (DESIGN.md 10, Gauges). The group is roughly centred vertically. The glow follows the speed. Unknown speed shows "—".
 - **RPM and Gear:**
-  - A wide RPM box: 5200 in Panchang with a linear gauge to 10,000.
+  - A wide RPM box: 5200 in Panchang, number only.
   - A square Gear box: 3 (N in neutral).
 - **Navigate, Time and Distance:**
   - A square **Navigate** light box with a large `location.fill` arrow and the label "Navigate".
   - Beside it, two half-height boxes: **Time** 12:41 and **Distance** 5.2 km (metres under 1 km, e.g. 340 m).
   - A heart-rate box is added only when an Apple Watch is connected.
-- **Slide to end ride:** a full-width slide-to-confirm control at the very bottom. The slide opens a confirmation dialog, "End this ride?", with **End ride** or cancel. If the ride is under 100 m, the dialog is "Short ride" instead: "This ride covered 40 m, under 100 m. Save it anyway or discard it?", with **Save anyway** and **Discard ride**.
+- **Slide to end ride:** a full-width slide-to-confirm control at the very bottom. Completing the slide turns it into an inline light confirmation panel in the same place (DESIGN.md 3, Slide to confirm).
+  - "End this ride?" offers **Keep riding** and **End ride**.
+  - A ride under 100 m gets "Short ride: this ride covered 40 m, under 100 m. Save it anyway or discard it?" with **Discard**, **Save** and a **Keep riding** text button.
 
 ### 3.5 Lifetime stats (from the Home lifetime box)
 
