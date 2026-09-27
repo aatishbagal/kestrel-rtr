@@ -77,6 +77,19 @@ struct KestrelDarkButtonStyle: ButtonStyle {
     }
 }
 
+struct KestrelInkButtonStyle: ButtonStyle {
+    var isProminent = true
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .kestrelCapsule(
+                fill: isProminent ? .ink : .ink.opacity(0.1),
+                text: isProminent ? .bone : .ink,
+                isPressed: configuration.isPressed
+            )
+    }
+}
+
 struct KestrelLightBoxButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -91,6 +104,11 @@ extension ButtonStyle where Self == KestrelLightButtonStyle {
 
 extension ButtonStyle where Self == KestrelDarkButtonStyle {
     static var kestrelDark: KestrelDarkButtonStyle { KestrelDarkButtonStyle() }
+}
+
+extension ButtonStyle where Self == KestrelInkButtonStyle {
+    static var kestrelInk: KestrelInkButtonStyle { KestrelInkButtonStyle() }
+    static var kestrelInkSubtle: KestrelInkButtonStyle { KestrelInkButtonStyle(isProminent: false) }
 }
 
 extension ButtonStyle where Self == KestrelLightBoxButtonStyle {
