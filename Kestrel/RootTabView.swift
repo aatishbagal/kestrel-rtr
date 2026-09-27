@@ -16,7 +16,7 @@ struct RootTabView: View {
                 HomeView(service: bikeService) { selection = $0 }
             }
             Tab("Rides", systemImage: "road.lanes", value: .rides) {
-                RidesPlaceholderView()
+                RidesView()
             }
             Tab("Places", systemImage: "mappin.and.ellipse", value: .places) {
                 PlacesPlaceholderView()
