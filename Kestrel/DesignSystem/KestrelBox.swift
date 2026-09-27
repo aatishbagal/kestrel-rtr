@@ -53,18 +53,52 @@ private struct KestrelBoxModifier: ViewModifier {
 struct KestrelLightButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.kestrelLabelEmphasized)
+            .kestrelCapsule(fill: .bone, text: .ink, isPressed: configuration.isPressed)
+    }
+}
+
+struct KestrelDarkButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .kestrelCapsule(fill: .box, text: .bone, isPressed: configuration.isPressed)
+    }
+}
+
+struct KestrelLightBoxButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: KestrelRadius.box, style: .continuous)
+        configuration.label
             .foregroundStyle(Color.ink)
-            .padding(.horizontal, 16)
-            .frame(maxWidth: .infinity, minHeight: 54)
-            .background(Color.bone, in: Capsule())
-            .contentShape(Capsule())
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.bone, in: shape)
+            .contentShape(shape)
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }
 
 extension ButtonStyle where Self == KestrelLightButtonStyle {
     static var kestrelLight: KestrelLightButtonStyle { KestrelLightButtonStyle() }
+}
+
+extension ButtonStyle where Self == KestrelDarkButtonStyle {
+    static var kestrelDark: KestrelDarkButtonStyle { KestrelDarkButtonStyle() }
+}
+
+extension ButtonStyle where Self == KestrelLightBoxButtonStyle {
+    static var kestrelLightBox: KestrelLightBoxButtonStyle { KestrelLightBoxButtonStyle() }
+}
+
+private extension View {
+    func kestrelCapsule(fill: Color, text: Color, isPressed: Bool) -> some View {
+        font(.kestrelLabelEmphasized)
+            .foregroundStyle(text)
+            .padding(.horizontal, 16)
+            .frame(maxWidth: .infinity, minHeight: 54)
+            .background(fill, in: Capsule())
+            .contentShape(Capsule())
+            .opacity(isPressed ? 0.7 : 1)
+    }
 }
 
 #Preview {
@@ -109,8 +143,12 @@ extension ButtonStyle where Self == KestrelLightButtonStyle {
             }
             .kestrelBox(glow: .leading, cornerRadius: KestrelRadius.listRow)
 
-            Button("Navigate") {}
-                .buttonStyle(.kestrelLight)
+            HStack(spacing: 12) {
+                Button("Navigate") {}
+                    .buttonStyle(.kestrelLight)
+                Button("End ride") {}
+                    .buttonStyle(.kestrelDark)
+            }
         }
         .padding(16)
     }

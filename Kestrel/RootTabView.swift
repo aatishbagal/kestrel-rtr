@@ -1,3 +1,4 @@
+import BikeKit
 import SwiftUI
 
 struct RootTabView: View {
@@ -5,12 +6,14 @@ struct RootTabView: View {
         case home, rides, places, settings, navigate
     }
 
+    let bikeService: any BikeService
+
     @State private var selection = Destination.home
 
     var body: some View {
         TabView(selection: $selection) {
             Tab("Home", systemImage: "house", value: .home) {
-                HomePlaceholderView()
+                HomeView(service: bikeService) { selection = $0 }
             }
             Tab("Rides", systemImage: "road.lanes", value: .rides) {
                 RidesPlaceholderView()
@@ -30,6 +33,6 @@ struct RootTabView: View {
 }
 
 #Preview {
-    RootTabView()
+    RootTabView(bikeService: MockBikeService())
         .preferredColorScheme(.dark)
 }

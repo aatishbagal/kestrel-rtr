@@ -7,7 +7,7 @@ struct KestrelApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootTabView()
+            RootTabView(bikeService: bikeService)
                 .preferredColorScheme(.dark)
                 .task {
                     bikeService.start()
