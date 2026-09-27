@@ -58,7 +58,7 @@ struct HomeParkedContent: View {
     // Placeholder places until the Places data model lands in milestone 6.
     private var pinned: some View {
         Button {
-            openTab(.places)
+            openTab(.navigate)
         } label: {
             VStack(alignment: .leading, spacing: BentoGrid.spacing) {
                 SectionTitle(title: "Pinned")
@@ -117,7 +117,7 @@ struct HomeParkedContent: View {
             .accessibilityHint(isSortieExpanded ? "Hides the start slider" : "Shows a slider to confirm")
 
             if isSortieExpanded {
-                SlideToConfirm(title: "Slide to start", systemImage: "play.fill", appearance: .onLight, completionFeedback: .start) {
+                SlideToConfirm(title: "Slide to start", systemImage: "play.fill", appearance: .onLight) {
                     isSortieExpanded = false
                     startSortie()
                 }

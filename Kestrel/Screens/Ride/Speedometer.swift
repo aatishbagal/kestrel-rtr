@@ -5,9 +5,6 @@ struct Speedometer: View {
 
     static let maxSpeedKmh = 140.0
 
-    private static let sweep = 0.75
-    private static let startAngle = Angle.degrees(135)
-
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var fraction: Double {
@@ -15,82 +12,100 @@ struct Speedometer: View {
     }
 
     var body: some View {
-        GeometryReader { proxy in
-            let diameter = min(proxy.size.width, proxy.size.height * 1.12)
-            let lineWidth = diameter * 0.045
-            let inset = lineWidth * 0.95
-
-            ZStack {
-                arc(to: 1, inset: inset)
-                    .stroke(Color.boxRaised, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                arc(to: fraction, inset: inset)
-                    .stroke(Color.bone, style: StrokeStyle(lineWidth: lineWidth, lineCap: .round))
-                ticks(radius: diameter / 2 - inset, lineWidth: lineWidth)
-                marker(radius: diameter / 2 - inset, size: inset * 2)
-                readout(diameter: diameter)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(speedKmh.map(String.init) ?? "—")
+                    .font(.kestrelHeroNumber)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(speedKmh ?? 0)))
+                    .animation(.snappy, value: speedKmh)
+                Text("km/h")
+                    .font(.kestrelMeta)
+                    .foregroundStyle(Color.boneSecondary)
             }
-            .frame(width: diameter, height: diameter)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: fraction)
+
+            SpeedRamp(fraction: fraction)
+                .padding(.top, 16)
+                .frame(maxHeight: .infinity)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: fraction)
         }
+        .frame(maxHeight: .infinity, alignment: .topLeading)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Speed")
         .accessibilityValue(speedKmh.map { "\($0) kilometres per hour" } ?? "Unavailable")
     }
+}
 
-    private func arc(to value: Double, inset: CGFloat) -> some Shape {
-        Circle()
-            .inset(by: inset)
-            .trim(from: 0, to: Self.sweep * value)
-            .rotation(Self.startAngle)
-    }
+private struct SpeedRamp: View {
+    let fraction: Double
 
-    private func ticks(radius: CGFloat, lineWidth: CGFloat) -> some View {
-        Canvas { context, size in
-            let center = CGPoint(x: size.width / 2, y: size.height / 2)
-            let outer = radius - lineWidth * 1.3
-            for kmh in stride(from: 0, through: Int(Self.maxSpeedKmh), by: 10) {
-                let isMajor = kmh % 20 == 0
-                let angle = Self.startAngle.radians + Double(kmh) / Self.maxSpeedKmh * Self.sweep * 2 * .pi
-                let direction = CGPoint(x: cos(angle), y: sin(angle))
-                let inner = outer - (isMajor ? lineWidth * 1.1 : lineWidth * 0.6)
-                var tick = Path()
-                tick.move(to: CGPoint(x: center.x + direction.x * inner, y: center.y + direction.y * inner))
-                tick.addLine(to: CGPoint(x: center.x + direction.x * outer, y: center.y + direction.y * outer))
-                context.stroke(tick, with: .color(isMajor ? Color.boneSecondary : Color.boneTertiary), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                if isMajor {
-                    let labelRadius = inner - lineWidth * 1.1
-                    let label = Text("\(kmh)").font(.kestrelCaption).foregroundStyle(Color.boneTertiary)
-                    context.draw(label, at: CGPoint(x: center.x + direction.x * labelRadius, y: center.y + direction.y * labelRadius))
+    private static let stepKmh = 5
+    private static let labelStepKmh = 20
+    private static let labelHeight: CGFloat = 18
+
+    var body: some View {
+        GeometryReader { proxy in
+            let bars = RampBars(count: Int(Speedometer.maxSpeedKmh) / Self.stepKmh + 1)
+            let barsHeight = proxy.size.height - Self.labelHeight
+
+            VStack(spacing: 0) {
+                ZStack(alignment: .leading) {
+                    bars.fill(Color.boxRaised)
+                    bars.fill(Color.bone)
+                        .mask(alignment: .leading) {
+                            Rectangle()
+                                .frame(width: proxy.size.width * fraction)
+                        }
                 }
+                .frame(height: barsHeight)
+
+                Canvas { context, size in
+                    for kmh in stride(from: 0, through: Int(Speedometer.maxSpeedKmh), by: Self.labelStepKmh) {
+                        let x = bars.centerX(ofBar: kmh / Self.stepKmh, width: size.width)
+                        let label = context.resolve(Text("\(kmh)").font(.kestrelCaption).foregroundStyle(Color.boneTertiary))
+                        let halfWidth = label.measure(in: size).width / 2
+                        let clampedX = min(max(x, halfWidth), size.width - halfWidth)
+                        context.draw(label, at: CGPoint(x: clampedX, y: size.height / 2))
+                    }
+                }
+                .frame(height: Self.labelHeight)
             }
         }
         .accessibilityHidden(true)
     }
+}
 
-    private func marker(radius: CGFloat, size: CGFloat) -> some View {
-        Circle()
-            .fill(Color.bone)
-            .frame(width: size, height: size)
-            .offset(x: radius)
-            .rotationEffect(Self.startAngle + .degrees(360 * Self.sweep * fraction))
-            .opacity(speedKmh == nil ? 0 : 1)
+private nonisolated struct RampBars: Shape {
+    let count: Int
+
+    private static let gapRatio = 0.55
+    private static let minimumHeightRatio = 0.16
+
+    func barWidth(in width: CGFloat) -> CGFloat {
+        width / (CGFloat(count) + CGFloat(count - 1) * Self.gapRatio)
     }
 
-    private func readout(diameter: CGFloat) -> some View {
-        VStack(spacing: 0) {
-            Text(speedKmh.map(String.init) ?? "—")
-                .font(.kestrelHeroNumber)
-                .lineLimit(1)
-                .minimumScaleFactor(0.4)
-                .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(speedKmh ?? 0)))
-                .animation(.snappy, value: speedKmh)
-            Text("km/h")
-                .font(.kestrelMeta)
-                .foregroundStyle(Color.boneSecondary)
+    func centerX(ofBar index: Int, width: CGFloat) -> CGFloat {
+        let bar = barWidth(in: width)
+        return CGFloat(index) * bar * (1 + Self.gapRatio) + bar / 2
+    }
+
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let bar = barWidth(in: rect.width)
+        for index in 0..<count {
+            let progress = CGFloat(index) / CGFloat(count - 1)
+            let height = rect.height * (Self.minimumHeightRatio + (1 - Self.minimumHeightRatio) * progress)
+            let frame = CGRect(
+                x: rect.minX + CGFloat(index) * bar * (1 + Self.gapRatio),
+                y: rect.maxY - height,
+                width: bar,
+                height: height
+            )
+            path.addRoundedRect(in: frame, cornerSize: CGSize(width: bar / 2, height: bar / 2), style: .continuous)
         }
-        .frame(width: diameter * 0.58)
-        .offset(y: diameter * 0.04)
+        return path
     }
 }
 
@@ -98,7 +113,7 @@ struct Speedometer: View {
     VStack(spacing: 12) {
         Speedometer(speedKmh: 74)
             .frame(height: 320)
-            .kestrelBox(glow: .top)
+            .kestrelBox(glow: .bottomLeading)
         Speedometer(speedKmh: nil)
             .frame(height: 200)
             .kestrelBox()

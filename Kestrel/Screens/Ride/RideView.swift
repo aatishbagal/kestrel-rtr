@@ -5,6 +5,7 @@ struct RideView: View {
     let session: RideSession
 
     @State private var width: CGFloat = 370
+    @State private var isConfirmingEnd = false
 
     private var telemetry: BikeTelemetry? {
         session.status.telemetry
@@ -18,7 +19,7 @@ struct RideView: View {
 
             Speedometer(speedKmh: telemetry?.speedKmh)
                 .frame(maxHeight: .infinity)
-                .kestrelBox(glow: .top, glowIntensity: glowIntensity)
+                .kestrelBox(glow: .bottomLeading, glowIntensity: glowIntensity)
                 .animation(.smooth(duration: 0.6), value: glowIntensity)
 
             HStack(spacing: BentoGrid.spacing) {
@@ -45,20 +46,34 @@ struct RideView: View {
                 .frame(width: grid.unit, height: grid.unit)
 
                 VStack(spacing: BentoGrid.spacing) {
-                    // Both stand in until milestone 6 records rides: a UI-only stopwatch and no distance source.
+                    // Both stand in until milestone 6 records rides: a UI-only stopwatch and speed-integrated distance.
                     CompactStatBox(title: "Time") {
                         Text(session.activeRide?.startedAt ?? .now, style: .timer)
                     }
                     CompactStatBox(title: "Distance") {
-                        Text("—")
+                        Text(distanceText)
+                            .contentTransition(.numericText())
                     }
                 }
                 .frame(width: grid.span(2), height: grid.unit)
             }
 
             // Ends the on-screen ride only; nothing is recorded until milestone 6.
-            SlideToConfirm(title: "Slide to end ride", systemImage: "stop.fill", completionFeedback: .stop) {
-                session.endRide()
+            SlideToConfirm(title: "Slide to end ride", systemImage: "stop.fill") {
+                isConfirmingEnd = true
+            }
+            .confirmationDialog(endDialogTitle, isPresented: $isConfirmingEnd, titleVisibility: .visible) {
+                if session.isActiveRideShort {
+                    Button("Save anyway") { session.endRide() }
+                    Button("Discard ride", role: .destructive) { session.endRide() }
+                } else {
+                    Button("End ride", role: .destructive) { session.endRide() }
+                }
+                Button("Keep riding", role: .cancel) {}
+            } message: {
+                if session.isActiveRideShort {
+                    Text("This ride covered \(distanceText), under \(Int(RideSession.shortRideMetres)) m. Save it anyway or discard it?")
+                }
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -134,6 +149,14 @@ struct RideView: View {
         }
     }
 
+    private var endDialogTitle: String {
+        session.isActiveRideShort ? "Short ride" : "End this ride?"
+    }
+
+    private var distanceText: String {
+        session.activeRide?.formattedDistance ?? RideSession.ActiveRide.formattedDistance(0)
+    }
+
     private var rideTitle: String {
         session.activeRide?.kind == .sortie ? "Sortie" : "Ride detected"
     }
@@ -141,5 +164,20 @@ struct RideView: View {
     private var recordingSince: String {
         guard let startedAt = session.activeRide?.startedAt else { return "Recording" }
         return "Recording since \(startedAt.formatted(date: .omitted, time: .shortened))"
+    }
+}
+
+extension RideSession.ActiveRide {
+    var formattedDistance: String {
+        Self.formattedDistance(distanceMetres)
+    }
+
+    static func formattedDistance(_ metres: Double) -> String {
+        let measurement = Measurement(value: metres, unit: UnitLength.meters)
+        if metres < 1000 {
+            return measurement.formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
+        }
+        return measurement.converted(to: .kilometers)
+            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1))))
     }
 }

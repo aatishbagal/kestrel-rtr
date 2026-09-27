@@ -9,7 +9,6 @@ struct SlideToConfirm: View {
     let title: String
     let systemImage: String
     var appearance = Appearance.onDark
-    let completionFeedback: SensoryFeedback
     let action: () -> Void
 
     @State private var offset: CGFloat = 0
@@ -51,7 +50,7 @@ struct SlideToConfirm: View {
                 guard new > old, !isConfirmed else { return nil }
                 return .impact(flexibility: .soft, intensity: 0.3 + 0.7 * Double(new) / Double(Self.hapticSteps))
             }
-            .sensoryFeedback(completionFeedback, trigger: isConfirmed) { _, confirmed in confirmed }
+            .sensoryFeedback(.impact(flexibility: .rigid, intensity: 0.8), trigger: isConfirmed) { _, confirmed in confirmed }
         }
         .frame(height: Self.height)
         .accessibilityElement(children: .ignore)
@@ -98,8 +97,8 @@ struct SlideToConfirm: View {
 
 #Preview {
     VStack(spacing: 24) {
-        SlideToConfirm(title: "Slide to end ride", systemImage: "stop.fill", completionFeedback: .stop) {}
-        SlideToConfirm(title: "Slide to start", systemImage: "play.fill", appearance: .onLight, completionFeedback: .start) {}
+        SlideToConfirm(title: "Slide to end ride", systemImage: "stop.fill") {}
+        SlideToConfirm(title: "Slide to start", systemImage: "play.fill", appearance: .onLight) {}
             .kestrelLightBox()
     }
     .padding(16)
