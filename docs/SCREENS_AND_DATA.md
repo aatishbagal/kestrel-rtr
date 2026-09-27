@@ -1,0 +1,311 @@
+# Kestrel — Screens, Data and Features
+
+This document replaces the screenshots and mockups that can't be attached. It describes, in text:
+
+1. What the official TVS app shows (from the author's screenshots), with every data point.
+2. Kestrel's data model derived from it.
+3. Every Kestrel screen, box by box, as designed in the mockups.
+4. The feature list with phases.
+5. Reference material on the bike protocol.
+
+Visual rules (colours, fonts, box types, haptics) live in `DESIGN.md`. Architecture, stack and roadmap live in the project plan. Where anything here conflicts with `DESIGN.md`, `DESIGN.md` wins.
+
+Terms used below:
+- **Dark box**: `Box` fill (#1C1C1E), Bone text.
+- **Glow box**: dark box with a soft red (#D02830) radial glow inside.
+- **Light box**: Bone fill (#DAD8D4), black text; the main action on a screen.
+- **Chip**: small `BoxRaised` (#2C2C2E) tile inside a box.
+- **Panchang**: font for titles and big numbers. Everything else is SF Pro.
+
+---
+
+## 1. The official TVS app (reference only)
+
+The author's screenshots are of the official TVS app connected to their Apache RTR 200 4V. Kestrel does not copy its look, only learns what data exists.
+
+### 1.1 Screens seen
+
+**Home.** Header with a menu, the Apache logo, a bike selector, notifications bell and an SOS button. A red "TVS Racing / RTR 200" card showing *All Rides*: Total Rides 21, Distance 194.5 km, Top Speed 74 km/h. A large studio render of the bike. Four shortcut tiles: My Rides, My Tours, Ride Details, Last Parked. A "Continue using Bluetooth" connect card (the rider has to tap this every time; it never reconnects on its own). Bottom tabs: Home, Community, Shop.
+
+**My Rides.** "19 Rides". Each ride is a card: name ("Ride 07:04 PM", editable with a pencil), Share, Delete, and three columns: Date (23rd Sep), Distance (5.1 km), Duration (14 min 17 sec). Rides are recorded automatically.
+
+**My Tours.** "2 Tours". Same card layout: Tour 08:50 AM, 24th Sep, 10.3 km, 32 min 59 sec; Tour 07:31 PM, 7th Sep, 5.1 km, 13 min 5 sec. A Tour is a ride started manually with navigation ("Tour now").
+
+**Tour detail.** A MapmyIndia map with the route in black, start and end markers. Title, date and start time (24th September, 08:50 AM), Share, Delete. A distance banner (10.3 km) and duration (32m 59s). A dashboard panel: Max lean angle −19°, G-force 1.11 g, Top speed 74 km/h (circular gauge), Best 0–60 9.9 s, Max RPM 5000, Altitude (cut off in the screenshot).
+
+**Tour Analysis.** The map, then three stacked line charts over distance: Lean (°), RPM, Speed (km/h), with a vertical scrubber showing the value at the marker (e.g. 1°, 1750 RPM, 1 km/h at 0.0 km). Below: a *Gear shift pattern* chart with gears 1–5 on the x-axis and a Speed / RPM toggle (empty for this tour).
+
+**Ride Details, Overview tab** (lifetime). "Any plans for a tour? TOUR NOW" banner. Distance 194.5 km, Total rides 21, Total time 13:57:18. Dashboard panel: Avg speed 26 km/h, Top speed 74 km/h, Best 0–60 9.9 s, Lean angle 0°, G-force 0.0 g. Gear shift pattern chart in RPM mode: gear 2 ≈ 2,500, gear 3 ≈ 2,700, gear 4 ≈ 2,950 RPM. A "View past rides" button. A second tab, *Last Ride Info*.
+
+**Disclaimer text in the app:** lean angle, crash alert and g-force are calculated from the phone's sensors while connected to the vehicle.
+
+### 1.2 Data points, per ride
+
+| Data point | Example | Source | Confidence |
+| --- | --- | --- | --- |
+| Route | Map track, start and end markers | Phone GPS | Certain |
+| Name | "Ride 07:04 PM", editable | App | Certain |
+| Date and start time | 24 Sep, 08:50 AM | App | Certain |
+| Distance | 10.3 km | Bike odometer or GPS | Verify in captures |
+| Duration | 32m 59s | App | Certain |
+| Top speed | 74 km/h | Bike | Verify |
+| Best 0–60 | 9.9 s | Computed from the speed stream | Certain it's computed |
+| Max RPM | 5000 | Bike | Certain (phone can't know RPM) |
+| Max lean angle | −19° | Phone motion sensors | Stated in app disclaimer |
+| Max g-force | 1.11 g | Phone motion sensors | Stated in app disclaimer |
+| Altitude | Not visible | Phone GPS or barometer | Verify |
+| Lean / RPM / speed over distance | Three charts with scrubber | Mixed, as above | Certain |
+| Gear shift pattern | Speed or RPM at each shift, gears 1–5 | Bike gear + speed/RPM | Verify gear is sent by the bike, not inferred |
+
+### 1.3 Data points, lifetime
+
+| Data point | Example |
+| --- | --- |
+| Total rides | 21 (19 rides + 2 tours) |
+| Total distance | 194.5 km |
+| Total time | 13:57:18 |
+| Average speed | 26 km/h |
+| Top speed | 74 km/h |
+| Best 0–60 | 9.9 s |
+| Gear shift pattern, all rides | Average shift RPM per gear |
+
+### 1.4 Data the bike appears to provide
+
+From the screens above, the bike streams at least **speed, RPM and gear**. Nothing in the official app shows fuel level, distance to empty, fuel economy or service info for the RTR, so Kestrel does not assume any of them. Anything extra found in Bluetooth captures (odometer, engine temperature, riding mode, etc.) is a bonus.
+
+### 1.5 Other official-app features and Kestrel's decision
+
+| TVS app feature | Kestrel |
+| --- | --- |
+| Rides (auto-recorded) | Kept, as **Rides (auto-detected)** |
+| Tours (manual, with navigation) | Kept, renamed **Sorties**; can be started with or without navigation |
+| Last Parked | Kept, as the automatic **Parked** place |
+| Share / delete / rename ride | Kept |
+| SOS and crash alert | Dropped: iPhone and Apple Watch have crash and fall detection built in |
+| Bike selector (multiple vehicles) | Not planned; one bike |
+| Notifications, Community, Shop | Dropped (TVS services) |
+| MapmyIndia maps | Replaced by Apple Maps (MapKit) |
+
+---
+
+## 2. Kestrel data model
+
+SwiftData, synced through CloudKit (rules in the project plan: every property optional or defaulted, no unique constraints, UUID ids, samples stored as one compressed blob per ride).
+
+### Ride
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| id | UUID | |
+| kind | enum: `auto`, `sortie` | Auto-detected or manual |
+| name | String | Default "Ride · 7:04 PM" or "Sortie · 8:50 AM" |
+| startDate, endDate | Date | |
+| distance | Double, metres | From bike odometer if available, else GPS |
+| duration | TimeInterval | Moving time and total time both kept |
+| averageSpeed, topSpeed | Double, km/h | |
+| best0to60 | Double?, seconds | Nil if never reached 60 |
+| maxRPM | Int | |
+| maxLean | Double?, degrees | Nil unless phone mounted |
+| maxGForce | Double?, g | Nil unless phone mounted |
+| altitudeGain, maxAltitude | Double?, metres | |
+| averageHeartRate, maxHeartRate | Int?, bpm | Nil unless Apple Watch worn |
+| phoneMounted | Bool | Controls whether lean and g-force are shown |
+| navigatedTo | String? | Destination name if navigation was used |
+| routeThumbnail | Data? | Small image for list rows |
+| samples | Data (compressed, external storage) | See below |
+
+### Sample stream (inside `Ride.samples`)
+
+Recorded at 1–10 Hz (bike fields at whatever rate the bike sends; see Future ideas in the plan).
+
+| Field | Source |
+| --- | --- |
+| timestamp | App |
+| latitude, longitude, GPS speed, course, horizontal accuracy | Phone GPS |
+| altitude | Phone GPS / barometer |
+| bike speed, RPM, gear | Bike |
+| lean angle, longitudinal and lateral g | Phone motion (when mounted) |
+| heart rate | Apple Watch (every few seconds) |
+
+Computed from samples: best 0–60, gear shift points (speed and RPM at each gear change), lifetime shift pattern.
+
+### Place
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| id | UUID | |
+| kind | enum: `parked`, `pinned` | Only one `parked` at a time, updated when the bike disconnects |
+| name | String | Reverse-geocoded or user-set ("Home", "Work") |
+| latitude, longitude | Double | |
+| createdAt | Date | |
+| sortOrder | Int | Pinned order on Home and Places |
+
+### Bike
+
+| Field | Notes |
+| --- | --- |
+| peripheralIdentifier | Saved after first pairing; used for auto-connect |
+| displayName | Default "RTR 200 4V", editable |
+| photo | Transparent PNG after background removal |
+
+### FuelFillUp (later)
+
+Date, litres, price per litre, total cost, full / partial, missed previous fill-up, fuel brand, odometer, location, notes. Export as Fuelly-compatible CSV.
+
+---
+
+## 3. Kestrel screens, box by box
+
+All screens: black background, content in borderless boxes, Bone text, red only as an inner glow on at most two boxes. Values shown are example data from the author's real rides.
+
+### 3.1 Tab bar
+
+System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Places, Settings**, plus **Navigate** as the separated round search tab on the right. Selected tab tints Bone. It minimises on scroll. While a ride records, a bottom accessory above it reads "Recording · 12:41".
+
+### 3.2 Setup flow (first launch only)
+
+1. **Welcome.** App icon, "KESTREL" in Panchang, one-line tagline ("Navigation, ride stats and live data for your RTR 200 4V"). Three rows with SF Symbols: *Turns on your cluster* (Apple Maps directions on the bike's display), *Every ride recorded* (speed, RPM, gears and route, automatically), *Connects on its own* (turn the key and go). **Get started** light capsule. Small line: "Not affiliated with TVS Motor Company."
+2. **Permissions.** Title "A few permissions". One dark box with four rows, each with an SF Symbol, name, one-line reason and an Allow button (or "Allowed" text once granted): Bluetooth (talk to your bike's cluster), Location · Always (navigation and ride tracking while locked), Notifications (ride summaries and connection alerts), Motion (lean angle and g-force when the phone is mounted). **Continue** light capsule.
+3. **Pair: searching.** Large bike symbol in a glow box. "Turn the ignition on" and "Keep your iPhone within a few metres of the bike." A system `ProgressView` with "Searching…". "Having trouble?" text button (tips: ignition on, Bluetooth on, official app closed on other phones).
+4. **Pair: connecting.** "Found nearby" box: bike symbol, the bike's Bluetooth name, "Strong signal". A progress box with three text steps and checkmarks: Connected, Secure handshake, Reading bike data…. Note: "Kestrel remembers this bike and reconnects on its own every time you turn the ignition on." **Continue** light capsule. Error states: "Bike not found" (retry) and "Handshake failed" (retry, with a link to the developer log).
+5. **Bike photo.** "Add your bike". A large dark box previewing the cutout. **Choose from Photos** light capsule, **Take photo** dark capsule, **Skip for now** text button. Background removal runs on device.
+
+### 3.3 Home, parked
+
+- Header: bike name "RTR 200 4V" in Panchang, status text "Disconnected" on the right.
+- **Bike photo** glow box (glow from the bottom), the rider's cutout photo centred.
+- **Lifetime** dark box, three columns with Panchang numbers: Rides 21 · Distance 194.5 km · Top 74 km/h. Tap → Rides (or Lifetime stats).
+- **Start sortie** light box: "START SORTIE" in Panchang, subline "Record manually. Everyday rides are detected on their own." Play symbol.
+- **Pinned** dark box: title "Pinned", a row of chips: *Parked · 2 hr / Balaji Nagar*, *Home*, *Work*. Tap → Places.
+
+### 3.4 Home, riding
+
+Same screen, changes automatically when a ride is recording.
+- Header: bike name, status text "Connected".
+- Line: "Ride detected · recording since 8:46" (or "Sortie · recording").
+- **Speed** glow box (glow from the top): 48 in Panchang, very large, "km/h" below. Live updates with numeric text transitions.
+- Three tiles: **Gear** 3 · **RPM** 5200 · **Heart** 112 bpm (heart tile hidden if no Watch).
+- Two tiles: **Time** 12:41 · **Distance** 5.2 km.
+- **Navigate** light capsule and **End ride** dark capsule side by side.
+
+### 3.5 Lifetime stats (from the Home lifetime box)
+
+Dark boxes: total distance, total rides (split sorties / auto), total time, average speed, top speed (glow), best 0–60. A gear shift pattern chart across all rides with a Speed / RPM segmented control. "View all rides" button.
+
+### 3.6 Rides
+
+- Title "RIDES" in Panchang.
+- Section **Sorties** ("Recorded manually"): each row is its own glow box (glow from the left): small route line symbol, "Sortie · 08:50 AM", "24 Sep · 10.3 km · 32m 59s", chevron.
+- Section **Auto-detected** ("Bike connected and moving"): same rows as plain dark boxes, e.g. "Ride · 07:04 PM · 23 Sep · 5.1 km · 14m 17s".
+- Rows grouped by month when the list grows. Swipe actions: Share, Delete. Empty state: `ContentUnavailableView` ("Your rides appear here. Just ride; Kestrel records automatically.").
+
+### 3.7 Ride detail
+
+- Top: glass back button and share button (system toolbar).
+- Title "SORTIE · 08:50" in Panchang; subline "24 September · Recorded manually".
+- **Map** dark box: route line in Bone, start and end markers.
+- **Stats grid**, 3 × 3 small tiles, Panchang numbers: Distance 10.3 km · Duration 32:59 · Top speed 74 km/h (glow) · 0–60 9.9 s · Max RPM 5000 · Max lean 19° · G-force 1.11 · Altitude · Avg heart. Lean and g-force tiles hidden when the phone wasn't mounted; missing values show "—".
+- **Chart** dark box: segmented control Speed / RPM / Lean / Heart / Gears, one Swift Charts line in Bone, a vertical scrubber that moves a marker on the map.
+- Toolbar menu: Rename, Share as image, Export GPX, Delete.
+
+### 3.8 Places
+
+- Title "PLACES" in Panchang.
+- **Map** dark box with all places as Bone SF Symbol markers (parked uses `motorcycle`).
+- **Parked** glow box: "Parked · saved automatically · 2 hr ago", "Balaji Nagar", **Go** light button (walking directions).
+- **Pinned** rows, each a dark box: label and name (Home, Work, any custom pin), **Go** chip button (starts navigation). Swipe to rename or delete; drag to reorder.
+- **Pin current location** light capsule. Long-press on the map also drops a pin.
+
+### 3.9 Settings
+
+Grouped dark boxes, no divider lines:
+- **Bike:** bike name ("Connected" / "Disconnected" as trailing text), Bike photo, Re-pair, Forget bike.
+- **Rides:** Detect rides automatically (toggle), Phone mounted (toggle), Calibrate sensors.
+- **Navigation:** Voice guidance (toggle), Avoid tolls (toggle), Avoid highways (toggle), Units (Kilometres).
+- **General:** Haptics (toggle), Appearance (Dark / Follow system), Apple Watch.
+- **More:** Developer, About and licences (includes the TVS disclaimer and font credits).
+
+### 3.10 Developer
+
+Live packet log (hex, timestamped, sent vs received), manual packet sender, cluster tests: arrow ID sweep 0–255, network-type byte sweep (the 5G test), text length and character tests. Export capture as a file.
+
+### 3.11 Navigate: search
+
+Full-screen Apple Map (dark), user location dot. A system glass bottom sheet: search field "Where to?", round shortcuts for **Home**, **Work** and **Add**, then **Recents** rows (e.g. Balaji Nagar, Pune · 10.3 km). Pinned places appear as suggestions.
+
+### 3.12 Navigate: route preview
+
+Map with the route in Bone and a destination marker. Glass sheet: destination name, "Via Pune Bypass", big ETA "32 min" in Panchang, "10.3 km · Arrive 9:23", chips **Avoid tolls** and **Avoid highways**, **Go** light capsule. Close button top right.
+
+### 3.13 Navigating
+
+- Map follows the rider with heading and tilt, zooming in before turns.
+- **Maneuver banner** (floating glass): large turn arrow SF Symbol, "300 m" in Panchang, street name "Pune Bypass".
+- Floating glass buttons: mute voice, route overview, recenter.
+- Status text "On cluster" (plain text, no dot) confirming the bike is receiving directions.
+- **Bottom glass panel:** arrival 9:23 · 24 min · 8.1 km, and an **End** dark capsule.
+
+### 3.14 Lock screen and Dynamic Island
+
+- **Live Activity, navigating:** glow box with a large turn arrow, "300 m", "Turn right onto Pune Bypass"; bottom row "Arrive 9:23 · 8.1 km left" and "Kestrel".
+- **Live Activity, riding:** status text, ride timer (self-updating), distance, top speed so far.
+- **Dynamic Island compact:** turn arrow + "300 m" (navigating) or motorcycle symbol + timer (riding). Minimal: arrow or motorcycle symbol. Expanded: adds street, arrival time and an End button.
+- After the ride: "Ride ended · 10.3 km · 32m 59s" for a few minutes; tap opens ride detail.
+
+### 3.15 Widgets and controls
+
+- **Parked bike** (lock screen rectangular/circular, home small): "Parked · 2 hr ago", place name; tap opens walking directions.
+- **Riding stats** (home small/medium, StandBy): this week's km, rides and ride time; medium adds a 7-day bar chart and the last ride.
+- **Navigate Home** control (Control Center, lock screen, Action button).
+
+### 3.16 Apple Watch
+
+Pages switched with the Digital Crown:
+- **Navigation:** turn arrow, distance, street; ETA and remaining distance. Haptic cue ~300 m before and at each turn, different patterns for left and right. Double Tap repeats the instruction.
+- **Bike:** speed (large), gear, RPM arc, "Connected" / "Disconnected" text with a haptic on unexpected disconnect.
+- **Stats:** duration, distance, average speed, heart rate.
+- **After the ride:** summary, then a compass arrow and distance to the parked bike.
+- Complications: parked location, last ride.
+
+---
+
+## 4. Features
+
+| Feature | Phase | Summary |
+| --- | --- | --- |
+| Auto-connect | MVP | Connects when the ignition turns on, phone in pocket, no taps |
+| Live bike data | MVP | Speed, RPM, gear; more if captures reveal it |
+| Navigation to cluster | MVP | Apple Maps route, own guidance engine, arrow + distance + street on the cluster |
+| In-app navigation | MVP | Follow camera, maneuver banner, voice optional |
+| Phone status to cluster | MVP | Time, date, battery, signal, network type (with the 5G fix if possible) |
+| Mock bike mode | Day 1 | Fake data so every screen works without the bike |
+| Developer screen | Day 1 | Packet log, sender, cluster tests |
+| Auto-detected rides | Phase 2 | Bike connected and GPS moving (> ~10 km/h for ~30 s) starts recording; ends a couple of minutes after disconnect or stop; can be turned off |
+| Sorties | Phase 2 | Manual recording from the Start sortie box, with or without navigation |
+| Ride detail and analysis | Phase 2 | Stats grid, charts with scrubber, gear shift pattern, GPX export |
+| Pinned places | Phase 2 | Auto parked spot, custom pins, Go to navigate |
+| iCloud sync | Phase 2 | Rider's own private iCloud via SwiftData + CloudKit |
+| Live Activity | Phase 2 | Lock screen and Dynamic Island, riding and navigating modes |
+| Widgets and control | Phase 2 | Parked bike, riding stats, Navigate Home |
+| Call alerts on cluster | Phase 2 | Limited by iOS (see plan's open questions) |
+| Apple Watch app | Phase 3 | Haptic turn cues, bike data, stats, parked compass |
+| Heart rate | Phase 3 | From the Watch workout session, per ride average, max and chart |
+| Fuel log | Later | Fuelly-style fill-up tracking tailored to the RTR 200 4V, Fuelly CSV export |
+| Riding analysis | Later | Rev-matching precision, shift quality, launch and cornering analysis, depending on the bike's data rate |
+
+Out of scope: SOS and crash alert, multiple bikes, TVS community and shop, App Store release.
+
+---
+
+## 5. Bike protocol reference
+
+The only public reverse-engineering work found is the **JupiterRideCompanion report**:
+https://github.com/overclock98/JupiterRideCompanion/blob/main/REVERSE_ENGINEERING_REPORT.md
+
+**Caveat:** that report is for the **TVS Jupiter 110, a different two-wheeler** (a scooter), not the Apache RTR 200 4V. Both use the same TVS Connect app, so the RTR may share the same protocol family, but it **may or may not** be the same: service and characteristic UUIDs, the handshake and its key, packet framing, arrow IDs and data fields could all differ. The report is also partly AI-written and ships no source code. Treat it only as leads to test. The author's own Bluetooth captures from the RTR are the source of truth, and the plan's "Bike protocol" section lists what to verify and in what order.
+
+What the report describes for the Jupiter, to check on the RTR:
+- A custom BLE service (UUID decodes to "TVSMVGSASBENTORQ") with one write and one notify characteristic.
+- A challenge-response handshake using AES-128.
+- 20-byte packets framed with `0x5B` … `0xFF` and a simple checksum.
+- Packet types for phone status (including network type, relevant to the 5G question), navigation (distance, ETA, arrow ID, text), text rows up to 17 characters, and Jupiter telemetry (odometer, fuel, economy), which the RTR may not send.

@@ -1,0 +1,35 @@
+# macOS
+.DS_Store
+
+# Xcode
+DerivedData/
+build/
+xcuserdata/
+*.xcuserstate
+*.xcscmblueprint
+*.xccheckout
+
+# Swift Package Manager
+.build/
+.swiftpm/
+
+# Reverse-engineering artifacts
+re/
+
+# Bluetooth and network captures (may contain personal data)
+captures/
+*.btsnoop
+*.log.btsnoop
+*.cfa
+*.pcap
+*.pcapng
+
+# Signing
+*.p12
+*.mobileprovision
+*.provisionprofile
+*.cer
+*.certSigningRequest
+
+# Panchang font files (see docs/DESIGN.md, licence handling)
+Fonts/

@@ -1,0 +1,445 @@
+# Kestrel — Project Plan
+
+Sep 24, 2026 · @Aatish Bagal
+
+## Overview
+
+Kestrel is a native iOS app, with Apple Watch and Live Activity extensions, that replaces the official TVS app for the TVS Apache RTR 200 4V's SmartXonnect cluster.
+
+**Why:** the official app is unreliable. It never reconnects on its own; the rider has to open it and tap Connect every ride. Navigation is tied to MapmyIndia, and the UI is poor.
+
+**Scope:**
+
+- Primary user: the author, on an iPhone.
+- Open source, so other RTR owners can build and install it themselves via Xcode. No App Store release planned.
+- Portfolio project: new stack (Swift, SwiftUI, CoreBluetooth, MapKit, ActivityKit, watchOS), real hardware reverse engineering.
+- Development is agentic: Claude Code and ChatGPT do most of the implementation and APK analysis; the author directs, reviews and tests on the bike.
+- Zero running cost: no backend servers, no paid map APIs.
+
+## Tech stack
+
+Everything is Apple-native; there are no third-party runtime dependencies and no API keys.
+
+| Area | Choice | Notes |
+| --- | --- | --- |
+| Language / UI | Swift, SwiftUI | Minimum iOS 26 (Liquid Glass APIs; includes the modern SwiftUI Map) |
+| Bike connection | CoreBluetooth | Background mode "Uses Bluetooth LE accessories" + state restoration |
+| Maps, search, routing | MapKit (`Map`, `MKLocalSearchCompleter`, `MKDirections`) | Free for native apps, no key; automobile routing (no motorcycle mode) |
+| Location | CoreLocation | "Always" permission, background location updates during rides |
+| Ride storage | SwiftData | Synced to the rider's own iCloud via SwiftData's built-in CloudKit sync (private database, container iCloud.io.aatish.kestrel); works offline; GPX export |
+| Lock screen / Dynamic Island | ActivityKit (Live Activities) | Also appears in the Apple Watch Smart Stack on watchOS 11+ |
+| Watch app | watchOS + SwiftUI, WatchConnectivity | iPhone owns the bike connection; Watch gets data from the phone |
+| Icons | SF Symbols only | Turn arrows, status, UI |
+| Voice prompts (optional) | AVSpeechSynthesizer | Through helmet headset |
+| Tests / CI | Swift Testing / XCTest, GitHub Actions | Packet encoder, checksum, parser, nav logic |
+
+**Reverse-engineering tools:** nRF Connect (iOS and Android), Android phone with Bluetooth HCI snoop log, `adb`, Wireshark, jadx, Frida (only if needed).
+
+**Agent skills (Claude Code):** install SwiftUI skills so agents use current iOS 26 APIs instead of outdated or invented ones. Candidates: [dpearson2699/swift-ios-skills](https://github.com/dpearson2699/swift-ios-skills) (broad iOS 26 / Swift 6 coverage) and [199-biotechnologies/swiftui-claude-skills](https://github.com/199-biotechnologies/swiftui-claude-skills) (Liquid Glass, verified against Apple docs). Read each `SKILL.md` before installing: skills are third-party instructions, and some bake in opinions (e.g. mandatory haptics on every tap) that conflict with this plan.
+
+**iCloud sync rules** (SwiftData + CloudKit):
+
+- Every model property is optional or has a default value; every relationship is optional.
+- No `@Attribute(.unique)`: CloudKit can't enforce it. Use a UUID `id` and handle duplicates in code.
+- Ride samples (speed, RPM, gear, lean, heart rate, GPS) are stored as one compressed `Data` blob per ride with `@Attribute(.externalStorage)`, not one row per sample. This keeps sync fast and stays well inside iCloud limits.
+- Before relying on it daily, deploy the schema to CloudKit's production environment in the CloudKit Console, and set the app's iCloud environment to Production; Xcode builds default to the development environment, which can be reset.
+- Other builders use their own container ID (`iCloud.<their domain>.kestrel`); the README explains the swap.
+
+**Identifiers** (reverse of the author's domain, aatish.io):
+
+| Target | Bundle ID |
+| --- | --- |
+| iPhone app | `io.aatish.kestrel` |
+| Watch app | `io.aatish.kestrel.watchkitapp` |
+| Widgets and Live Activity extension | `io.aatish.kestrel.widgets` |
+| App Group (shared data between app, widgets, Watch) | `group.io.aatish.kestrel` |
+| Background-restoration ID for Bluetooth | `io.aatish.kestrel.bluetooth` |
+
+**Hardware needed:** the bike, the iPhone, the Android phone (for captures), a Mac with Xcode (required for any iOS build).
+
+## Features
+
+The MVP is reliable auto-connect plus turn-by-turn on the cluster; everything else layers on top.
+
+| Feature | Phase | Details |
+| --- | --- | --- |
+| Auto-connect | MVP | Connects when the ignition turns on, phone in pocket, no taps |
+| Live bike data | MVP | Speed, RPM, gear (as seen in the official app); more if captures reveal unused data |
+| Navigation to cluster | MVP | MapKit route, own guidance engine, turn arrow + distance + street name sent to the cluster |
+| In-app navigation map | MVP | Follow camera with heading and tilt, zoom-in before turns |
+| Phone status to cluster | MVP | Time, date, battery, signal, network type |
+| Call and SMS alerts | Phase 2 | Caller name on cluster (iOS limits which notifications an app can read; see Open questions) |
+| Ride recording | Phase 2 | GPS track, distance, duration, speeds, map replay, GPX export |
+| Parked location | Phase 2 | Saved automatically when the bike disconnects |
+| Live Activity | Phase 2 | Next turn and distance on lock screen and Dynamic Island |
+| Apple Watch app | Phase 3 | Haptic turn cues, ride stats, parked location |
+| Mock bike mode | From day 1 | Fake data source so UI can be built and demoed without the bike |
+| Developer screen | From day 1 | Raw packet log, manual packet sender for display experiments |
+
+**Ride types:**
+
+- **Rides (auto-detected):** recording starts on its own when the bike is connected and GPS shows the phone moving (above \~10 km/h for \~30 s, to skip walking the bike out of the parking), and ends a couple of minutes after the bike disconnects or stops moving. Can be switched off in Settings.
+- **Sorties (manual):** started with the Start sortie button, with or without navigation; replaces the official app's "Tours". Shown in their own section in Rides, with a red glow.
+
+**Pinned places:** a Places tab with a map, the automatically saved parked location, and places the rider pins (Home, Work, anything). Each has a Go button that starts navigation. Pin by button (current location) or long-press on the map. Stored in iCloud with rides. Home shows the parked spot and the first pins.
+
+**Open questions:**
+
+- [ ] Which ride data the official app records (author to list from the TVS app).
+- [ ] Can iOS relay call alerts to the cluster? Incoming calls can be detected with CallKit's `CXCallObserver` (no caller name). SMS and WhatsApp content is not readable by third-party iOS apps. Check whether the cluster pairs with iOS directly for notifications (ANCS).
+
+## Apple Watch while riding
+
+The Watch is a haptic co-pilot first and a screen second: a glance of under a second, no taps needed with gloves on.
+
+| Feature | What it shows or does | Priority |
+| --- | --- | --- |
+| Haptic turn cues | Distinct patterns for left and right; one cue at \~300 m, another at the turn | High |
+| Next turn | SF Symbol arrow, distance, street name | High |
+| Trip progress | ETA, remaining distance | High |
+| Speed | Large numeral, from the bike | High |
+| Bike connection | Text only (Connected / Disconnected); haptic if the bike disconnects mid-ride | Medium |
+| RPM and gear | Current gear and RPM arc | Medium |
+| Ride stats | Duration, distance, average speed, current heart rate | Medium |
+| Parked location | Compass arrow and distance to the bike, after the ride | Medium |
+| Ride summary | Distance, time, top speed, when the bike turns off | Medium |
+| Complications | Parked location, last ride | Low |
+
+**Already handled by watchOS, not us:** caller ID and call answer/decline, media controls (Now Playing), notifications. The navigation Live Activity also appears in the Smart Stack on its own.
+
+**How it stays alive:** watchOS suspends normal apps when the wrist drops. During a ride the Watch app runs an `HKWorkoutSession` (activity type `.other`) so it stays active, can play haptics and shows data in Always-On mode; the workout is discarded, not saved to Health, unless the rider opts in. Heart rate becomes available as a bonus stat.
+
+**Interaction:** the Watch app starts and stops automatically with the ride (phone tells it via WatchConnectivity). Double Tap (Series 9 / Ultra 2 and later) repeats the current instruction; the Digital Crown switches between the Navigation, Bike and Stats pages. Always-On shows a dimmed version with the arrow and distance only.
+
+## Architecture
+
+The UI never talks to Bluetooth directly; it talks to a `BikeService` protocol with a mock and a real implementation.
+
+```mermaid
+flowchart TD
+    UI[SwiftUI screens] --> BS[BikeService protocol]
+    UI --> NAV[Navigation engine]
+    BS --> MOCK[MockBikeService<br/>fake data]
+    BS --> BLE[BLEBikeService<br/>CoreBluetooth]
+    NAV --> MK[MapKit routes]
+    NAV --> ENC[Cluster encoder]
+    ENC --> BLE
+    BLE --> PKT[Packet codec<br/>framing, checksum, handshake]
+    UI --> LA[Live Activity]
+    UI --> WC[Watch via WatchConnectivity]
+```
+
+Modules, as Swift packages inside one Xcode workspace:
+
+- **BikeProtocol**: pure Swift, no iOS imports. Packet building, parsing, checksum, handshake crypto. Fully unit-tested with captured real packets.
+- **BikeKit**: `BikeService` protocol, `MockBikeService`, `BLEBikeService`, connection state machine.
+- **NavKit**: route following, off-route detection, distance to next maneuver, turn-type inference from route geometry, maneuver-to-arrow mapping.
+- **App, LiveActivity, Watch** targets on top.
+
+**Auto-connect design (iOS):**
+
+1. Save the bike's peripheral identifier after the first connection.
+2. On launch, `retrievePeripherals(withIdentifiers:)` and call `connect()`. iOS keeps this request pending with no timeout, even while the app is suspended.
+3. Background mode "Uses Bluetooth LE accessories" wakes the app on connect; do the handshake immediately.
+4. `CBCentralManagerOptionRestoreIdentifierKey` + `willRestoreState` so iOS relaunches the app if it was killed for memory.
+5. Known limits: force-quitting from the app switcher stops it; open the app once after a phone restart.
+
+**Navigation engine:** request a route once, then track progress locally with CoreLocation. Re-request only when off-route (MapKit throttles directions requests). Send the cluster packet on a fixed interval (Jupiter uses every 1.5 s).
+
+**Route provider:** routes come through a `RouteProvider` protocol. `AppleRouteProvider` (MapKit) is the default; a Mapbox (rider's own key) or OpenStreetMap provider can be added later without touching the guidance engine or cluster encoder. Apple Maps routing is confirmed good enough for the author's regular routes.
+
+## Bike protocol
+
+The starting hypothesis is that the RTR uses the same TVS protocol family documented for the Jupiter in [JupiterRideCompanion](https://github.com/overclock98/JupiterRideCompanion/blob/main/REVERSE_ENGINEERING_REPORT.md); every item below must be confirmed on the RTR.
+
+| Item | Jupiter value | RTR status |
+| --- | --- | --- |
+| Service UUID | `5456534D-5647-5341-5342-454E544F5251` (ASCII "TVSMVGSASBENTORQ") | To check in nRF Connect |
+| Write characteristic | `00005352-0000-1000-8000-00805f9b34fb` | To check |
+| Notify characteristic | `00005354-0000-1000-8000-00805f9b34fb` | To check |
+| Handshake | Bike sends `9A F2` + 16 random bytes; app replies `9A F1` with AES-128-CTR-derived bytes (key in the Jupiter report) | To check; reply format is vaguely documented |
+| Framing | Start `0x5B`, data ID, payload, checksum, end `0xFF` (20 bytes) | To check |
+| Checksum | 255 − (sum of bytes 0–17 mod 256) | To check |
+| Phone status (`0x4A`) | Signal/battery bars, temperature, time, network type (byte 11, `0x04` = 4G), date | To check |
+| Navigation (`0x5A 0x4E`) | Distance to turn, ETA, remaining distance, pictogram ID, text rows | To check |
+| Text (`0x4F`, `0x4C`, `0x63`) | Up to 17 characters per row | To check |
+| Telemetry (`0x10`, `0x11`, `0x19`) | Odometer, fuel bars, service, economy, distance to empty | To check |
+
+The Jupiter report is partly AI-written and ships no source code. Treat it as leads; our own captures are the source of truth. Until captures exist, the official app's screens are the only source for which data the RTR provides; Jupiter-only fields (fuel, distance to empty, economy) are not assumed. Anything extra found in captures is a bonus.
+
+**Verification order:**
+
+1. nRF Connect: does the RTR expose the same service and characteristics?
+2. Subscribe to the notify characteristic with ignition on: are packets `5B…FF` framed? Is there a `9A F2` challenge?
+3. HCI snoop capture of the official TVS app on Android: connect, navigate, receive a call, end a ride. Compare against the table.
+4. Replay one navigation packet from nRF Connect. An arrow on the cluster confirms the format.
+
+## Cluster display investigation
+
+The display is most likely a fixed set of built-in icons plus a small free-text area; the phone sends codes and characters, not images. On the Jupiter, the phone picks an arrow by ID and sends at most 17 characters per text row. Cluster firmware can't be changed from the phone, so anything without a built-in icon can't be drawn.
+
+**Test 1: what icons exist.** Using the developer screen, send the navigation packet with pictogram ID 0, 1, 2 … 255, holding each for a few seconds. Film the cluster. Result: a complete table of arrow IDs, including any the official app never uses.
+
+**Test 2: text limits.** Send text rows of increasing length, lowercase, digits, symbols, Hindi characters. Result: character set and row length.
+
+**Test 3: the 5G question.** The cluster shows 4G on LTE but nothing on 5G. The network type is a value the app sends (Jupiter byte 11, `0x04` = 4G), so there are two possible causes:
+
+| Cause | How the test shows it | Fix |
+| --- | --- | --- |
+| App bug: official app has no code for 5G and sends 0 or an unknown value | Some byte value makes the cluster show "5G" | Send that value when iOS reports 5G |
+| Firmware limit: cluster has no 5G icon | No value from 0–255 shows 5G | Send the 4G code on 5G, so the indicator isn't blank |
+
+Steps:
+
+1. Capture the official app's status packet while the phone is on 5G. Note the network byte.
+2. From the developer screen, send the status packet with the network byte set to each value 0–255 (checksum recalculated). Film the cluster.
+3. In our app, read the network type with `CTTelephonyNetworkInfo().serviceCurrentRadioAccessTechnology`. `CTRadioAccessTechnologyNR` and `CTRadioAccessTechnologyNRNSA` mean 5G.
+
+Either outcome is a good write-up for the README: it answers a question other owners have noticed.
+
+## Reverse engineering workflow
+
+Agents do the analysis on files; the author does everything that touches the bike or the phone.
+
+| Step | Who | Output |
+| --- | --- | --- |
+| Pull the official TVS Connect APK from the Android phone (`adb shell pm path`, `adb pull`) | Author | `tvs-connect.apk` (kept out of the repo) |
+| Decompile with jadx; identify framework (native, Flutter, React Native) | Agent | Notes on app structure |
+| Find BLE UUIDs, packet builders, handshake, checksum, maneuver mapping, network-type mapping | Agent | Draft protocol notes with code locations |
+| List every screen (manifest) and feature (strings) | Agent | Feature inventory |
+| Find ride data models | Agent | List of recorded ride fields |
+| Capture HCI snoop logs for each scenario | Author | `.btsnoop` files, one per scenario |
+| Decode captures in Wireshark / with a Python script | Agent | Annotated packet tables |
+| Confirm on the bike (nRF Connect replay, developer screen) | Author | Verified protocol table |
+| Write `docs/PROTOCOL.md` in own words | Agent + author review | Public protocol doc |
+
+**Rules for agents:**
+
+- Never commit decompiled TVS code, TVS assets, or keys to the repo. Keep them in a git-ignored `re/` folder.
+- Every protocol claim cites a capture file or a code location.
+- Captured packets become unit-test fixtures (strip anything personal, like the phone number or VIN).
+
+The iOS TVS app can't be decompiled without a jailbroken iPhone (App Store encryption); the Android APK is the reference.
+
+## UI style
+
+Dark-first native SwiftUI using iOS 26's Liquid Glass design, standard Apple components and SF Symbols only; Dribbble is for mood and layout inspiration, not custom widgets. Sticking to system components means each iOS update restyles the app automatically.
+
+**Fixed decisions:**
+
+- Dark mode by default: `.preferredColorScheme(.dark)` at the app root, with a setting to follow the system instead.
+- Liquid Glass from system components: `TabView`, `NavigationStack` toolbars, sheets and menus get glass automatically when built with Xcode 26.
+- Custom glass only where needed: `.glassEffect()` on floating controls (e.g. the navigation panel over the map), grouped in a `GlassEffectContainer`; `.buttonStyle(.glass)` and `.glassProminent` for buttons.
+- Glass is for the controls layer, never for content (ride lists, stats) and never glass on glass.
+- Tab bar shrinks on scroll (`.tabBarMinimizeBehavior(.onScrollDown)`); the ride-recording status can sit above it via `.tabViewBottomAccessory`.
+- SF Symbols for every icon, including turn arrows (`arrow.turn.up.left`, `arrow.turn.up.right`, `arrow.uturn.left`, roundabout symbols).
+- Fonts: Panchang for titles and big numbers, SF Pro for everything else; Dynamic Type supported. Full rules in DESIGN.md.
+- Glanceable ride screens: large numerals, high contrast, big tap targets (gloves).
+- No TVS logos or imagery in the repo (a single accent colour is fine).
+
+**Colours:**
+
+- Bone `#DAD8D4`, a warm off-white, replaces plain white everywhere the app controls: all text, icons, chart lines, the app tint (`AccentColor`) and the light boxes. Defined once as a `Bone` colour asset. Contrast: 14.8:1 on black, 12:1 on the dark boxes. System-drawn parts (toggle knobs, keyboard, alerts, share sheet) stay Apple's white.
+- Secondary text: Bone at 60% opacity.
+- Light boxes: Bone fill with black text, for the main action on a screen (Start sortie, Navigate, Pin current location).
+- Red `#D02830` (the bike's stripe red) is used **only** as a soft glow inside boxes: a radial gradient or a blurred shape clipped to the box, one or two boxes per screen. Never as text, icons, buttons, borders or chart lines.
+- Background: pure black (`Color(.systemBackground)` in dark mode). Dark boxes: `.secondarySystemBackground` (#1C1C1E). Chips inside boxes: `.tertiarySystemBackground` (#2C2C2E).
+- Connection status is plain text, "Connected" or "Disconnected"; no coloured or pulsing dots anywhere.
+
+**Components:** only what SwiftUI provides. No custom controls or hand-made glass; `Gauge` for speed and RPM, Swift Charts for all charts, standard `List`, `Form`, `Section`, `LabeledContent`, `ContentUnavailableView` for empty states.
+
+**Box style** (styling on SwiftUI's own views, no custom components):
+
+- Big boxes: `RoundedRectangle(cornerRadius: 28, style: .continuous)` fills. No borders, strokes or dividers anywhere; separate rows with spacing instead (`.listRowSeparator(.hidden)` where a `List` is used).
+- Red glow: a `RadialGradient` from `#D02830` at \~40% opacity to clear, drawn as the box's background and clipped to its shape.
+
+**Fonts:** Panchang (Indian Type Foundry, free on Fontshare) for screen titles and the big numbers inside boxes; SF Pro for everything else. Panchang's free licence allows use inside an app but doesn't clearly allow publishing the font files in a public repo, so the font files are git-ignored and the README tells builders to download them from Fontshare. If the files are missing, the app falls back to SF Pro with `.fontWidth(.expanded)`, which has a similar wide look. Load with `Font.custom(_:size:relativeTo:)` so it scales with Dynamic Type.
+
+**To decide:**
+
+- [ ] App name: Kestrel (decided)
+- [ ] Dribbble references (add links here)
+- [ ] Home layout: card grid vs single hero card
+
+## Screens and flow
+
+Four tabs (Home, Rides, Places, Settings) plus Navigate as iOS 26's separated search tab, a one-time setup flow, and a ride flow that runs itself: bike connected and moving starts recording, bike off ends it. Visual rules for every screen are in DESIGN.md.
+
+```mermaid
+flowchart TD
+    L[Launch] --> Q{Bike paired?}
+    Q -- No --> S[Setup flow]
+    Q -- Yes --> H[Home]
+    S --> H
+    H --> R[Rides]
+    H --> N[Navigate]
+    H --> T[Settings]
+    B[Bike turns on] --> LR[Ride recording<br/>+ Live Activity]
+    N --> NV[Navigation screen]
+    NV --> LR
+    LR --> E[Bike turns off]
+    E --> SUM[Ride summary<br/>notification]
+    SUM --> RD[Ride detail]
+    R --> RD
+```
+
+Recording starts from the bike, not a button; navigation only adds turn-by-turn on top of a ride already being recorded.
+
+**Setup flow (first launch only):**
+
+1. Welcome: one line on what the app does.
+2. Permissions, one screen each with the reason: Bluetooth, Location (Always), Notifications, Motion.
+3. Pair bike: "Turn the ignition on"; scan, show the found bike, connect, handshake. Clear error states (not found, handshake failed).
+4. Bike photo: pick from Photos, background removed automatically; skippable.
+5. Done: lands on Home.
+
+**Screens:**
+
+| Screen | Shows | Actions |
+| --- | --- | --- |
+| Home (parked) | Bike photo; status text (Connected / Disconnected / Bluetooth off); lifetime box: total rides, distance, top speed; Start sortie light box; pinned places with the parked spot first | Open last ride; walking directions to the bike; open lifetime stats |
+| Home (riding) | Same screen, top card becomes live: speed, gear, RPM, heart rate, ride time, distance | Start navigation; end ride manually |
+| Lifetime stats | Total distance, rides, total time, average speed, top speed, best 0–60, gear shift pattern across all rides (speed / RPM toggle) | View all rides |
+| Navigate: search | Full-screen map, glass search field, saved places (Home, Work), recents | Search, pick a result or a pin on the map |
+| Navigate: route preview | Route on map, ETA, distance, arrival time; toggles for avoid tolls / highways | Start |
+| Navigation | Glass maneuver banner on top (SF Symbol arrow, distance, street); map follows with heading and tilt; glass bottom panel (arrival time, remaining time and distance) | End, mute voice, recenter, overview |
+| Rides | List grouped by month; two sections, Sorties (manual) and Auto-detected; each row: name, date, distance, duration, small route thumbnail | Open, swipe to share or delete |
+| Ride detail | Map track coloured by speed; stats grid (distance, duration, avg speed, top speed, best 0–60, max RPM, max lean, max g-force, altitude, average and max heart rate); speed / RPM / lean / heart rate charts with a scrubber synced to a marker on the map; gear shift pattern chart | Rename, share (image or GPX), delete |
+| Settings | Bike (name, photo, re-pair, forget); Navigation (voice, units, avoid tolls/highways); Recording (phone-mounted toggle for lean and g-force, calibration); Watch; Appearance (dark / follow system); Developer; About and licenses | — |
+| Developer | Live packet log, manual packet sender, cluster tests (arrow IDs, network byte, text) | Export capture |
+
+Lean and g-force are shown only for rides where "phone mounted" was on; otherwise those tiles are hidden, not zero.
+
+## Live Activity
+
+One Live Activity per ride, with two modes: Riding (no destination) and Navigating. It starts when a ride starts (auto-detected or a sortie) and ends with a short summary when the ride ends.
+
+| Surface | Riding | Navigating |
+| --- | --- | --- |
+| Lock screen | Connection status text, ride timer, distance, top speed so far | Large turn arrow, distance to turn, street name; bottom row: arrival time, remaining distance |
+| Dynamic Island, compact | Leading: `motorcycle` symbol; trailing: ride timer | Leading: turn arrow; trailing: distance to turn |
+| Dynamic Island, minimal | `motorcycle` symbol | Turn arrow |
+| Dynamic Island, expanded | Timer, distance, top speed; End ride button | Arrow, distance, street; arrival time; End navigation button |
+| Apple Watch Smart Stack | Shown automatically (watchOS 11+) | Shown automatically |
+| After the ride | "Ride ended · 10.3 km · 32m 59s", stays a few minutes, tap opens ride detail | Same |
+
+**Update rules:**
+
+- The ride timer uses `Text(timerInterval:)`, which ticks on its own with no updates from the app.
+- Distance to turn updates at thresholds (every 100 m when far, every 25 m inside 200 m), and on each new maneuver; not every second. iOS limits how often Live Activities refresh.
+- Riding-mode stats refresh about every 30 s.
+- Buttons use App Intents (`LiveActivityIntent`), so ending a ride or navigation works from the lock screen without opening the app.
+- Live speed, RPM and gear are left out: they change too fast for a Live Activity and the cluster already shows them.
+
+## Widgets and controls
+
+Two widgets and one control earn a place; everything else the Live Activity already covers while riding.
+
+| Item | Where | Shows or does | Why it's worth it |
+| --- | --- | --- | --- |
+| Parked bike | Lock screen (rectangular, circular), home screen (small) | "Parked · 2h ago" and the place name; tap opens walking directions | Finding the bike in a big lot is the question you actually ask off the bike |
+| Riding stats | Home screen (small, medium), StandBy | This week: km, rides, ride time; medium adds a 7-day bar chart and last ride | Glanceable progress without opening the app |
+| Navigate Home | Control Center, lock screen control, Action button | Starts navigation to the saved Home place in one press | Set it up before gloves go on; the bike connects and the cluster shows the first turn |
+
+**Skipped:** a bike status widget (connection only matters while riding, and the Live Activity shows it then) and any fuel or service widget (no such data from the RTR, per the official app).
+
+All three are built with WidgetKit and App Intents, which also expose "Navigate home" and "Where's my bike?" to Siri and Shortcuts at no extra cost.
+
+## Ride data and bike photo
+
+The official app records 13 data points per ride, plus lifetime totals; the bike supplies speed, RPM and gear, and the phone supplies route, lean, g-force and altitude. Sources below are from the app's own disclaimer plus inference; items marked "verify" need a capture to confirm.
+
+**Per ride (Tour detail and Tour Analysis screens):**
+
+| Data point | Shown as | Source |
+| --- | --- | --- |
+| Route | Map track with start and end markers | Phone GPS |
+| Name | "Ride 07:04 PM" by default, editable | App |
+| Date and start time | 24th September, 08:50 AM | App |
+| Distance | 10.3 km | Bike odometer or GPS (verify) |
+| Duration | 32m 59s | App |
+| Top speed | 74 km/h, circular gauge | Bike (verify) |
+| Best 0–60 | 9.9 s | Computed from speed |
+| Max RPM | 5000 | Bike |
+| Max lean angle | −19° | Phone motion sensors (app disclaimer) |
+| Max g-force | 1.11 g | Phone motion sensors (app disclaimer) |
+| Altitude | Cut off in screenshot | Phone GPS / barometer (verify) |
+| Lean, RPM, speed over distance | Three stacked line charts with a scrubber synced to the map | Mixed, as above |
+| Gear shift pattern | Shift speed or shift RPM per gear 1–5 (toggle) | Bike gear + speed/RPM (verify gear is sent, not inferred) |
+
+**Lifetime totals (Home card and Ride Details overview):**
+
+| Data point | Example |
+| --- | --- |
+| Total rides | 21 (19 rides + 2 tours) |
+| Total distance | 194.5 km |
+| Total time | 13:57:18 |
+| Average speed | 26 km/h |
+| Top speed | 74 km/h |
+| Best 0–60 | 9.9 s |
+| Gear shift pattern, all rides | Average shift RPM per gear |
+
+**Other things the app has:**
+
+- **Rides vs Tours:** a Tour is a ride started with navigation ("Tour now"); a Ride is recorded automatically. Both have share and delete.
+- **Last Parked** location.
+- **SOS button and crash alert**, crash detection from phone sensors.
+- **Notifications**, a **bike selector** (multiple vehicles), **Community** and **Shop** tabs. Community and Shop are TVS services; out of scope for us.
+
+**Implications for our app:**
+
+- The RTR streams more than the Jupiter: speed, RPM and gear. These need to be found in captures (the Jupiter report doesn't list them).
+- Lean angle and g-force use CoreMotion. They only mean something if the phone is fixed to the bike (mount or tank bag); in a pocket, they're noise. Add a "phone mounted" toggle and a calibration step at ride start.
+- Record a time series (1–10 Hz) per ride, not only maxima, so the analysis charts, scrubber and gear-shift chart work. Use Swift Charts for these. Heart rate from the Apple Watch (workout session, a sample every few seconds) is stored as another series when the Watch is worn: average and max per ride, plus a chart.
+- Crash alert and SOS are out of scope: the author's iPhone and Apple Watch provide crash and fall detection natively.
+
+**Bike photo:** the app lets each rider pick their own bike image (Photos picker, background removed automatically on device with Vision's VNGenerateForegroundInstanceMaskRequest, saved as a transparent PNG). The repo ships a neutral SF Symbol placeholder (`motorcycle`). A TVS website image is fine on your own device but stays out of the repo: add it locally as a git-ignored asset, not a committed one.
+
+## Roadmap and repo
+
+Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
+
+| # | Milestone | Track | Done when |
+| --- | --- | --- | --- |
+| 1 | Xcode project, modules, mock bike, CI | UI | App runs on iPhone with fake data; tests run on push |
+| 2 | Home, Rides, Settings screens | UI | All screens built against the mock |
+| 3 | Protocol confirmed on RTR | Protocol | Verified protocol table, arrow and 5G tests done |
+| 4 | Real Bluetooth + auto-connect | Both | Bike connects on ignition with phone in pocket |
+| 5 | Navigation engine + cluster arrows | Both | A real ride navigated using the cluster only |
+| 6 | Ride recording, parked location | UI | Rides saved and replayable |
+| 7 | Live Activity | UI | Next turn on lock screen and Dynamic Island |
+| 8 | Watch app | UI | Haptic turn cues on the wrist |
+
+**Installing on iPhone (no App Store):**
+
+- Personal: build and run from Xcode with the paid developer account; enable Developer Mode on the iPhone; builds last one year.
+- Friends: TestFlight internal testing (no review, builds expire after 90 days) or Ad Hoc builds (up to 100 registered iPhones per year).
+- Other RTR owners: clone the repo, set their own signing team in Xcode, build.
+
+**Repo hygiene:**
+
+- Repo name: `kestrel-rtr` (the RTR part only signals compatibility; the app's display name stays Kestrel). License: MIT or Apache 2.0.
+- README: demo video of the cluster, setup steps, "not affiliated with TVS Motor Company" disclaimer.
+- `docs/PROTOCOL.md` in our own words; no decompiled code, TVS assets or extracted keys committed (the handshake key is loaded from a git-ignored config file).
+- `.gitignore` covers `re/`, captures with personal data, and signing files.
+- GitHub secret scanning on.
+
+## Future ideas
+
+These depend on how often the bike actually sends speed, RPM and gear; revisit once captures show the real data stream.
+
+- **Rev-matching precision:** on each downshift, compare the RPM blip against the RPM the new gear needs at the current speed (speed × gear ratio). Score each shift and show the trend over rides. Needs RPM at roughly 10 Hz or faster.
+- **Shift quality:** shift RPM consistency per gear, early / late shifts, time spent in each gear.
+- **Launch analysis:** 0–60 broken down by gear, with the RPM at each shift.
+- **Cornering:** lean angle against speed per corner (phone-mounted rides only).
+- **Effort:** heart rate against riding intensity across a ride.
+- **Unused bike data:** anything extra found in captures (e.g. engine temperature, riding mode) gets its own tiles and charts.
+
+**Fuel log (later):** Fuelly-style fuel tracking, tailored to the RTR 200 4V.
+
+- Log each fill-up: date, litres, price per litre or total, full or partial fill, missed previous fill-up, fuel brand, notes, location (from the phone).
+- Odometer filled in automatically from bike data if the RTR sends it; otherwise from the distance of recorded rides since the last fill, with manual override.
+- Stats: km per litre per tank and overall, cost per km, monthly spend, trend chart, best and worst tanks, and economy compared by riding style (average speed, RPM from recorded rides).
+- Bike-specific: tank capacity and reserve preset for the RTR 200 4V; estimated range left from the last fill and recorded riding since.
+- Export: a CSV in Fuelly's import format so the rider can move their history to Fuelly. Check Fuelly's current import columns when implementing; also offer a plain CSV of all fields.
+- Stored in iCloud alongside rides; same design rules (fill-ups as boxes, big numbers in Panchang).
