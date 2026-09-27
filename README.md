@@ -22,6 +22,10 @@ Requirements: a Mac with Xcode 26 or later, and an iPhone running iOS 26 or late
 3. Select the `Kestrel` target, open Signing & Capabilities, and choose your own development team. If Xcode reports the bundle identifier is taken, change it to one under your own domain.
 4. Select the `Kestrel` scheme and an iPhone or simulator destination, then Run.
 
+### Fonts
+
+Kestrel uses [Panchang](https://www.fontshare.com/fonts/panchang) for titles and large numbers. Its licence does not allow the font files to be published in this repository, so download Panchang from Fontshare and copy `Panchang-Semibold.otf` into `Kestrel/Fonts/` (the folder is git-ignored). Without it the app still builds and runs, using SF Pro Expanded in its place.
+
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE).
