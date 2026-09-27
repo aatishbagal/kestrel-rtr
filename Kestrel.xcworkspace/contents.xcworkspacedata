@@ -4,4 +4,13 @@
    <FileRef
       location = "group:Kestrel.xcodeproj">
    </FileRef>
+   <FileRef
+      location = "group:Packages/BikeProtocol">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/BikeKit">
+   </FileRef>
+   <FileRef
+      location = "group:Packages/NavKit">
+   </FileRef>
 </Workspace>

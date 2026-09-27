@@ -1,3 +1,5 @@
+[![CI](https://github.com/aatishbagal/kestrel-rtr/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/aatishbagal/kestrel-rtr/actions/workflows/ci.yml?query=branch%3Adev)
+
 # Kestrel
 
 Kestrel is a native iOS app for the TVS Apache RTR 200 4V's SmartXonnect instrument cluster, built as a replacement for the official TVS app. It aims to connect to the bike automatically on every ride, send turn-by-turn navigation to the cluster using Apple Maps, and record rides, with Apple Watch and Live Activity support planned. It is built entirely with Apple frameworks, with no third-party dependencies, backend servers or API keys.
@@ -19,6 +21,10 @@ Requirements: a Mac with Xcode 26 or later, and an iPhone running iOS 26 or late
 2. Open `Kestrel.xcworkspace` in Xcode.
 3. Select the `Kestrel` target, open Signing & Capabilities, and choose your own development team. If Xcode reports the bundle identifier is taken, change it to one under your own domain.
 4. Select the `Kestrel` scheme and an iPhone or simulator destination, then Run.
+
+### Fonts
+
+Kestrel uses [Panchang](https://www.fontshare.com/fonts/panchang) for titles and large numbers. Its licence does not allow the font files to be published in this repository, so download Panchang from Fontshare and copy `Panchang-Semibold.otf` into `Kestrel/Fonts/` (the folder is git-ignored). Without it the app still builds and runs, using SF Pro Expanded in its place.
 
 ## License
 

@@ -8,6 +8,7 @@ let package = Package(
         .library(name: "NavKit", targets: ["NavKit"])
     ],
     targets: [
-        .target(name: "NavKit")
+        .target(name: "NavKit"),
+        .testTarget(name: "NavKitTests", dependencies: ["NavKit"])
     ]
 )

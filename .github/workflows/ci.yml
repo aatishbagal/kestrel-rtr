@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [dev]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      XCODE_APP: /Applications/Xcode_26.6.app
+      DESTINATION: platform=iOS Simulator,name=iPhone 17 Pro,OS=26.5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Select Xcode
+        run: |
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+
+      - name: Resolve packages
+        run: xcodebuild -resolvePackageDependencies -workspace Kestrel.xcworkspace -scheme Kestrel
+
+      - name: Build
+        run: >
+          xcodebuild build
+          -workspace Kestrel.xcworkspace
+          -scheme Kestrel
+          -destination "$DESTINATION"
+          CODE_SIGNING_ALLOWED=NO
+
+      - name: Test
+        run: >
+          xcodebuild test
+          -workspace Kestrel.xcworkspace
+          -scheme Kestrel
+          -destination "$DESTINATION"
+          CODE_SIGNING_ALLOWED=NO

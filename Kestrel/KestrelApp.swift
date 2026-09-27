@@ -1,11 +1,17 @@
+import BikeKit
 import SwiftUI
 
 @main
 struct KestrelApp: App {
+    @State private var bikeService = MockBikeService()
+
     var body: some Scene {
         WindowGroup {
-            ContentView()
+            RootTabView(bikeService: bikeService)
                 .preferredColorScheme(.dark)
+                .task {
+                    bikeService.start()
+                }
         }
     }
 }

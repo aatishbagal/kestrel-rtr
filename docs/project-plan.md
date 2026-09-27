@@ -81,7 +81,7 @@ The MVP is reliable auto-connect plus turn-by-turn on the cluster; everything el
 - **Rides (auto-detected):** recording starts on its own when the bike is connected and GPS shows the phone moving (above \~10 km/h for \~30 s, to skip walking the bike out of the parking), and ends a couple of minutes after the bike disconnects or stops moving. Can be switched off in Settings.
 - **Sorties (manual):** started with the Start sortie button, with or without navigation; replaces the official app's "Tours". Shown in their own section in Rides, with a red glow.
 
-**Pinned places:** a Places tab with a map, the automatically saved parked location, and places the rider pins (Home, Work, anything). Each has a Go button that starts navigation. Pin by button (current location) or long-press on the map. Stored in iCloud with rides. Home shows the parked spot and the first pins.
+**Pinned places:** a Places section inside the Navigate tab, with a map, the automatically saved parked location, and places the rider pins (Home, Work, anything). Each has a Go button that starts navigation. Pin by button (current location) or long-press on the map. Stored in iCloud with rides. Home shows the parked spot and the first pins.
 
 **Open questions:**
 
@@ -263,7 +263,7 @@ Dark-first native SwiftUI using iOS 26's Liquid Glass design, standard Apple com
 
 ## Screens and flow
 
-Four tabs (Home, Rides, Places, Settings) plus Navigate as iOS 26's separated search tab, a one-time setup flow, and a ride flow that runs itself: bike connected and moving starts recording, bike off ends it. Visual rules for every screen are in DESIGN.md.
+Three tabs (Home, Rides, Settings) plus Navigate as iOS 26's separated search tab, which also holds Places, a one-time setup flow, and a ride flow that runs itself: bike connected and moving starts recording, bike off ends it. Visual rules for every screen are in DESIGN.md.
 
 ```mermaid
 flowchart TD
