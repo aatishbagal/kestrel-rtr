@@ -8,6 +8,7 @@ let package = Package(
         .library(name: "BikeProtocol", targets: ["BikeProtocol"])
     ],
     targets: [
-        .target(name: "BikeProtocol")
+        .target(name: "BikeProtocol"),
+        .testTarget(name: "BikeProtocolTests", dependencies: ["BikeProtocol"])
     ]
 )

@@ -1,3 +1,5 @@
+[![CI](https://github.com/aatishbagal/kestrel-rtr/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/aatishbagal/kestrel-rtr/actions/workflows/ci.yml?query=branch%3Adev)
+
 # Kestrel
 
 Kestrel is a native iOS app for the TVS Apache RTR 200 4V's SmartXonnect instrument cluster, built as a replacement for the official TVS app. It aims to connect to the bike automatically on every ride, send turn-by-turn navigation to the cluster using Apple Maps, and record rides, with Apple Watch and Live Activity support planned. It is built entirely with Apple frameworks, with no third-party dependencies, backend servers or API keys.
