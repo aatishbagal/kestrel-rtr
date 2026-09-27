@@ -7,13 +7,23 @@ enum KestrelRadius {
 }
 
 extension View {
-    func kestrelBox(glow: UnitPoint? = nil, cornerRadius: CGFloat = KestrelRadius.box, padding: CGFloat = 16) -> some View {
-        modifier(KestrelBoxModifier(glow: glow, cornerRadius: cornerRadius, padding: padding))
+    func kestrelBox(glow: UnitPoint? = nil, glowIntensity: Double = 1, cornerRadius: CGFloat = KestrelRadius.box, padding: CGFloat = 16) -> some View {
+        modifier(KestrelBoxModifier(glow: glow, glowIntensity: glowIntensity, cornerRadius: cornerRadius, padding: padding))
+    }
+
+    func kestrelLightBox() -> some View {
+        let shape = RoundedRectangle(cornerRadius: KestrelRadius.box, style: .continuous)
+        return foregroundStyle(Color.ink)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.bone, in: shape)
+            .contentShape(shape)
     }
 }
 
 private struct KestrelBoxModifier: ViewModifier {
     let glow: UnitPoint?
+    let glowIntensity: Double
     let cornerRadius: CGFloat
     let padding: CGFloat
 
@@ -31,11 +41,12 @@ private struct KestrelBoxModifier: ViewModifier {
                         if let glow {
                             GeometryReader { proxy in
                                 RadialGradient(
-                                    colors: [Color.kestrelRed.opacity(glowOpacity(for: proxy.size)), .clear],
+                                    colors: [Color.kestrelRed.opacity(Self.maxGlowOpacity), .clear],
                                     center: glow,
                                     startRadius: 0,
                                     endRadius: 240
                                 )
+                                .opacity(glowOpacity(for: proxy.size) / Self.maxGlowOpacity)
                             }
                         }
                     }
@@ -43,9 +54,11 @@ private struct KestrelBoxModifier: ViewModifier {
             }
     }
 
+    private static let maxGlowOpacity = 0.45
+
     private func glowOpacity(for size: CGSize) -> Double {
         let largeness = min(max((sqrt(size.width * size.height) - 100) / 220, 0), 1)
-        let opacity = 0.45 - 0.17 * largeness
+        let opacity = min((Self.maxGlowOpacity - 0.17 * largeness) * glowIntensity, Self.maxGlowOpacity)
         return reduceTransparency ? opacity * 0.5 : opacity
     }
 }
@@ -66,13 +79,8 @@ struct KestrelDarkButtonStyle: ButtonStyle {
 
 struct KestrelLightBoxButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: KestrelRadius.box, style: .continuous)
         configuration.label
-            .foregroundStyle(Color.ink)
-            .padding(16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bone, in: shape)
-            .contentShape(shape)
+            .kestrelLightBox()
             .opacity(configuration.isPressed ? 0.7 : 1)
     }
 }

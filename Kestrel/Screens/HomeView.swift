@@ -2,38 +2,28 @@ import BikeKit
 import SwiftUI
 
 struct HomeView: View {
-    let service: any BikeService
+    let session: RideSession
     let openTab: (RootTabView.Destination) -> Void
 
-    @State private var status = BikeStatus.disconnected
-
-    private var ridingTelemetry: BikeTelemetry? {
-        guard let telemetry = status.telemetry, telemetry.speedKmh > 0 else { return nil }
-        return telemetry
-    }
+    @State private var width: CGFloat = 370
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: BentoGrid.spacing) {
                 header
-                if let ridingTelemetry {
-                    HomeRidingContent(telemetry: ridingTelemetry)
-                        .transition(.opacity)
-                } else {
-                    HomeParkedContent(openTab: openTab)
-                        .transition(.opacity)
-                }
+                HomeParkedContent(
+                    grid: BentoGrid(width: width),
+                    canStartSortie: session.activeRide == nil,
+                    startSortie: session.startSortie,
+                    openTab: openTab
+                )
             }
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
-            .animation(.smooth, value: ridingTelemetry == nil)
+            .animation(.smooth, value: session.activeRide == nil)
         }
         .background(Color.background)
-        .task {
-            for await update in service.statusUpdates() {
-                status = update
-            }
-        }
     }
 
     private var header: some View {
@@ -45,12 +35,12 @@ struct HomeView: View {
             Spacer()
             Text(connectionText)
                 .font(.kestrelSecondaryLabel)
-                .foregroundStyle(status.connection == .connected ? Color.bone : Color.boneSecondary)
+                .foregroundStyle(session.status.connection == .connected ? Color.bone : Color.boneSecondary)
         }
     }
 
     private var connectionText: String {
-        switch status.connection {
+        switch session.status.connection {
         case .disconnected: "Disconnected"
         case .connecting: "Connecting"
         case .connected: "Connected"
@@ -58,32 +48,9 @@ struct HomeView: View {
     }
 }
 
-#Preview("Parked") {
-    HomeView(service: MockBikeService(status: .disconnected)) { _ in }
-        .preferredColorScheme(.dark)
-}
-
-#Preview("Connected, stationary") {
-    HomeView(
-        service: MockBikeService(
-            status: BikeStatus(connection: .connected, telemetry: BikeTelemetry(speedKmh: 0, rpm: 1450, gear: .neutral))
-        )
-    ) { _ in }
-    .preferredColorScheme(.dark)
-}
-
-#Preview("Riding") {
-    HomeView(
-        service: MockBikeService(
-            status: BikeStatus(connection: .connected, telemetry: BikeTelemetry(speedKmh: 48, rpm: 5200, gear: .engaged(3)))
-        )
-    ) { _ in }
-    .preferredColorScheme(.dark)
-}
-
-#Preview("Simulated") {
-    let service = MockBikeService()
-    HomeView(service: service) { _ in }
-        .task { service.start() }
+#Preview {
+    let session = RideSession()
+    HomeView(session: session) { _ in }
+        .task { await session.observe(MockBikeService(status: .disconnected)) }
         .preferredColorScheme(.dark)
 }
