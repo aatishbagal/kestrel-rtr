@@ -86,6 +86,27 @@ Boxes are the core layout unit. Everything the user reads sits in one.
 
 In a `List`, hide separators with `.listRowSeparator(.hidden)` and give each row its own box background with spacing between rows.
 
+### Bento layout
+
+Dashboard-style screens (Home, the ride screen) fill the screen with big boxes of different sizes rather than one box per section.
+
+- **Grid:** three columns with a 12 pt gap. One unit is a third of the content width minus the gaps (`BentoGrid`). Boxes are a square (1 × 1), wide (2 × 1), tall (1 × 2), full width, or two half-height boxes stacked in one unit.
+- **Stat box** (`StatBox`): big Panchang number in the top-left corner, its unit beside it (or under it when it doesn't fit), and the title in the bottom-left corner as a caption in BoneSecondary. Two-digit values sit in square boxes; longer values get wide boxes.
+- **Compact stat box** (`CompactStatBox`): half-height, title on the left, 22 pt Panchang value on the right.
+- **Section titles** such as "Lifetime" and "Pinned" sit on the background above their boxes, never inside a box. They use the section title style (see Typography), with a BoneTertiary chevron when the group is tappable.
+- **Primary actions** sit at the very bottom of the screen or content.
+- Every box uses the 28 pt corner radius, except half-height boxes, which use 22 pt.
+
+### Slide to confirm
+
+Actions that are consequential or easy to trigger by accident (start sortie, end ride) use a slide-to-confirm control (`SlideToConfirm`) instead of a plain button.
+
+- A 76 pt capsule track with a Bone circular knob carrying an SF Symbol in Ink. The label is SF Pro Semibold in BoneSecondary and fades as the knob moves.
+- Track colour: `Box` on dark surfaces, `Ink` inside a light box.
+- Confirms when released past 90% of the track. Otherwise it springs back (`.bouncy`, or a plain ease-out with Reduce Motion).
+- Haptics are listed in section 8. VoiceOver exposes it as a button with a named action that confirms directly.
+- Start sortie: tapping the light box expands it downward to reveal the slider, and the play symbol turns into `xmark` to collapse it.
+
 ### Glow recipe
 
 The glow is a radial gradient drawn inside the box and clipped to its shape, so it looks like light coming from within, not a halo outside.
@@ -121,6 +142,8 @@ StatsRow().kestrelBox()
 
 Glow placement: `.top` for hero numbers, `.topLeading` for stat tiles, `.leading` for list rows, `.bottom` for the bike photo. Opacity range 0.28–0.45; larger boxes use lower opacity.
 
+**Speed-driven glow:** the ride screen's speedometer box passes `glowIntensity` so its glow follows the live speed, faint at standstill and reaching the 0.45 ceiling near 140 km/h. Opacity never exceeds 0.45. This is the only glow that changes, and it only moves with the data (never loops).
+
 ---
 
 ## 4. Typography
@@ -141,6 +164,7 @@ Two families only.
 | Box big number | Panchang | 22–44 pt, Semibold | `.title` |
 | Small tile number | Panchang | 15–20 pt, Semibold | `.headline` |
 | Detail screen title | Panchang | 20 pt, Semibold, uppercase | `.title2` |
+| Section title (on background) | Panchang | 20 pt, Semibold, uppercase | `.title2` |
 | Primary label | SF Pro | 17 pt, Regular / Semibold | `.body` |
 | Secondary label | SF Pro | 15 pt | `.subheadline` |
 | Meta / units | SF Pro | 13 pt | `.footnote` |
@@ -184,6 +208,7 @@ The only non-symbol images in the app are the app icon and the rider's own bike 
 - Add `.glassEffect()` only to controls that float over a map (navigation banner, map buttons), grouped in a `GlassEffectContainer`.
 - Never glass on content boxes, never glass on glass.
 - Tab bar: Home, Rides, Places, Settings, plus Navigate as the separated search tab (`Tab(role: .search)`). It minimises on scroll (`.tabBarMinimizeBehavior(.onScrollDown)`), and the ride-recording status sits in `.tabViewBottomAccessory`.
+- An active ride is shown as a full-screen cover (`.fullScreenCover`) with no tab bar. Its minimise button returns to the tabs, where the bottom accessory ("Recording · 12:41") reopens it. The accessory uses `tabViewBottomAccessory(isEnabled:)`, which needs iOS 26.1.
 
 ---
 
@@ -204,6 +229,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 | Pin dropped (button or long-press) | `.impact(weight: .medium)` |
 | Long-press recognised on map | `.impact(weight: .light)` |
 | Go / start navigation | `.impact(flexibility: .rigid)` |
+| Dragging a slide-to-confirm knob | Soft `.impact` taps at 12 steps along the track, rising from 0.3 to 1.0 intensity (Arc-style ramp); none while dragging back |
 | Start sortie | `.start` |
 | End sortie or ride | `.stop` |
 | Ride saved | `.success` |
@@ -223,8 +249,9 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 
 - Use system springs: `.smooth` for layout changes, `.snappy` for toggles and selection, `.bouncy` sparingly (pin drop, ride saved).
 - Numbers that change live (speed, RPM) use `.contentTransition(.numericText())`.
+- Live gauges (speedometer arc and marker, RPM bar) animate between readings with `.smooth(duration: 0.35)`, which retargets smoothly as new samples arrive.
 - Respect Reduce Motion: replace movement with cross-fades.
-- No looping or ambient animations (including the glow; it is static).
+- No looping or ambient animations. The glow is static, except the speedometer glow, which follows speed (see 3).
 
 ---
 
@@ -236,6 +263,14 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 - Pins: SF Symbol markers in Bone. Parked location uses `motorcycle`; pinned places use `mappin`.
 - The user-location dot stays system blue.
 - Apple Maps' legal attribution must remain visible; floating controls never cover it.
+
+**Gauges:**
+- **Speedometer:** a semi-digital dial for 0–140 km/h (the RTR 200 4V never goes much past 130).
+  - A 270° arc open at the bottom, with a `BoxRaised` track, a Bone fill up to the current speed and a Bone marker at its tip.
+  - Tick marks every 10 km/h (BoneTertiary) and every 20 km/h (BoneSecondary), with SF Pro caption labels every 20 km/h.
+  - The hero number and "km/h" sit in the centre. Unknown speed shows "—" and hides the marker.
+- **RPM:** the number in a wide stat box, with a system `Gauge` (`.accessoryLinearCapacity`, Bone tint) from 0 to 10,000 RPM.
+- The speedometer and the slide-to-confirm control are the only hand-drawn controls. Everything else stays native.
 
 **Charts (Swift Charts):**
 - Lines in Bone, 2 pt. Grid lines BoneSecondary at 20% opacity. No fills under lines, no red.

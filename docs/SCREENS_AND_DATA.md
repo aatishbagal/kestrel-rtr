@@ -160,7 +160,7 @@ All screens: black background, content in borderless boxes, Bone text, red only 
 
 ### 3.1 Tab bar
 
-System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Places, Settings**, plus **Navigate** as the separated round search tab on the right. Selected tab tints Bone. It minimises on scroll. While a ride records, a bottom accessory above it reads "Recording · 12:41".
+System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Places, Settings**, plus **Navigate** as the separated round search tab on the right. Selected tab tints Bone. It minimises on scroll. While a ride records and its screen is minimised, a bottom accessory above it reads "Recording · 12:41"; tapping it reopens the ride screen (3.4).
 
 ### 3.2 Setup flow (first launch only)
 
@@ -170,23 +170,46 @@ System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Places, Settings*
 4. **Pair: connecting.** "Found nearby" box: bike symbol, the bike's Bluetooth name, "Strong signal". A progress box with three text steps and checkmarks: Connected, Secure handshake, Reading bike data…. Note: "Kestrel remembers this bike and reconnects on its own every time you turn the ignition on." **Continue** light capsule. Error states: "Bike not found" (retry) and "Handshake failed" (retry, with a link to the developer log).
 5. **Bike photo.** "Add your bike". A large dark box previewing the cutout. **Choose from Photos** light capsule, **Take photo** dark capsule, **Skip for now** text button. Background removal runs on device.
 
-### 3.3 Home, parked
+### 3.3 Home
 
-- Header: bike name "RTR 200 4V" in Panchang, status text "Disconnected" on the right.
-- **Bike photo** glow box (glow from the bottom), the rider's cutout photo centred.
-- **Lifetime** dark box, three columns with Panchang numbers: Rides 21 · Distance 194.5 km · Top 74 km/h. Tap → Rides (or Lifetime stats).
-- **Start sortie** light box: "START SORTIE" in Panchang, subline "Record manually. Everyday rides are detected on their own." Play symbol.
-- **Pinned** dark box: title "Pinned", a row of chips: *Parked · 2 hr / Balaji Nagar*, *Home*, *Work*. Tap → Places.
+The Home tab always shows this layout. It is a bento grid of big boxes in different sizes (DESIGN.md 3, Bento layout) that fills the screen.
 
-### 3.4 Home, riding
+- **Header:** the bike name "RTR 200 4V" in Panchang, with status text on the right ("Connected", "Connecting" or "Disconnected").
+- **Bike photo:** a full-width glow box, two units tall, glowing from the bottom, with the rider's cutout photo centred (the `motorcycle` symbol until a photo is set).
+- **LIFETIME:** a section title on the background with a chevron; tapping it goes to Rides (later, Lifetime stats). Below it, stat boxes:
+  - Distance 194.5 km (wide)
+  - Rides 21 (square)
+  - Top speed 74 km/h (square, glow from the top-left)
+  - Time ridden 13h 57m (wide)
+- **PINNED:** a section title on the background with a chevron; tapping it goes to Places. Below it:
+  - A wide Parked box with the `motorcycle` symbol, the place name "Balaji Nagar" and "Parked · 2 hr".
+  - Home and Work beside it as two stacked half-height boxes.
+- **Start sortie** light box at the very bottom: "START SORTIE" in Panchang, the subline "Record manually. Everyday rides are detected on their own." and a play symbol.
+  - Tapping it expands the box downward to reveal a "Slide to start" slide-to-confirm control, and the play symbol becomes a close symbol.
+  - Confirming starts a sortie and opens the ride screen.
+  - The box is hidden while a ride is active.
 
-Same screen, changes automatically when a ride is recording.
-- Header: bike name, status text "Connected".
-- Line: "Ride detected · recording since 8:46" (or "Sortie · recording").
-- **Speed** glow box (glow from the top): 48 in Panchang, very large, "km/h" below. Live updates with numeric text transitions.
-- Three tiles: **Gear** 3 · **RPM** 5200 · **Heart** 112 bpm (heart tile hidden if no Watch).
-- Two tiles: **Time** 12:41 · **Distance** 5.2 km.
-- **Navigate** light capsule and **End ride** dark capsule side by side.
+### 3.4 Ride screen
+
+A full-screen cover with no tab bar.
+- **Opens:** automatically the first time the bike moves after connecting (auto-detected ride), or when a sortie is confirmed from Home.
+- **Stays open:** through stops such as traffic lights.
+- **Ends:** an auto-detected ride ends when the bike disconnects, or with the end slider; it does not restart until the next connection. A sortie ends only with the end slider.
+
+Layout, top to bottom, all on one screen:
+- **Header:**
+  - A round minimise button (`chevron.down`) that returns to the tabs and shows the bottom accessory.
+  - "Ride detected" or "Sortie", with "Recording since 8:46" below it.
+  - Status text on the right.
+- **Speedometer:** a glow box (glow from the top) filling the remaining height. It holds the semi-digital dial (DESIGN.md 10, Gauges) with the live speed, e.g. 48, in the centre and "km/h" below it. The glow follows the speed. Unknown speed shows "—".
+- **RPM and Gear:**
+  - A wide RPM box: 5200 in Panchang with a linear gauge to 10,000.
+  - A square Gear box: 3 (N in neutral).
+- **Navigate, Time and Distance:**
+  - A square **Navigate** light box with a large `location.fill` arrow and the label "Navigate".
+  - Beside it, two half-height boxes: **Time** 12:41 and **Distance** 5.2 km.
+  - A heart-rate box is added only when an Apple Watch is connected.
+- **Slide to end ride:** a full-width slide-to-confirm control at the very bottom.
 
 ### 3.5 Lifetime stats (from the Home lifetime box)
 
