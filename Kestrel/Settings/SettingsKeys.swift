@@ -1,0 +1,32 @@
+import SwiftUI
+
+enum SettingsKeys {
+    static let detectsRidesAutomatically = "settings.rides.detectAutomatically"
+    static let isPhoneMounted = "settings.rides.phoneMounted"
+    static let voiceGuidance = "settings.navigation.voiceGuidance"
+    static let avoidsTolls = "settings.navigation.avoidTolls"
+    static let avoidsHighways = "settings.navigation.avoidHighways"
+    static let haptics = "settings.general.haptics"
+    static let appearance = "settings.general.appearance"
+}
+
+enum AppearancePreference: String, CaseIterable, Identifiable {
+    case dark
+    case system
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .dark: "Dark"
+        case .system: "Follow system"
+        }
+    }
+
+    var colorScheme: ColorScheme? {
+        switch self {
+        case .dark: .dark
+        case .system: nil
+        }
+    }
+}
