@@ -36,7 +36,7 @@ struct RootTabView: View {
                 RidesView()
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
-                SettingsPlaceholderView()
+                SettingsView(session: rideSession)
             }
             Tab("Navigate", systemImage: "arrow.triangle.turn.up.right.diamond", value: .navigate, role: .search) {
                 NavigatePlaceholderView()

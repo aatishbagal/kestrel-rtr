@@ -9,7 +9,7 @@ struct Speedometer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 24) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(speedKmh.map(String.init) ?? "—")
                     .font(.kestrelHeroNumber)
@@ -26,7 +26,7 @@ struct Speedometer: View {
             .accessibilityValue(speedKmh.map { "\($0) kilometres per hour" } ?? "Unavailable")
 
             Tachometer(rpm: rpm ?? 0)
-                .frame(height: 96)
+                .frame(height: 72)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: rpm)
                 .accessibilityHidden(true)
         }
@@ -41,30 +41,35 @@ private struct Tachometer: View {
     static let maxRPM = 12_000
     private static let stepRPM = 500
     private static let labelStepRPM = 2_000
-    // The exact redline is unknown, so the red fades in across this range.
-    private static let redlineFade = 9_000...10_000
+    private static let redlineRPM = 9_000
 
-    private static let redlineHeight: CGFloat = 3
     private static let labelHeight: CGFloat = 18
     private static let spacing: CGFloat = 8
 
     var body: some View {
         GeometryReader { proxy in
-            let barsHeight = proxy.size.height - Self.redlineHeight - Self.labelHeight - Self.spacing * 2
-            let bars = SlantedBars(count: Self.maxRPM / Self.stepRPM + 1, height: barsHeight)
+            let barsHeight = proxy.size.height - Self.labelHeight - Self.spacing
+            let count = Self.maxRPM / Self.stepRPM + 1
+            let firstRedBar = Self.redlineRPM / Self.stepRPM
+            let bars = SlantedBars(count: count, height: barsHeight)
+            let normalBars = SlantedBars(count: count, height: barsHeight, range: 0..<firstRedBar)
+            let redBars = SlantedBars(count: count, height: barsHeight, range: firstRedBar..<count)
+            let redStart = bars.bottomCenterX(ofBar: firstRedBar, width: proxy.size.width) / proxy.size.width
             let fraction = min(Double(rpm) / Double(Self.maxRPM), 1)
 
             VStack(alignment: .leading, spacing: Self.spacing) {
                 ZStack {
                     bars.fill(Color.boxRaised)
-                    bars.fill(Color.bone)
-                        .mask {
-                            SlantedFill(fraction: fraction, slant: bars.slant)
-                        }
+                    redBars.fill(redFade(from: redStart, opacities: 0.15...0.4))
+                    ZStack {
+                        normalBars.fill(Color.bone)
+                        redBars.fill(redFade(from: redStart, opacities: 0.75...1))
+                    }
+                    .mask {
+                        SlantedFill(fraction: fraction, slant: bars.slant)
+                    }
                 }
                 .frame(height: barsHeight)
-
-                redline(bars: bars, width: proxy.size.width)
 
                 Canvas { context, size in
                     for value in stride(from: 0, through: Self.maxRPM, by: Self.labelStepRPM) {
@@ -79,34 +84,24 @@ private struct Tachometer: View {
         }
     }
 
-    private func redline(bars: SlantedBars, width: CGFloat) -> some View {
-        let start = bars.bottomCenterX(ofBar: Self.redlineFade.lowerBound / Self.stepRPM, width: width)
-        let solid = bars.bottomCenterX(ofBar: Self.redlineFade.upperBound / Self.stepRPM, width: width)
-        let end = width - bars.slant
-        let solidStop = (solid - start) / max(end - start, 1)
-
-        return Capsule()
-            .fill(
-                LinearGradient(
-                    stops: [
-                        .init(color: Color.kestrelRed.opacity(0), location: 0),
-                        .init(color: Color.kestrelRed, location: solidStop),
-                        .init(color: Color.kestrelRed, location: 1),
-                    ],
-                    startPoint: .leading,
-                    endPoint: .trailing
-                )
-            )
-            .frame(width: end - start, height: Self.redlineHeight)
-            .offset(x: start)
+    private func redFade(from start: Double, opacities: ClosedRange<Double>) -> LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: Color.kestrelRed.opacity(opacities.lowerBound), location: start),
+                .init(color: Color.kestrelRed.opacity(opacities.upperBound), location: 1),
+            ],
+            startPoint: .leading,
+            endPoint: .trailing
+        )
     }
 }
 
 private nonisolated struct SlantedBars: Shape {
     let count: Int
     let height: CGFloat
+    var range: Range<Int>?
 
-    private static let gapRatio = 0.6
+    private static let gapRatio = 0.9
     private static let slantAngle = Angle.degrees(14)
 
     var slant: CGFloat {
@@ -125,7 +120,7 @@ private nonisolated struct SlantedBars: Shape {
     func path(in rect: CGRect) -> Path {
         var path = Path()
         let bar = barWidth(in: rect.width)
-        for index in 0..<count {
+        for index in range ?? 0..<count {
             let x = rect.minX + CGFloat(index) * bar * (1 + Self.gapRatio)
             path.move(to: CGPoint(x: x, y: rect.maxY))
             path.addLine(to: CGPoint(x: x + slant, y: rect.minY))

@@ -41,7 +41,7 @@ Define each as a colour asset in `Assets.xcassets` and use it by name. Never har
 ### Rules
 
 - **Text is always Bone** on dark surfaces and **Ink** on Bone boxes. Never pure white, never red, never grey hex values.
-- **Red is only a glow.** No red text, icons, buttons, borders, chart lines, badges or map pins. The one exception is the tachometer's faded redline marker on the ride screen (see 10, Gauges).
+- **Red is only a glow.** No red text, icons, buttons, borders, chart lines, badges or map pins. The one exception is the tachometer's red redline bars on the ride screen (see 10, Gauges).
 - **At most two glowing boxes per screen.** The glow marks what matters most on that screen (live speed, top speed, sorties, the bike itself). The one exception is the Rides list, where every sortie row glows (from the leading edge) to set sorties apart from auto-detected rides.
 - System-drawn parts (toggle knobs, keyboard, alerts, share sheet, the blue user-location dot on maps) stay as iOS draws them. Don't fight them.
 - Toggles use the system default tint.
@@ -272,9 +272,9 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 
 **Gauges:**
 - **Speedometer box:** the speed plus a tachometer, grouped and roughly centred vertically in the box.
-  - **Speed:** the hero number sits left-aligned directly above the tachometer, with "km/h" beside it in BoneSecondary. Unknown speed shows "—".
-  - **Tachometer:** 25 equal-height bars, one per 500 rpm from 0 to 12,000 rpm, slanted to the right about 14° like the bike's own cluster. Unlit bars are `BoxRaised`. Lit bars are Bone, revealed by a mask with the same slant whose edge follows RPM continuously.
-  - **Redline:** a thin line under the bars from 9,000 to 12,000 rpm in `KestrelRed`. It fades in from transparent at 9,000 to solid at 10,000, because the exact redline (9k or 10k) is unknown.
+  - **Speed:** the hero number sits left-aligned above the tachometer with clear space between them, with "km/h" beside it in BoneSecondary. Unknown speed shows "—".
+  - **Tachometer:** a short, slim gauge of 25 equal-height thin bars, one per 500 rpm from 0 to 12,000 rpm, slanted to the right about 14° like the bike's own cluster. Unlit bars are `BoxRaised`. Lit bars are Bone, revealed by a mask with the same slant whose edge follows RPM continuously.
+  - **Redline:** the bars from 9,000 to 12,000 rpm are themselves red, with no separate marker line. Lit redline bars are `KestrelRed`, rising from 75% to full opacity towards 12,000. Unlit redline bars keep a faint `KestrelRed` fade (15% to 40%) over `BoxRaised`, so the redline zone stays visible below it.
   - **Labels:** SF Pro caption labels every 2,000 rpm (0 to 12, in thousands) in BoneTertiary, kept inside the box edges.
 - **RPM box:** a plain wide stat box with the number and the title "RPM", with no gauge.
 - The tachometer, the slide-to-confirm control and the end-ride confirmation panel are the only hand-built controls. Everything else stays native.
