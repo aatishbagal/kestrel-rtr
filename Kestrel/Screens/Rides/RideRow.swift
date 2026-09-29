@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct RideRow: View {
-    let ride: MockRide
+    let ride: Ride
 
     var body: some View {
         HStack(spacing: 14) {
@@ -25,9 +25,9 @@ struct RideRow: View {
     }
 }
 
-extension MockRide {
+extension Ride {
     var summary: String {
-        let day = date.formatted(.dateTime.day().month(.abbreviated))
+        let day = startDate.formatted(.dateTime.day().month(.abbreviated))
         let kilometres = Measurement(value: distance, unit: UnitLength.meters)
             .converted(to: .kilometers)
             .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1))))
@@ -37,9 +37,10 @@ extension MockRide {
 }
 
 #Preview {
+    let rides = PreviewSeedData.rides(relativeTo: .now)
     VStack(spacing: 10) {
-        RideRow(ride: MockRide.samples[0])
-        RideRow(ride: MockRide.samples[3])
+        RideRow(ride: rides[0])
+        RideRow(ride: rides[3])
     }
     .padding(16)
     .frame(maxHeight: .infinity)

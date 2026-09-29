@@ -1,8 +1,9 @@
 import BikeKit
+import SwiftData
 import SwiftUI
 
 struct SettingsView: View {
-    let session: RideSession
+    let session: RideRecordingService
 
     @AppStorage(SettingsKeys.detectsRidesAutomatically) private var detectsRidesAutomatically = true
     @AppStorage(SettingsKeys.isPhoneMounted) private var isPhoneMounted = false
@@ -252,9 +253,14 @@ private extension View {
     }
 }
 
-#Preview {
-    let session = RideSession()
+#Preview(traits: .seededData) {
+    @Previewable @Environment(\.modelContext) var modelContext
+    let bikeService = MockBikeService()
+    let session = RideRecordingService(bikeService: bikeService, locationProvider: CoreLocationProvider(), modelContext: modelContext)
     SettingsView(session: session)
-        .task { await session.observe(MockBikeService()) }
         .preferredColorScheme(.dark)
+        .task {
+            bikeService.start()
+            await session.run()
+        }
 }

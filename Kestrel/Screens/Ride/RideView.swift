@@ -2,7 +2,7 @@ import BikeKit
 import SwiftUI
 
 struct RideView: View {
-    let session: RideSession
+    let session: RideRecordingService
 
     @State private var width: CGFloat = 370
     @State private var isConfirmingEnd = false
@@ -47,7 +47,6 @@ struct RideView: View {
                 .frame(width: grid.unit, height: grid.unit)
 
                 VStack(spacing: BentoGrid.spacing) {
-                    // Both stand in until milestone 6 records rides: a UI-only stopwatch and speed-integrated distance.
                     CompactStatBox(title: "Time") {
                         Text(session.activeRide?.startedAt ?? .now, style: .timer)
                     }
@@ -59,13 +58,12 @@ struct RideView: View {
                 .frame(width: grid.span(2), height: grid.unit)
             }
 
-            // Ends the on-screen ride only; nothing is recorded until milestone 6, so saving and discarding match.
             if isConfirmingEnd {
                 EndRideConfirmation(
                     isShort: session.isActiveRideShort,
                     distanceText: distanceText,
-                    onSave: session.endRide,
-                    onDiscard: session.endRide,
+                    onSave: { session.endRide(saving: true) },
+                    onDiscard: { session.endRide(saving: false) },
                     onCancel: { withAnimation(.smooth) { isConfirmingEnd = false } }
                 )
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -123,7 +121,7 @@ struct RideView: View {
     }
 
     private var distanceText: String {
-        session.activeRide?.formattedDistance ?? RideSession.ActiveRide.formattedDistance(0)
+        session.activeRide?.formattedDistance ?? RideRecordingService.ActiveRide.formattedDistance(0)
     }
 
     private var rideTitle: String {
@@ -136,7 +134,7 @@ struct RideView: View {
     }
 }
 
-extension RideSession.ActiveRide {
+extension RideRecordingService.ActiveRide {
     var formattedDistance: String {
         Self.formattedDistance(distanceMetres)
     }

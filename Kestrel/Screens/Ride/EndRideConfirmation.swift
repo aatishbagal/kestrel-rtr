@@ -47,7 +47,7 @@ struct EndRideConfirmation: View {
 
     private var message: String {
         if isShort {
-            "This ride covered \(distanceText), under \(Int(RideSession.shortRideMetres)) m. Save it anyway or discard it?"
+            "This ride covered \(distanceText), under \(Int(RideRecordingService.shortRideMetres)) m. Save it anyway or discard it?"
         } else {
             "Recording stops and the ride is saved to Rides."
         }

@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 struct HomeParkedContent: View {
@@ -7,6 +8,8 @@ struct HomeParkedContent: View {
     let openTab: (RootTabView.Destination) -> Void
 
     @State private var isSortieExpanded = false
+
+    @Query private var rides: [Ride]
 
     var body: some View {
         VStack(alignment: .leading, spacing: BentoGrid.spacing) {
@@ -31,23 +34,23 @@ struct HomeParkedContent: View {
             .accessibilityLabel("Bike photo")
     }
 
-    // Placeholder totals until ride storage lands in milestone 6.
     private var lifetime: some View {
-        Button {
+        let stats = LifetimeStats(rides: rides)
+        return Button {
             openTab(.rides)
         } label: {
             VStack(alignment: .leading, spacing: BentoGrid.spacing) {
                 SectionTitle(title: "Lifetime")
                 HStack(spacing: BentoGrid.spacing) {
-                    StatBox(title: "Distance", value: 194.5.formatted(.number.precision(.fractionLength(1))), unit: "km")
+                    StatBox(title: "Distance", value: (stats.distance / 1000).formatted(.number.precision(.fractionLength(1))), unit: "km")
                         .frame(width: grid.span(2), height: grid.unit)
-                    StatBox(title: "Rides", value: "21")
+                    StatBox(title: "Rides", value: stats.rideCount.formatted())
                         .frame(width: grid.unit, height: grid.unit)
                 }
                 HStack(spacing: BentoGrid.spacing) {
-                    StatBox(title: "Top speed", value: "74", unit: "km/h", glow: .topLeading)
+                    StatBox(title: "Top speed", value: stats.topSpeed.map { Int($0.rounded()).formatted() } ?? "—", unit: "km/h", glow: .topLeading)
                         .frame(width: grid.unit, height: grid.unit)
-                    StatBox(title: "Time ridden", value: "13h 57m")
+                    StatBox(title: "Time ridden", value: Duration.seconds(stats.timeRidden).formatted(.units(allowed: [.hours, .minutes], width: .narrow)))
                         .frame(width: grid.span(2), height: grid.unit)
                 }
             }
@@ -89,7 +92,6 @@ struct HomeParkedContent: View {
         .buttonStyle(.plain)
     }
 
-    // Sortie recording arrives with ride storage in milestone 6; confirming opens the on-screen ride without recording anything.
     private var startSortieBox: some View {
         VStack(alignment: .leading, spacing: 16) {
             Button {

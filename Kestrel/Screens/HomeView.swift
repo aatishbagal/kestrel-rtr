@@ -1,8 +1,9 @@
 import BikeKit
+import SwiftData
 import SwiftUI
 
 struct HomeView: View {
-    let session: RideSession
+    let session: RideRecordingService
     let openTab: (RootTabView.Destination) -> Void
 
     @State private var width: CGFloat = 370
@@ -14,7 +15,7 @@ struct HomeView: View {
                 HomeParkedContent(
                     grid: BentoGrid(width: width),
                     canStartSortie: session.activeRide == nil,
-                    startSortie: session.startSortie,
+                    startSortie: { session.startSortie() },
                     openTab: openTab
                 )
             }
@@ -48,9 +49,9 @@ struct HomeView: View {
     }
 }
 
-#Preview {
-    let session = RideSession()
+#Preview(traits: .seededData) {
+    @Previewable @Environment(\.modelContext) var modelContext
+    let session = RideRecordingService(bikeService: MockBikeService(status: .disconnected), locationProvider: CoreLocationProvider(), modelContext: modelContext)
     HomeView(session: session) { _ in }
-        .task { await session.observe(MockBikeService(status: .disconnected)) }
         .preferredColorScheme(.dark)
 }

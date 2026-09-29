@@ -1,4 +1,5 @@
 import BikeKit
+import SwiftData
 import SwiftUI
 
 struct RootTabView: View {
@@ -6,12 +7,12 @@ struct RootTabView: View {
         case home, rides, settings, navigate
     }
 
-    let bikeService: any BikeService
+    let rideSession: RideRecordingService
 
     @State private var selection = Destination.home
-    @State private var rideSession = RideSession()
-
     @State private var isShortRidePromptDeferred = false
+
+    @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -44,37 +45,48 @@ struct RootTabView: View {
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .sensoryFeedback(trigger: rideSession.activeRide?.id) { old, new in
+            guard isHapticsEnabled else { return nil }
             if old == nil, new != nil, rideSession.activeRide?.kind == .sortie { return .start }
             if old != nil, new == nil { return .stop }
             return nil
+        }
+        .sensoryFeedback(trigger: rideSession.lastSavedRideID) { _, new in
+            isHapticsEnabled && new != nil ? .success : nil
         }
         .rideAccessory(rideSession)
         .fullScreenCover(isPresented: $rideSession.isRideScreenPresented) {
             RideView(session: rideSession)
         }
         .alert("Short ride", isPresented: isShortRidePromptPresented, presenting: rideSession.pendingShortRide) { _ in
-            Button("Save anyway") { rideSession.resolvePendingShortRide() }
-            Button("Discard ride", role: .destructive) { rideSession.resolvePendingShortRide() }
+            Button("Save anyway") { rideSession.resolvePendingShortRide(saving: true) }
+            Button("Discard ride", role: .destructive) { rideSession.resolvePendingShortRide(saving: false) }
             Button("Decide later", role: .cancel) {}
-        } message: { ride in
-            Text("Your \(ride.formattedDistance) ride from \(ride.startedAt.formatted(date: .omitted, time: .shortened)) ended when your bike disconnected. Save it anyway or discard it?")
+        } message: { pending in
+            Text(shortRideMessage(for: pending))
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 isShortRidePromptDeferred = false
             }
         }
-        .onChange(of: rideSession.pendingShortRide?.id) {
+        .onChange(of: rideSession.pendingShortRide?.ride.id) {
             isShortRidePromptDeferred = false
         }
-        .task {
-            await rideSession.observe(bikeService)
+    }
+
+    private func shortRideMessage(for pending: RideRecordingService.PendingShortRide) -> String {
+        let distance = RideRecordingService.ActiveRide.formattedDistance(pending.ride.distance)
+        let time = pending.ride.startDate.formatted(date: .omitted, time: .shortened)
+        let cause = switch pending.reason {
+        case .disconnected: "your bike disconnected"
+        case .stopped: "you stopped moving"
         }
+        return "Your \(distance) ride from \(time) ended when \(cause). Save it anyway or discard it?"
     }
 }
 
 private struct RideAccessory: View {
-    let session: RideSession
+    let session: RideRecordingService
 
     var body: some View {
         if let ride = session.activeRide {
@@ -101,7 +113,7 @@ private struct RideAccessory: View {
 
 private extension View {
     @ViewBuilder
-    func rideAccessory(_ session: RideSession) -> some View {
+    func rideAccessory(_ session: RideRecordingService) -> some View {
         if #available(iOS 26.1, *) {
             tabViewBottomAccessory(isEnabled: session.activeRide != nil && !session.isRideScreenPresented) {
                 RideAccessory(session: session)
@@ -112,7 +124,14 @@ private extension View {
     }
 }
 
-#Preview {
-    RootTabView(bikeService: MockBikeService())
+#Preview(traits: .seededData) {
+    @Previewable @Environment(\.modelContext) var modelContext
+    let bikeService = MockBikeService()
+    let session = RideRecordingService(bikeService: bikeService, locationProvider: CoreLocationProvider(), modelContext: modelContext)
+    RootTabView(rideSession: session)
         .preferredColorScheme(.dark)
+        .task {
+            bikeService.start()
+            await session.run()
+        }
 }

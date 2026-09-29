@@ -2,8 +2,15 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.</string>
+	<key>NSLocationAlwaysUsageDescription</key>
+	<string>Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Kestrel uses your location to record your rides and to guide you while navigating.</string>
 	<key>UIBackgroundModes</key>
 	<array>
+		<string>location</string>
 		<string>remote-notification</string>
 	</array>
 </dict>
