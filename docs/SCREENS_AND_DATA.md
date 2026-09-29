@@ -192,10 +192,10 @@ The Home tab always shows this layout. It is a bento grid of big boxes in differ
 ### 3.4 Ride screen
 
 A full-screen cover with no tab bar.
-- **Opens:** automatically the first time the bike moves after connecting (auto-detected ride), or when a sortie is confirmed from Home.
+- **Opens:** automatically once the bike is connected and GPS has shown the phone moving above about 10 km/h for about 30 s (auto-detected ride, dated from when that movement began), or when a sortie is confirmed from Home.
 - **Stays open:** through stops such as traffic lights.
-- **Ends:** an auto-detected ride ends when the bike disconnects, or with the end slider; it does not restart until the next connection. A sortie ends only with the end slider.
-- **Short rides that end on disconnect:** an auto-detected ride under 100 m that ends because the bike disconnected is held rather than saved or dropped. The next time the app is open and in the foreground, an alert asks: "Your 40 m ride from 8:46 PM ended when your bike disconnected. Save it anyway or discard it?" The options are **Save anyway**, **Discard ride** and **Decide later**. Decide later asks again the next time the app opens.
+- **Ends:** an auto-detected ride ends two minutes after the bike disconnects or three minutes after GPS shows it standing still, and is saved as ending at the disconnect or stop; or with the end slider, after which it does not restart until the next connection. A sortie ends only with the end slider.
+- **Short rides that end on their own:** an auto-detected ride under 100 m that ends because the bike disconnected or stopped moving is held rather than saved or dropped. The next time the app is open and in the foreground, an alert asks: "Your 40 m ride from 8:46 PM ended when your bike disconnected. Save it anyway or discard it?" ("ended when you stopped moving" for a stop). The options are **Save anyway**, **Discard ride** and **Decide later**. Decide later asks again the next time the app opens.
 
 Layout, top to bottom, all on one screen:
 - **Header:**
