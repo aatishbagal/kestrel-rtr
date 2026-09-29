@@ -1,10 +1,20 @@
 import BikeKit
+import SwiftData
 import SwiftUI
 
 @main
 struct KestrelApp: App {
     @State private var bikeService = MockBikeService()
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
+    private let modelContainer: ModelContainer
+
+    init() {
+        do {
+            modelContainer = try .kestrel()
+        } catch {
+            fatalError("Could not open the ride store: \(error)")
+        }
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -14,5 +24,6 @@ struct KestrelApp: App {
                     bikeService.start()
                 }
         }
+        .modelContainer(modelContainer)
     }
 }
