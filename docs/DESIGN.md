@@ -269,6 +269,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 - Pins: SF Symbol markers in Bone. Parked location uses `motorcycle`; pinned places use `mappin`.
 - The user-location dot stays system blue.
 - Apple Maps' legal attribution must remain visible; floating controls never cover it.
+- **Map-first screens** (Places): the map fills the screen under the tab bar. Map buttons are round glass buttons (`.buttonStyle(.glass)`, circle shape) at the top right in one `GlassEffectContainer`. Content floats as ordinary boxes, never glass: a horizontal row of place cards above the tab bar, added with `.safeAreaInset(edge: .bottom)` so the attribution moves above them.
 
 **Gauges:**
 - **Speedometer box:** the speed plus a tachometer, grouped and roughly centred vertically in the box.

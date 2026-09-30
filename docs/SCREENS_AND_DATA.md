@@ -182,8 +182,8 @@ The Home tab always shows this layout. It is a bento grid of big boxes in differ
   - Top speed 74 km/h (square, glow from the top-left)
   - Time ridden 13h 57m (wide)
 - **PINNED:** a section title on the background with a chevron; tapping it goes to Navigate, where Places lives. Below it:
-  - A wide Parked box with the `motorcycle` symbol, the place name "Balaji Nagar" and "Parked · 2 hr".
-  - Home and Work beside it as two stacked half-height boxes.
+  - A wide Parked box with the `motorcycle` symbol, the place name "Balaji Nagar", "Parked · 2 hr" and a small `figure.walk` symbol. Tapping it opens walking directions to the bike in Apple Maps. Without a parked spot it reads "No parked spot" and goes to Navigate.
+  - The first two pinned places (Home and Work) beside it as two stacked half-height boxes, which go to Navigate. One pin fills the whole square; with none, the Parked box spans the full width.
 - **Start sortie** light box at the very bottom: "START SORTIE" in Panchang, the subline "Record manually. Everyday rides are detected on their own." and a play symbol.
   - Tapping it expands the box downward to reveal a "Slide to start" slide-to-confirm control, and the play symbol becomes a close symbol.
   - Confirming starts a sortie and opens the ride screen.
@@ -236,12 +236,14 @@ Dark boxes: total distance, total rides (split sorties / auto), total time, aver
 
 ### 3.8 Places (inside Navigate)
 
-Places is part of the Navigate tab, not a tab of its own. Its content sits in Navigate's search sheet below the search field and shortcuts (3.11).
-- Section title "PLACES" in Panchang.
-- **Map** dark box with all places as Bone SF Symbol markers (parked uses `motorcycle`).
-- **Parked** glow box: "Parked · saved automatically · 2 hr ago", "Balaji Nagar", **Go** light button (walking directions).
-- **Pinned** rows, each a dark box: label and name (Home, Work, any custom pin), **Go** chip button (starts navigation). Swipe to rename or delete; drag to reorder.
-- **Pin current location** light capsule. Long-press on the map also drops a pin.
+Places is part of the Navigate tab, not a tab of its own. The map is the screen; everything else floats over it, and the tab bar stays visible.
+- **Map:** full-screen Apple Map (dark, realistic elevation) with all places as Bone SF Symbol markers (parked uses `motorcycle`, pins use `mappin`) and the system blue user-location dot. It opens framed on all places. Long-press anywhere drops a pin.
+- **Map buttons:** two round glass buttons at the top right, grouped in one `GlassEffectContainer`: **Show my location** (`location`, filled while following) and **Pinned places** (`list.bullet`), which opens the list sheet.
+- **Place cards:** a horizontal row of boxes floating just above the tab bar, snapping card by card. Tapping a card centres the map on that place.
+  - **Parked** comes first: a wide glow box (glow from the left) with the `motorcycle` symbol, "Balaji Nagar", "Parked · 2 hr ago" and a **Walk** chip that opens walking directions in Apple Maps. Without a parked spot it reads "No parked spot yet · Saved when your bike disconnects".
+  - **Pinned** places follow as square dark boxes: symbol, name and a **Go** chip (starts navigation). With no pins, a wide "Pin places · Long-press the map to drop a pin" card opens the list sheet.
+- **List sheet:** a system sheet (medium and large detents) with the section title "PINNED", one dark box per pinned place (name and **Go** chip), and a **Pin current location** light capsule pinned to the bottom. Swipe to rename or delete; drag to reorder. Empty state: `ContentUnavailableView` ("No pinned places").
+- The Apple Maps attribution sits above the cards and is never covered.
 
 ### 3.9 Settings
 
