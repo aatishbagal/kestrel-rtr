@@ -100,7 +100,6 @@ final class CoreLocationProvider: NSObject, LocationProvider {
     private func applyUpdatingState() {
         if wantsUpdates, isAuthorized, !isUpdating {
             manager.allowsBackgroundLocationUpdates = true
-            manager.showsBackgroundLocationIndicator = true
             manager.startUpdatingLocation()
             isUpdating = true
         } else if !(wantsUpdates && isAuthorized), isUpdating {
