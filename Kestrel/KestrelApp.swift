@@ -6,6 +6,7 @@ import SwiftUI
 struct KestrelApp: App {
     @State private var bikeService: MockBikeService
     @State private var rideRecording: RideRecordingService
+    @State private var parkedLocation: ParkedLocationService
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
     private let modelContainer: ModelContainer
 
@@ -16,21 +17,30 @@ struct KestrelApp: App {
             fatalError("Could not open the ride store: \(error)")
         }
         let bikeService = MockBikeService()
+        let locationProvider = CoreLocationProvider()
         _bikeService = State(initialValue: bikeService)
         _rideRecording = State(initialValue: RideRecordingService(
             bikeService: bikeService,
-            locationProvider: CoreLocationProvider(),
+            locationProvider: locationProvider,
+            modelContext: modelContainer.mainContext
+        ))
+        _parkedLocation = State(initialValue: ParkedLocationService(
+            bikeService: bikeService,
+            locationProvider: locationProvider,
+            geocoder: MapKitPlaceGeocoder(),
             modelContext: modelContainer.mainContext
         ))
     }
 
     var body: some Scene {
         WindowGroup {
-            RootTabView(rideSession: rideRecording)
+            RootTabView(rideSession: rideRecording, places: parkedLocation)
                 .preferredColorScheme(appearance.colorScheme)
                 .task {
                     bikeService.start()
-                    await rideRecording.run()
+                    async let recording: Void = rideRecording.run()
+                    async let parking: Void = parkedLocation.run()
+                    _ = await (recording, parking)
                 }
         }
         .modelContainer(modelContainer)

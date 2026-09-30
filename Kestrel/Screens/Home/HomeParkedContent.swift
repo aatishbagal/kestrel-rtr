@@ -10,6 +10,7 @@ struct HomeParkedContent: View {
     @State private var isSortieExpanded = false
 
     @Query private var rides: [Ride]
+    @Query(sort: [SortDescriptor(\Place.sortOrder), SortDescriptor(\Place.createdAt)]) private var places: [Place]
 
     var body: some View {
         VStack(alignment: .leading, spacing: BentoGrid.spacing) {
@@ -58,38 +59,62 @@ struct HomeParkedContent: View {
         .buttonStyle(.plain)
     }
 
-    // Placeholder places until the Places data model lands in milestone 6.
     private var pinned: some View {
-        Button {
-            openTab(.navigate)
-        } label: {
-            VStack(alignment: .leading, spacing: BentoGrid.spacing) {
+        let pins = Array(places.pinned.prefix(2))
+        return VStack(alignment: .leading, spacing: BentoGrid.spacing) {
+            Button {
+                openTab(.navigate)
+            } label: {
                 SectionTitle(title: "Pinned")
-                HStack(spacing: BentoGrid.spacing) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Image(systemName: "motorcycle")
-                            .font(.title2)
-                        Spacer(minLength: 4)
-                        Text("Balaji Nagar")
-                            .font(.kestrelLabelEmphasized)
-                        Text("Parked · 2 hr")
-                            .font(.kestrelCaption)
-                            .foregroundStyle(Color.boneSecondary)
-                    }
-                    .frame(maxHeight: .infinity, alignment: .topLeading)
-                    .kestrelBox(padding: 14)
-                    .accessibilityElement(children: .combine)
-                    .frame(width: grid.span(2), height: grid.unit)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
 
-                    VStack(spacing: BentoGrid.spacing) {
-                        PinnedPlace(name: "Home", systemImage: "house.fill")
-                        PinnedPlace(name: "Work", systemImage: "briefcase.fill")
+            HStack(spacing: BentoGrid.spacing) {
+                parkedBox(places.parked)
+                    .frame(width: grid.span(pins.isEmpty ? 3 : 2), height: grid.unit)
+
+                if !pins.isEmpty {
+                    Button {
+                        openTab(.navigate)
+                    } label: {
+                        VStack(spacing: BentoGrid.spacing) {
+                            ForEach(pins) { place in
+                                PinnedPlace(name: place.name, systemImage: place.symbolName)
+                            }
+                        }
                     }
+                    .buttonStyle(.plain)
                     .frame(width: grid.unit, height: grid.unit)
                 }
             }
         }
-        .buttonStyle(.plain)
+    }
+
+    @ViewBuilder
+    private func parkedBox(_ parked: Place?) -> some View {
+        if let parked {
+            Button {
+                parked.openWalkingDirections()
+            } label: {
+                TimelineView(.everyMinute) { context in
+                    ParkedPlace(
+                        name: parked.name,
+                        detail: "Parked · \(parked.elapsedText(now: context.date) ?? "now")",
+                        actionSystemImage: "figure.walk"
+                    )
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens walking directions in Maps")
+        } else {
+            Button {
+                openTab(.navigate)
+            } label: {
+                ParkedPlace(name: "No parked spot", detail: "Saved when your bike disconnects")
+            }
+            .buttonStyle(.plain)
+        }
     }
 
     private var startSortieBox: some View {
@@ -147,6 +172,39 @@ private struct SectionTitle: View {
         }
         .padding(.top, 12)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct ParkedPlace: View {
+    let name: String
+    let detail: String
+    var actionSystemImage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top) {
+                Image(systemName: "motorcycle")
+                    .font(.title2)
+                Spacer(minLength: 4)
+                if let actionSystemImage {
+                    Image(systemName: actionSystemImage)
+                        .font(.kestrelMeta)
+                        .foregroundStyle(Color.boneSecondary)
+                        .accessibilityHidden(true)
+                }
+            }
+            Spacer(minLength: 4)
+            Text(name)
+                .font(.kestrelLabelEmphasized)
+                .lineLimit(1)
+            Text(detail)
+                .font(.kestrelCaption)
+                .foregroundStyle(Color.boneSecondary)
+                .lineLimit(1)
+        }
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .kestrelBox(padding: 14)
+        .accessibilityElement(children: .combine)
     }
 }
 

@@ -71,3 +71,39 @@ extension Place {
         return place
     }
 }
+
+extension Place {
+    static func pinnedPlaces(in context: ModelContext) throws -> [Place] {
+        let pinned = Kind.pinned.rawValue
+        let descriptor = FetchDescriptor<Place>(
+            predicate: #Predicate { $0.rawKind == pinned },
+            sortBy: [SortDescriptor(\.sortOrder), SortDescriptor(\.createdAt)]
+        )
+        return try context.fetch(descriptor)
+    }
+
+    @discardableResult
+    static func addPinned(
+        name: String,
+        latitude: Double,
+        longitude: Double,
+        at date: Date = .now,
+        in context: ModelContext
+    ) throws -> Place {
+        let nextOrder = (try pinnedPlaces(in: context).map(\.sortOrder).max() ?? -1) + 1
+        let place = Place(kind: .pinned, name: name, latitude: latitude, longitude: longitude, createdAt: date, sortOrder: nextOrder)
+        context.insert(place)
+        try context.save()
+        return place
+    }
+
+    static func movePinned(_ pinned: [Place], fromOffsets source: IndexSet, toOffset destination: Int, in context: ModelContext) throws {
+        var ordered = pinned.indices.filter { !source.contains($0) }.map { pinned[$0] }
+        let insertionIndex = destination - source.count { $0 < destination }
+        ordered.insert(contentsOf: source.map { pinned[$0] }, at: insertionIndex)
+        for (index, place) in ordered.enumerated() where place.sortOrder != index {
+            place.sortOrder = index
+        }
+        try context.save()
+    }
+}

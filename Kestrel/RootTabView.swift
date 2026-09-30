@@ -8,6 +8,7 @@ struct RootTabView: View {
     }
 
     let rideSession: RideRecordingService
+    let places: ParkedLocationService
 
     @State private var selection = Destination.home
     @State private var isShortRidePromptDeferred = false
@@ -40,7 +41,7 @@ struct RootTabView: View {
                 SettingsView(session: rideSession)
             }
             Tab("Navigate", systemImage: "arrow.triangle.turn.up.right.diamond", value: .navigate, role: .search) {
-                NavigatePlaceholderView()
+                PlacesView(places: places)
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
@@ -127,11 +128,15 @@ private extension View {
 #Preview(traits: .seededData) {
     @Previewable @Environment(\.modelContext) var modelContext
     let bikeService = MockBikeService()
-    let session = RideRecordingService(bikeService: bikeService, locationProvider: CoreLocationProvider(), modelContext: modelContext)
-    RootTabView(rideSession: session)
+    let locationProvider = CoreLocationProvider()
+    let session = RideRecordingService(bikeService: bikeService, locationProvider: locationProvider, modelContext: modelContext)
+    let places = ParkedLocationService(bikeService: bikeService, locationProvider: locationProvider, geocoder: MapKitPlaceGeocoder(), modelContext: modelContext)
+    RootTabView(rideSession: session, places: places)
         .preferredColorScheme(.dark)
         .task {
             bikeService.start()
-            await session.run()
+            async let recording: Void = session.run()
+            async let parking: Void = places.run()
+            _ = await (recording, parking)
         }
 }

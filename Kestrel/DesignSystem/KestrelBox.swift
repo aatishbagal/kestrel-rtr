@@ -63,6 +63,14 @@ private struct KestrelBoxModifier: ViewModifier {
     }
 }
 
+extension View {
+    func kestrelListRow(top: CGFloat = 5) -> some View {
+        listRowInsets(EdgeInsets(top: top, leading: 16, bottom: 5, trailing: 16))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+    }
+}
+
 struct KestrelLightButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label

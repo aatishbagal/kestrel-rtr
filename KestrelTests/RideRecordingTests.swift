@@ -33,6 +33,10 @@ private final class FakeLocationProvider: LocationProvider {
     func locationUpdates() -> AsyncStream<LocationFix> {
         AsyncStream { $0.finish() }
     }
+
+    func currentLocation() async -> LocationFix? {
+        nil
+    }
 }
 
 private final class Harness {
