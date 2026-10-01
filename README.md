@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/images/kestrel-icon.png" alt="Kestrel app icon" width="128" height="128">
+</p>
+
 [![CI](https://github.com/aatishbagal/kestrel-rtr/actions/workflows/ci.yml/badge.svg?branch=dev)](https://github.com/aatishbagal/kestrel-rtr/actions/workflows/ci.yml?query=branch%3Adev)
 
 # Kestrel
