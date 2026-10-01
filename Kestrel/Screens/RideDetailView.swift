@@ -1,0 +1,224 @@
+import OSLog
+import SwiftData
+import SwiftUI
+
+struct RideDetailView: View {
+    let ride: Ride
+
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.displayScale) private var displayScale
+
+    @State private var width: CGFloat = 370
+    @State private var samples: [RideSample] = []
+    @State private var route: RideRoute?
+    @State private var chartSeries: [RideChartSeries] = []
+    @State private var shifts: [GearShift] = []
+    @State private var isLoaded = false
+    @State private var scrubbedSampleIndex: Int?
+    @State private var shareImage: UIImage?
+    @State private var gpxFile: URL?
+    @State private var isRenaming = false
+    @State private var newName = ""
+    @State private var isConfirmingDelete = false
+    @State private var isDeleted = false
+
+    private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Kestrel", category: "RideDetail")
+
+    var body: some View {
+        let grid = BentoGrid(width: width)
+        ScrollView {
+            VStack(alignment: .leading, spacing: BentoGrid.spacing) {
+                RideDetailHeader(ride: ride)
+                routeBox
+                    .frame(height: grid.span(2))
+                RideStatsGrid(ride: ride, grid: grid)
+                if !chartSeries.isEmpty {
+                    RideChartView(samples: samples, series: chartSeries, scrubbedSampleIndex: $scrubbedSampleIndex)
+                }
+                if shifts.contains(where: \.isUpshift) {
+                    GearShiftChartView(shifts: shifts)
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.bottom, 16)
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width - 32 } action: { width = $0 }
+        .background(Color.background)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                shareButton
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                menu
+            }
+        }
+        .task(id: ride.name) {
+            if !isLoaded {
+                load()
+            }
+            exportGPX()
+            shareImage = await RideShareImage.render(ride: ride, route: route, scale: displayScale)
+        }
+        .alert("Rename ride", isPresented: $isRenaming) {
+            TextField("Name", text: $newName)
+            Button("Save", action: rename)
+            Button("Cancel", role: .cancel) {}
+        }
+        .confirmationDialog("Delete this ride?", isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+            Button("Delete ride", role: .destructive) {
+                isDeleted = true
+                dismiss()
+            }
+        } message: {
+            Text("The ride and its recorded track are removed from all your devices.")
+        }
+        // Deleting after the pop keeps the screen from reading a deleted ride while it animates away.
+        .onDisappear {
+            guard isDeleted else { return }
+            modelContext.delete(ride)
+            try? modelContext.save()
+        }
+    }
+
+    @ViewBuilder
+    private var routeBox: some View {
+        if let route {
+            RideRouteMap(route: route, highlighted: scrubbedSampleIndex.map(route.coordinate(nearestSample:)))
+        } else {
+            ContentUnavailableView(
+                "No route",
+                systemImage: "map",
+                description: Text(isLoaded ? "No GPS positions were recorded on this ride." : "")
+            )
+            .foregroundStyle(Color.bone, Color.boneSecondary)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .kestrelBox()
+        }
+    }
+
+    @ViewBuilder
+    private var shareButton: some View {
+        if let shareImage {
+            ShareLink(
+                item: Image(uiImage: shareImage),
+                preview: SharePreview(ride.name, image: Image(uiImage: shareImage))
+            ) {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+        } else {
+            Button {} label: {
+                Label("Share", systemImage: "square.and.arrow.up")
+            }
+            .disabled(true)
+        }
+    }
+
+    private var menu: some View {
+        Menu {
+            Button {
+                newName = ride.name
+                isRenaming = true
+            } label: {
+                Label("Rename", systemImage: "pencil")
+            }
+            if let shareImage {
+                ShareLink(
+                    item: Image(uiImage: shareImage),
+                    preview: SharePreview(ride.name, image: Image(uiImage: shareImage))
+                ) {
+                    Label("Share as image", systemImage: "photo")
+                }
+            }
+            if let gpxFile {
+                ShareLink(item: gpxFile, preview: SharePreview(gpxFile.lastPathComponent)) {
+                    Label("Export GPX", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                }
+            }
+            Section {
+                Button(role: .destructive) {
+                    isConfirmingDelete = true
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+            }
+        } label: {
+            Label("More", systemImage: "ellipsis")
+        }
+    }
+
+    private func load() {
+        if let data = ride.samples {
+            do {
+                samples = try RideSampleCodec.decompress(data)
+            } catch {
+                logger.error("Could not decode ride samples: \(error.localizedDescription)")
+            }
+        }
+        route = RideRoute(samples: samples)
+        chartSeries = RideChartSeries.available(in: samples, phoneMounted: ride.phoneMounted)
+        shifts = GearShift.shifts(in: samples)
+        isLoaded = true
+    }
+
+    private func exportGPX() {
+        guard route != nil else { return }
+        do {
+            gpxFile = try GPXExporter.write(name: ride.name, rideID: ride.id, samples: samples)
+        } catch {
+            logger.error("Could not write GPX: \(error.localizedDescription)")
+            gpxFile = nil
+        }
+    }
+
+    private func rename() {
+        let name = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        ride.name = name
+        try? modelContext.save()
+    }
+}
+
+struct RideDetailHeader: View {
+    let ride: Ride
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(ride.name)
+                .font(.kestrelDetailTitle)
+                .textCase(.uppercase)
+                .foregroundStyle(Color.bone)
+                .accessibilityAddTraits(.isHeader)
+            Text(subline)
+                .font(.kestrelSecondaryLabel)
+                .foregroundStyle(Color.boneSecondary)
+        }
+    }
+
+    private var subline: String {
+        let day = ride.startDate.formatted(.dateTime.day().month(.wide))
+        let origin = ride.kind == .sortie ? "Recorded manually" : "Auto-detected"
+        return "\(day) · \(origin)"
+    }
+}
+
+#Preview("Sortie", traits: .seededData) {
+    @Previewable @Query(sort: \Ride.startDate, order: .reverse) var rides: [Ride]
+    NavigationStack {
+        if let ride = rides.first(where: { $0.kind == .sortie && $0.samples != nil }) {
+            RideDetailView(ride: ride)
+        }
+    }
+    .preferredColorScheme(.dark)
+}
+
+#Preview("No samples", traits: .seededData) {
+    @Previewable @Query(sort: \Ride.startDate, order: .reverse) var rides: [Ride]
+    NavigationStack {
+        if let ride = rides.first(where: { $0.samples == nil }) {
+            RideDetailView(ride: ride)
+        }
+    }
+    .preferredColorScheme(.dark)
+}

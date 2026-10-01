@@ -90,9 +90,3 @@ struct RideStatistics: Equatable {
         return best
     }
 }
-
-private extension RideSample {
-    var speed: Double? {
-        bikeSpeed ?? gpsSpeed
-    }
-}

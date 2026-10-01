@@ -235,13 +235,16 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Kestrel/Kestrel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = 2AKT9FNM69;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Kestrel/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Kestrel;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
+				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -250,7 +253,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.3.2;
+				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -275,13 +278,16 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Kestrel/Kestrel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 8;
+				CURRENT_PROJECT_VERSION = 9;
 				DEVELOPMENT_TEAM = 2AKT9FNM69;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Kestrel/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Kestrel;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
+				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -290,7 +296,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.3.2;
+				MARKETING_VERSION = 0.4.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;

@@ -1,8 +1,5 @@
 import Foundation
 
-// Placeholder until ride recording lands later in milestone 6. The fields mirror
-// SCREENS_AND_DATA.md's sample stream, but the JSON + LZFSE encoding below is a stand-in,
-// not the final on-disk format. Do not rely on it for real rides.
 struct RideSample: Codable, Equatable {
     var timestamp: Date
     var latitude: Double?
@@ -20,14 +17,9 @@ struct RideSample: Codable, Equatable {
     var heartRate: Int?
 }
 
-enum RideSampleCodec {
-    static func compress(_ samples: [RideSample]) throws -> Data {
-        let encoded = try JSONEncoder().encode(samples)
-        return try (encoded as NSData).compressed(using: .lzfse) as Data
-    }
-
-    static func decompress(_ data: Data) throws -> [RideSample] {
-        let decoded = try (data as NSData).decompressed(using: .lzfse) as Data
-        return try JSONDecoder().decode([RideSample].self, from: decoded)
+extension RideSample {
+    // The bike's speed, falling back to GPS for samples recorded while it was disconnected.
+    var speed: Double? {
+        bikeSpeed ?? gpsSpeed
     }
 }
