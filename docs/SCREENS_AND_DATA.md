@@ -174,6 +174,8 @@ System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings**, plus 
 
 The Home tab always shows this layout. It is a bento grid of big boxes in different sizes (DESIGN.md 3, Bento layout) that fills the screen.
 
+- **Mark:** the Kestrel mark (Bone wings, red beak), centred above the header.
+- **Pull reveal:** pulling past the bottom of Home reveals a larger mark that opens like wings from the centre out, with rising haptic taps. It disappears when the finger lets go.
 - **Header:** the bike name "RTR 200 4V" in Panchang, with status text on the right ("Connected", "Connecting" or "Disconnected").
 - **Bike photo:** a full-width glow box, two units tall, glowing from the bottom, with the rider's cutout photo centred (the `motorcycle` symbol until a photo is set).
 - **LIFETIME:** a section title on the background with a chevron; tapping it goes to Rides (later, Lifetime stats). Below it, stat boxes:

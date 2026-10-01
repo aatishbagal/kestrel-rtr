@@ -41,7 +41,7 @@ Define each as a colour asset in `Assets.xcassets` and use it by name. Never har
 ### Rules
 
 - **Text is always Bone** on dark surfaces and **Ink** on Bone boxes. Never pure white, never red, never grey hex values.
-- **Red is only a glow.** No red text, icons, buttons, borders, chart lines, badges or map pins. The one exception is the tachometer's red redline bars on the ride screen (see 10, Gauges).
+- **Red is only a glow.** No red text, icons, buttons, borders, chart lines, badges or map pins. The exceptions are the tachometer's red redline bars on the ride screen (see 10, Gauges) and the red beak of the Kestrel mark (see 5).
 - **At most two glowing boxes per screen.** The glow marks what matters most on that screen (live speed, top speed, sorties, the bike itself). The one exception is the Rides list, where every sortie row glows (from the leading edge) to set sorties apart from auto-detected rides.
 - System-drawn parts (toggle knobs, keyboard, alerts, share sheet, the blue user-location dot on maps) stay as iOS draws them. Don't fight them.
 - Toggles use the system default tint.
@@ -191,7 +191,11 @@ Numbers use Panchang even inside SF Pro sentences only when they are the headlin
 - Match the symbol weight to the adjacent text weight (`.fontWeight` flows through automatically when icons sit in text).
 - Turn arrows use SF Symbols' navigation set (`arrow.turn.up.left`, `arrow.turn.up.right`, `arrow.uturn.left`, `arrow.triangle.turn.up.right.diamond`, roundabout symbols).
 
-The only non-symbol images in the app are the app icon and the rider's own bike photo.
+The only non-symbol images in the app are the app icon, the rider's own bike photo, and the Kestrel mark.
+
+- **Kestrel mark:** the app icon's symbol as a vector image (`KestrelMark`) in its own colours: Bone wings and a beak that fades to `KestrelRed`. It appears only on Home. Apple's guidelines advise against logos elsewhere, so it is not used in navigation bars or on other screens.
+  - **Top:** centred above the header, at the height of the screen title (28 pt, scaling with Dynamic Type).
+  - **Pull reveal:** pulling Home past its end shows a larger mark (44 pt) centred in the gap. It opens like wings: visible from the centre first, then fading in outwards to both wing tips with a soft edge, scaling from 90% to 100%. It is fully open after 96 pt of pull, follows the finger only, and closes as soon as the finger lets go. A fling that bounces off the end shows nothing. With Reduce Motion it fades in without the wing sweep.
 
 ---
 
@@ -235,6 +239,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 | Long-press recognised on map | `.impact(weight: .light)` |
 | Go / start navigation | `.impact(flexibility: .rigid)` |
 | Dragging a slide-to-confirm knob | Soft `.impact` taps at 12 steps along the track, rising from 0.3 to 1.0 intensity (Arc-style ramp); none while dragging back |
+| Pulling Home past its end (mark reveal) | Soft `.impact` taps at 8 steps as the wings open, rising from 0.3 to 1.0 intensity; a hard tap (`.impact(flexibility: .rigid, intensity: 0.8)`) when fully open; none while closing |
 | Slide completed (released past the threshold) | One small hard tap: `.impact(flexibility: .rigid, intensity: 0.8)` |
 | Start sortie | `.start`, when the sortie actually starts |
 | End sortie or ride | `.stop`, when the ride actually ends (after the confirmation dialog) |
