@@ -14,13 +14,14 @@ struct SettingsView: View {
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
 
     @State private var isConfirmingForget = false
+    @State private var isDeveloperCardPresented = false
 
     // The paired bike's name comes from the setup flow in milestone 4.
     private let bikeName = "RTR 200 4V"
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            PullRevealScrollView {
                 VStack(alignment: .leading, spacing: BentoGrid.spacing) {
                     Text("Settings")
                         .font(.kestrelScreenTitle)
@@ -35,10 +36,13 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
+            } reveal: { progress in
+                ATSHPullReveal(progress: progress)
             }
             .background(Color.background)
             .toolbar(.hidden, for: .navigationBar)
         }
+        .developerCard(isPresented: $isDeveloperCardPresented)
     }
 
     private var bike: some View {
@@ -115,11 +119,11 @@ struct SettingsView: View {
 
     private var more: some View {
         SettingsGroup("More") {
-            NavigationRow("Developer") {
-                DeveloperPlaceholderView()
-            }
             NavigationRow("About and licences") {
                 AboutView()
+            }
+            ActionRow("Developer") {
+                showDeveloperCard($isDeveloperCardPresented)
             }
         }
     }

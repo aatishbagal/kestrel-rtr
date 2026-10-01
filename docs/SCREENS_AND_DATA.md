@@ -254,11 +254,16 @@ Grouped dark boxes, no divider lines:
 - **Rides:** Detect rides automatically (toggle), Phone mounted (toggle), Calibrate sensors.
 - **Navigation:** Voice guidance (toggle), Avoid tolls (toggle), Avoid highways (toggle), Units (Kilometres).
 - **General:** Haptics (toggle), Appearance (Dark / Follow system), Apple Watch.
-- **More:** Developer, About and licences (includes the TVS disclaimer and font credits).
+- **More:** About and licences (includes the TVS disclaimer and font credits), then Developer, which opens the developer card (3.9.1).
+- **Pull reveal:** pulling past the bottom of Settings traces the developer's ATSH monogram, which fills in when the pull completes and disappears when the finger lets go.
 
-### 3.10 Developer
+#### 3.9.1 Developer card
 
-Live packet log (hex, timestamped, sent vs received), manual packet sender, cluster tests: arrow ID sweep 0–255, network-type byte sweep (the 5G test), text length and character tests. Export capture as a file.
+A card over a dimmed screen, entering with a spring (scale 90% to 100% and fade). It shows the ATSH monogram, which traces its outline and then fills in as the card opens, with "About the developer", the name "Aatish Bagal", an **aatish.io** light capsule, a **Kestrel on GitHub** dark capsule and a **Close** text button. Tapping outside also closes it. The background artwork and the content shift in opposite directions as the phone tilts (parallax), and the card turns slightly towards the tilt. A held tilt settles back to centre.
+
+### 3.10 Developer tools
+
+Not reachable yet: the Settings Developer row now opens the developer card (3.9.1), so these tools need their own entry point when protocol work starts. Live packet log (hex, timestamped, sent vs received), manual packet sender, cluster tests: arrow ID sweep 0–255, network-type byte sweep (the 5G test), text length and character tests. Export capture as a file.
 
 ### 3.11 Navigate: search
 

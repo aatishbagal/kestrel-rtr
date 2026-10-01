@@ -191,11 +191,14 @@ Numbers use Panchang even inside SF Pro sentences only when they are the headlin
 - Match the symbol weight to the adjacent text weight (`.fontWeight` flows through automatically when icons sit in text).
 - Turn arrows use SF Symbols' navigation set (`arrow.turn.up.left`, `arrow.turn.up.right`, `arrow.uturn.left`, `arrow.triangle.turn.up.right.diamond`, roundabout symbols).
 
-The only non-symbol images in the app are the app icon, the rider's own bike photo, and the Kestrel mark.
+The only non-symbol images in the app are the app icon, the rider's own bike photo, the Kestrel mark, the developer's ATSH monogram, and the developer card's background artwork.
 
 - **Kestrel mark:** the app icon's symbol as a vector image (`KestrelMark`) in its own colours: Bone wings and a beak that fades to `KestrelRed`. It appears only on Home. Apple's guidelines advise against logos elsewhere, so it is not used in navigation bars or on other screens.
   - **Top:** centred above the header, at the height of the screen title (28 pt, scaling with Dynamic Type).
   - **Pull reveal:** pulling Home past its end shows a larger mark (44 pt) centred in the gap. It opens like wings: visible from the centre first, then fading in outwards to both wing tips with a soft edge, scaling from 90% to 100%. It is fully open after 96 pt of pull, follows the finger only, and closes as soon as the finger lets go. A fling that bounces off the end shows nothing. With Reduce Motion it fades in without the wing sweep.
+- **ATSH monogram:** the developer's mark, drawn as SwiftUI shapes (`ATSHMark`) in Bone so it can be traced like aatish.io's intro: every letter's outline draws at once with the curve `cubic-bezier(0.23, 1, 0.32, 1)`, then the solid mark fades in over 0.4 s as the outline fades out.
+  - **Settings pull reveal:** the same pull behaviour as Home (`PullRevealScrollView`), but the outline traces with the pull and fills in when the pull completes.
+  - **Developer card:** traces over 1.2 s when the card opens. The card is the one place that keeps the developer's own blue and purple background artwork (at 50%), since it is their personal card rather than Kestrel content.
 
 ---
 
@@ -239,7 +242,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 | Long-press recognised on map | `.impact(weight: .light)` |
 | Go / start navigation | `.impact(flexibility: .rigid)` |
 | Dragging a slide-to-confirm knob | Soft `.impact` taps at 12 steps along the track, rising from 0.3 to 1.0 intensity (Arc-style ramp); none while dragging back |
-| Pulling Home past its end (mark reveal) | Soft `.impact` taps at 8 steps as the wings open, rising from 0.3 to 1.0 intensity; a hard tap (`.impact(flexibility: .rigid, intensity: 0.8)`) when fully open; none while closing |
+| Pulling Home or Settings past its end (mark reveal), and the developer card's monogram trace | Soft `.impact` taps at 8 steps as the wings open, rising from 0.3 to 1.0 intensity; a hard tap (`.impact(flexibility: .rigid, intensity: 0.8)`) when fully open; none while closing |
 | Slide completed (released past the threshold) | One small hard tap: `.impact(flexibility: .rigid, intensity: 0.8)` |
 | Start sortie | `.start`, when the sortie actually starts |
 | End sortie or ride | `.stop`, when the ride actually ends (after the confirmation dialog) |
