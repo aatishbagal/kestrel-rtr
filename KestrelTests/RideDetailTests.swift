@@ -1,5 +1,6 @@
 import CoreLocation
 import Foundation
+import SwiftData
 import Testing
 @testable import Kestrel
 
@@ -257,5 +258,55 @@ private func sample(at offset: TimeInterval, gear: Int?, speed: Double? = nil, r
         #expect(route.coordinate(nearestSample: 5).latitude == 6)
         #expect(route.coordinate(nearestSample: 7).latitude == 8)
         #expect(route.coordinate(nearestSample: 20).latitude == 9)
+    }
+}
+
+@Suite struct RideDeletionTests {
+    private func makeContext(rides count: Int) throws -> (ModelContext, [Ride]) {
+        let context = ModelContext(try ModelContainer.kestrelInMemory())
+        let rides = (0..<count).map { Ride(kind: .auto, startDate: start.addingTimeInterval(Double($0) * 3600), endDate: start) }
+        rides.forEach(context.insert)
+        try context.save()
+        return (context, rides)
+    }
+
+    private func storedIDs(_ context: ModelContext) throws -> Set<UUID> {
+        Set(try context.fetch(FetchDescriptor<Ride>()).map(\.id))
+    }
+
+    @Test func hidesARideAndDeletesItWhenTheUndoWindowEnds() throws {
+        let (context, rides) = try makeContext(rides: 2)
+        let deletion = RideDeletion(modelContext: context)
+        deletion.delete(rides[0], at: start)
+
+        #expect(rides.excludingPendingDeletion(deletion).map(\.id) == [rides[1].id])
+        #expect(try storedIDs(context).count == 2)
+
+        deletion.tick(at: start.addingTimeInterval(RideDeletion.undoWindow - 1))
+        #expect(try storedIDs(context).count == 2)
+        deletion.tick(at: start.addingTimeInterval(RideDeletion.undoWindow))
+        #expect(deletion.pending == nil)
+        #expect(try storedIDs(context) == [rides[1].id])
+    }
+
+    @Test func undoKeepsTheRide() throws {
+        let (context, rides) = try makeContext(rides: 1)
+        let deletion = RideDeletion(modelContext: context)
+        deletion.delete(rides[0], at: start)
+        deletion.undo()
+        deletion.tick(at: start.addingTimeInterval(RideDeletion.undoWindow * 2))
+
+        #expect(rides.excludingPendingDeletion(deletion).count == 1)
+        #expect(try storedIDs(context) == [rides[0].id])
+    }
+
+    @Test func aSecondDeleteMakesTheFirstFinal() throws {
+        let (context, rides) = try makeContext(rides: 3)
+        let deletion = RideDeletion(modelContext: context)
+        deletion.delete(rides[0], at: start)
+        deletion.delete(rides[1], at: start.addingTimeInterval(2))
+        deletion.undo()
+
+        #expect(try storedIDs(context) == [rides[1].id, rides[2].id])
     }
 }

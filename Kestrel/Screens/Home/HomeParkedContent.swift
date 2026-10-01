@@ -10,6 +10,7 @@ struct HomeParkedContent: View {
     @State private var isSortieExpanded = false
 
     @Query private var rides: [Ride]
+    @Environment(RideDeletion.self) private var deletion: RideDeletion?
     @Query(sort: [SortDescriptor(\Place.sortOrder), SortDescriptor(\Place.createdAt)]) private var places: [Place]
 
     var body: some View {
@@ -36,7 +37,7 @@ struct HomeParkedContent: View {
     }
 
     private var lifetime: some View {
-        let stats = LifetimeStats(rides: rides)
+        let stats = LifetimeStats(rides: rides.excludingPendingDeletion(deletion))
         return Button {
             openTab(.rides)
         } label: {

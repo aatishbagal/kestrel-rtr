@@ -160,7 +160,7 @@ All screens: black background, content in borderless boxes, Bone text, red only 
 
 ### 3.1 Tab bar
 
-System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings**, plus **Navigate** as the separated round search tab on the right. Places lives inside Navigate (3.8), not as its own tab. Selected tab tints Bone. It minimises on scroll. While a ride records and its screen is minimised, a bottom accessory above it reads "Recording · 12:41"; tapping it reopens the ride screen (3.4).
+System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings**, plus **Navigate** as the separated round search tab on the right. Places lives inside Navigate (3.8), not as its own tab. Selected tab tints Bone. It minimises on scroll. While a ride records and its screen is minimised, a bottom accessory above it reads "Recording · 12:41"; tapping it reopens the ride screen (3.4). For 8 seconds after a ride is discarded, the accessory reads "Sortie discarded" or "Ride discarded" with an **Undo** button that saves the ride after all.
 
 ### 3.2 Setup flow (first launch only)
 
@@ -197,7 +197,7 @@ A full-screen cover with no tab bar.
 - **Opens:** automatically once the bike is connected and GPS has shown the phone moving above about 10 km/h for about 30 s (auto-detected ride, dated from when that movement began), or when a sortie is confirmed from Home.
 - **Stays open:** through stops such as traffic lights.
 - **Ends:** an auto-detected ride ends two minutes after the bike disconnects or three minutes after GPS shows it standing still, and is saved as ending at the disconnect or stop; or with the end slider, after which it does not restart until the next connection. A sortie ends only with the end slider.
-- **Short rides that end on their own:** an auto-detected ride under 100 m that ends because the bike disconnected or stopped moving is held rather than saved or dropped. The next time the app is open and in the foreground, an alert asks: "Your 40 m ride from 8:46 PM ended when your bike disconnected. Save it anyway or discard it?" ("ended when you stopped moving" for a stop). The options are **Save anyway**, **Discard ride** and **Decide later**. Decide later asks again the next time the app opens.
+- **Short rides that end on their own:** an auto-detected ride under 100 m that ends because the bike disconnected or stopped moving is held rather than saved or dropped. The next time the app is open and in the foreground, an alert asks: "Your 40 m ride from 8:46 PM ended when your bike disconnected. Save it anyway or discard it?" ("ended when you stopped moving" for a stop). The options are **Save anyway**, **Discard ride** and **Decide later**. Decide later asks again the next time the app opens. Discard ride can be undone for 8 seconds from the bottom accessory.
 
 Layout, top to bottom, all on one screen:
 - **Header:**
@@ -214,7 +214,7 @@ Layout, top to bottom, all on one screen:
   - A heart-rate box is added only when an Apple Watch is connected.
 - **Slide to end ride:** a full-width slide-to-confirm control at the very bottom. Completing the slide turns it into an inline light confirmation panel in the same place (DESIGN.md 3, Slide to confirm).
   - "End this ride?" offers **Keep riding** and **End ride**.
-  - A ride under 100 m gets "Short ride: this ride covered 40 m, under 100 m. Save it anyway or discard it?" with **Discard**, **Save** and a **Keep riding** text button.
+  - A ride under 100 m gets "Short ride: this ride covered 40 m, under 100 m. Save it anyway or discard it?" with **Discard**, **Save** and a **Keep riding** text button. Discard can be undone for 8 seconds from the bottom accessory.
 
 ### 3.5 Lifetime stats (from the Home lifetime box)
 
@@ -225,7 +225,7 @@ Dark boxes: total distance, total rides (split sorties / auto), total time, aver
 - Title "RIDES" in Panchang.
 - Section **Sorties** ("Recorded manually"): each row is its own glow box (glow from the left): small route line symbol, "Sortie · 08:50 AM", "24 Sep · 10.3 km · 32m 59s", chevron.
 - Section **Auto-detected** ("Bike connected and moving"): same rows as plain dark boxes, e.g. "Ride · 07:04 PM · 23 Sep · 5.1 km · 14m 17s".
-- Rows grouped by month when the list grows. Swipe actions: Share, Delete. Empty state: `ContentUnavailableView` ("Your rides appear here. Just ride; Kestrel records automatically.").
+- Rows grouped by month when the list grows. Swipe actions: Share, Delete. Delete has no confirmation: the ride disappears at once and the bottom accessory reads "Ride deleted" with an **Undo** button for 8 seconds. Empty state: `ContentUnavailableView` ("Your rides appear here. Just ride; Kestrel records automatically.").
 
 ### 3.7 Ride detail
 
@@ -234,7 +234,7 @@ Dark boxes: total distance, total rides (split sorties / auto), total time, aver
 - **Map** dark box: route line in Bone, start and end markers.
 - **Stats grid**, 3 × 3 small tiles, Panchang numbers: Distance 10.3 km · Duration 32:59 · Top speed 74 km/h (glow) · 0–60 9.9 s · Max RPM 5000 · Max lean 19° · G-force 1.11 · Altitude · Avg heart. Lean and g-force tiles hidden when the phone wasn't mounted; missing values show "—".
 - **Chart** dark box: segmented control Speed / RPM / Lean / Heart / Gears, one Swift Charts line in Bone, a vertical scrubber that moves a marker on the map.
-- Toolbar menu: Rename, Share as image, Export GPX, Delete.
+- Toolbar menu: Rename, Share as image, Export GPX, Delete. Delete asks first (a confirmation dialog), returns to Rides, then offers the same 8-second Undo.
 
 ### 3.8 Places (inside Navigate)
 

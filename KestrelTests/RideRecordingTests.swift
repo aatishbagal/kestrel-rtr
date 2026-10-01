@@ -258,6 +258,35 @@ private final class Harness {
         #expect(harness.service.lastSavedRideID == nil)
     }
 
+    @Test func aDiscardedRideCanBeRestoredForAFewSeconds() throws {
+        let harness = try Harness()
+        harness.service.startSortie(at: harness.now)
+        harness.ride(seconds: 20, gpsKmh: 30, bikeKmh: 30)
+        harness.service.endRide(saving: false, at: harness.now)
+        let discarded = try #require(harness.service.discardedRide)
+
+        harness.ride(seconds: Int(RideRecordingService.undoDiscardWindow) - 1, gpsKmh: 0, connected: false)
+        harness.service.undoDiscard()
+
+        #expect(harness.service.discardedRide == nil)
+        let saved = try #require(try harness.savedRides().first)
+        #expect(saved.id == discarded.ride.id)
+        #expect(saved.kind == .sortie)
+        #expect(harness.service.lastSavedRideID == saved.id)
+    }
+
+    @Test func aDiscardIsFinalOnceTheUndoWindowEnds() throws {
+        let harness = try Harness()
+        harness.service.startSortie(at: harness.now)
+        harness.ride(seconds: 20, gpsKmh: 30, bikeKmh: 30)
+        harness.service.endRide(saving: false, at: harness.now)
+
+        harness.ride(seconds: Int(RideRecordingService.undoDiscardWindow), gpsKmh: 0, connected: false)
+        #expect(harness.service.discardedRide == nil)
+        harness.service.undoDiscard()
+        #expect(try harness.savedRides().isEmpty)
+    }
+
     @Test func endingAnAutoRideByHandWaitsForTheNextConnection() throws {
         let harness = try Harness()
         harness.ride(seconds: 40, gpsKmh: 40, bikeKmh: 40)
@@ -302,6 +331,21 @@ private final class Harness {
         harness.service.resolvePendingShortRide(saving: true)
         #expect(harness.service.pendingShortRide == nil)
         #expect(try harness.savedRides().count == 1)
+    }
+
+    @Test func aDiscardedShortRideCanBeRestored() throws {
+        let harness = try Harness()
+        harness.ride(seconds: 40, gpsKmh: 12, bikeKmh: 12, metresPerSecond: 1)
+        harness.ride(seconds: 125, gpsKmh: 0, connected: false)
+        let pending = try #require(harness.service.pendingShortRide)
+
+        harness.service.resolvePendingShortRide(saving: false, at: harness.now)
+        #expect(harness.service.pendingShortRide == nil)
+        #expect(harness.service.discardedRide?.ride.id == pending.ride.id)
+        #expect(try harness.savedRides().isEmpty)
+
+        harness.service.undoDiscard()
+        #expect(try harness.savedRides().map(\.id) == [pending.ride.id])
     }
 }
 

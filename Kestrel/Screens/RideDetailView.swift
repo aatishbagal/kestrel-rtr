@@ -6,6 +6,7 @@ struct RideDetailView: View {
     let ride: Ride
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(RideDeletion.self) private var deletion: RideDeletion?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
 
@@ -72,13 +73,17 @@ struct RideDetailView: View {
                 dismiss()
             }
         } message: {
-            Text("The ride and its recorded track are removed from all your devices.")
+            Text("The ride and its recorded track are removed from all your devices. You can undo this for a few seconds.")
         }
         // Deleting after the pop keeps the screen from reading a deleted ride while it animates away.
         .onDisappear {
             guard isDeleted else { return }
-            modelContext.delete(ride)
-            try? modelContext.save()
+            if let deletion {
+                deletion.delete(ride)
+            } else {
+                modelContext.delete(ride)
+                try? modelContext.save()
+            }
         }
     }
 

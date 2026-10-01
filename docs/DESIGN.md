@@ -108,7 +108,11 @@ Actions that are consequential or easy to trigger by accident (start sortie, end
 - **End ride:** completing the slide does not end the ride. The slider turns into an inline confirmation panel in its place (`EndRideConfirmation`), a light box that grows up from the bottom while the speedometer box above shrinks.
   - It has a Panchang uppercase title, an InkSecondary message and two capsule buttons side by side: the secondary on the left (`.kestrelInkSubtle`: Ink at 10% with Ink text) and the primary on the right (`.kestrelInk`: Ink fill with Bone text).
   - Normal ride: "End this ride?", "Recording stops and the ride is saved to Rides.", **Keep riding** and **End ride**.
-  - Ride under 100 m: "Short ride", "This ride covered 40 m, under 100 m. Save it anyway or discard it?", **Discard** and **Save**, plus a plain **Keep riding** text button underneath.
+  - Ride under 100 m: "Short ride", "This ride covered 40 m, under 100 m. Save it anyway or discard it?", **Discard** and **Save**, plus a plain **Keep riding** text button underneath. Discarding is not final straight away: the tab bar's bottom accessory reads "Sortie discarded" (or "Ride discarded") with an **Undo** button for 8 seconds, and Undo saves the ride as normal. There is no second confirmation; the undo is the safety net.
+
+### Undo instead of confirmation
+
+Losing a ride can't be reversed, so every way of losing one (discarding a short ride, deleting a ride) offers **Undo** for 8 seconds in the tab bar's bottom accessory ("Sortie discarded", "Ride discarded", "Ride deleted"). Swipe-to-delete has no dialog; deleting from a menu (ride detail) keeps the system confirmation dialog and also offers Undo. A deleted ride is hidden straight away but only removed from the store when the window ends, or when the app goes to the background. One undo is offered at a time: a new delete or discard makes the previous one final.
   - No system dialog is used here.
 - Start sortie: tapping the light box expands it downward to reveal the slider, and the play symbol turns into `xmark` to collapse it.
 

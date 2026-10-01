@@ -19,15 +19,23 @@ final class RideRecordingService {
         let reason: RideDetector.EndReason
     }
 
+    struct DiscardedRide {
+        let ride: Ride
+        let expiresAt: Date
+    }
+
     static let shortRideMetres = 100.0
     static let sampleInterval = Duration.seconds(1)
     static let maxFixAge: TimeInterval = 5
     static let preRollDuration: TimeInterval = 60
+    static let undoDiscardWindow: TimeInterval = 8
 
     private(set) var status: BikeStatus
     private(set) var activeRide: ActiveRide?
     // An auto-detected ride under 100 m, held in memory until the rider decides to save or discard it.
     private(set) var pendingShortRide: PendingShortRide?
+    // A discarded ride, kept in memory for a few seconds so the rider can undo the discard.
+    private(set) var discardedRide: DiscardedRide?
     private(set) var lastSavedRideID: UUID?
     var isRideScreenPresented = false
 
@@ -85,15 +93,29 @@ final class RideRecordingService {
         finishRecording()
         if saving {
             save(ride)
+        } else {
+            discard(ride, at: date)
         }
     }
 
-    func resolvePendingShortRide(saving: Bool) {
+    func resolvePendingShortRide(saving: Bool, at date: Date = .now) {
         guard let pendingShortRide else { return }
         self.pendingShortRide = nil
         if saving {
             save(pendingShortRide.ride)
+        } else {
+            discard(pendingShortRide.ride, at: date)
         }
+    }
+
+    func forgetDiscardedRide() {
+        discardedRide = nil
+    }
+
+    func undoDiscard() {
+        guard let discardedRide else { return }
+        self.discardedRide = nil
+        save(discardedRide.ride)
     }
 
     func apply(_ update: BikeStatus) {
@@ -109,6 +131,9 @@ final class RideRecordingService {
     }
 
     func tick(at now: Date) {
+        if let discardedRide, now >= discardedRide.expiresAt {
+            self.discardedRide = nil
+        }
         let sample = sample(at: now)
         let isConnected = status.connection == .connected
 
@@ -215,6 +240,10 @@ final class RideRecordingService {
             maxRPM: statistics.maxRPM,
             samples: samples
         )
+    }
+
+    private func discard(_ ride: Ride, at date: Date) {
+        discardedRide = DiscardedRide(ride: ride, expiresAt: date.addingTimeInterval(Self.undoDiscardWindow))
     }
 
     private func save(_ ride: Ride) {

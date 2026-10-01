@@ -2,11 +2,16 @@ import SwiftData
 import SwiftUI
 
 struct RidesView: View {
-    @Query(sort: \Ride.startDate, order: .reverse) private var rides: [Ride]
+    @Query(sort: \Ride.startDate, order: .reverse) private var allRides: [Ride]
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(RideDeletion.self) private var deletion: RideDeletion?
 
     @State private var path: [Ride] = []
+
+    private var rides: [Ride] {
+        allRides.excludingPendingDeletion(deletion)
+    }
 
     var body: some View {
         NavigationStack(path: $path) {
@@ -85,8 +90,7 @@ struct RidesView: View {
                     .swipeActions {
                         Button(role: .destructive) {
                             withAnimation {
-                                modelContext.delete(ride)
-                                try? modelContext.save()
+                                delete(ride)
                             }
                         } label: {
                             Label("Delete", systemImage: "trash")
@@ -98,6 +102,15 @@ struct RidesView: View {
                     }
                 }
             }
+        }
+    }
+
+    private func delete(_ ride: Ride) {
+        if let deletion {
+            deletion.delete(ride)
+        } else {
+            modelContext.delete(ride)
+            try? modelContext.save()
         }
     }
 
