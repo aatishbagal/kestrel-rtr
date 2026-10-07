@@ -4,6 +4,7 @@ import SwiftUI
 
 struct SettingsView: View {
     let session: RideRecordingService
+    let packetCapture: PacketCapture
 
     @AppStorage(SettingsKeys.detectsRidesAutomatically) private var detectsRidesAutomatically = true
     @AppStorage(SettingsKeys.isPhoneMounted) private var isPhoneMounted = false
@@ -125,6 +126,9 @@ struct SettingsView: View {
             ActionRow("Developer") {
                 showDeveloperCard($isDeveloperCardPresented)
             }
+            NavigationRow("Developer tools") {
+                DeveloperView(capture: packetCapture)
+            }
         }
     }
 
@@ -137,7 +141,7 @@ struct SettingsView: View {
     }
 }
 
-private struct SettingsGroup<Content: View>: View {
+struct SettingsGroup<Content: View>: View {
     let title: String
     let content: Content
 
@@ -163,7 +167,7 @@ private struct SettingsGroup<Content: View>: View {
     }
 }
 
-private struct SettingsRow<Trailing: View>: View {
+struct SettingsRow<Trailing: View>: View {
     let title: String
     let trailing: Trailing
 
@@ -190,7 +194,7 @@ extension SettingsRow where Trailing == EmptyView {
     }
 }
 
-private struct SettingsToggle: View {
+struct SettingsToggle: View {
     let title: String
     @Binding var isOn: Bool
 
@@ -205,7 +209,7 @@ private struct SettingsToggle: View {
     }
 }
 
-private struct ActionRow: View {
+struct ActionRow: View {
     let title: String
     let action: () -> Void
 
@@ -226,7 +230,7 @@ private struct ActionRow: View {
     }
 }
 
-private struct NavigationRow<Destination: View>: View {
+struct NavigationRow<Destination: View>: View {
     let title: String
     let destination: Destination
 
@@ -251,7 +255,7 @@ private struct NavigationRow<Destination: View>: View {
     }
 }
 
-private extension View {
+extension View {
     func settingsRowHeight() -> some View {
         frame(minHeight: 44)
     }
@@ -261,7 +265,7 @@ private extension View {
     @Previewable @Environment(\.modelContext) var modelContext
     let bikeService = MockBikeService()
     let session = RideRecordingService(bikeService: bikeService, locationProvider: CoreLocationProvider(), modelContext: modelContext)
-    SettingsView(session: session)
+    SettingsView(session: session, packetCapture: PacketCapture(bikeService: bikeService))
         .preferredColorScheme(.dark)
         .task {
             bikeService.start()

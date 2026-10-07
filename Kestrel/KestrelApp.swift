@@ -8,6 +8,7 @@ struct KestrelApp: App {
     @State private var rideRecording: RideRecordingService
     @State private var parkedLocation: ParkedLocationService
     @State private var rideDeletion: RideDeletion
+    @State private var packetCapture: PacketCapture
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
     private let modelContainer: ModelContainer
 
@@ -26,6 +27,7 @@ struct KestrelApp: App {
             modelContext: modelContainer.mainContext
         ))
         _rideDeletion = State(initialValue: RideDeletion(modelContext: modelContainer.mainContext))
+        _packetCapture = State(initialValue: PacketCapture(bikeService: bikeService))
         _parkedLocation = State(initialValue: ParkedLocationService(
             bikeService: bikeService,
             locationProvider: locationProvider,
@@ -36,7 +38,7 @@ struct KestrelApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootTabView(rideSession: rideRecording, places: parkedLocation, rideDeletion: rideDeletion)
+            RootTabView(rideSession: rideRecording, places: parkedLocation, rideDeletion: rideDeletion, packetCapture: packetCapture)
                 .preferredColorScheme(appearance.colorScheme)
                 .task {
                     bikeService.start()
