@@ -1,0 +1,279 @@
+import BikeKit
+import Foundation
+import Observation
+import OSLog
+import SwiftData
+
+@MainActor
+@Observable
+final class RideRecordingService {
+    struct ActiveRide {
+        let id = UUID()
+        let kind: Ride.Kind
+        let startedAt: Date
+        var distanceMetres: Double
+    }
+
+    struct PendingShortRide {
+        let ride: Ride
+        let reason: RideDetector.EndReason
+    }
+
+    struct DiscardedRide {
+        let ride: Ride
+        let expiresAt: Date
+    }
+
+    static let shortRideMetres = 100.0
+    static let sampleInterval = Duration.seconds(1)
+    static let maxFixAge: TimeInterval = 5
+    static let preRollDuration: TimeInterval = 60
+    static let undoDiscardWindow: TimeInterval = 8
+
+    private(set) var status: BikeStatus
+    private(set) var activeRide: ActiveRide?
+    // An auto-detected ride under 100 m, held in memory until the rider decides to save or discard it.
+    private(set) var pendingShortRide: PendingShortRide?
+    // A discarded ride, kept in memory for a few seconds so the rider can undo the discard.
+    private(set) var discardedRide: DiscardedRide?
+    private(set) var lastSavedRideID: UUID?
+    var isRideScreenPresented = false
+
+    @ObservationIgnored private let bikeService: any BikeService
+    @ObservationIgnored private let locationProvider: any LocationProvider
+    @ObservationIgnored private let modelContext: ModelContext
+    @ObservationIgnored private let detectsRidesAutomatically: () -> Bool
+    @ObservationIgnored private var detector = RideDetector()
+    @ObservationIgnored private var track = RideTrack()
+    @ObservationIgnored private var preRoll = RideTrack()
+    @ObservationIgnored private var lastFix: LocationFix?
+    @ObservationIgnored private var autoRideEndedForConnection = false
+    @ObservationIgnored private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Kestrel", category: "RideRecording")
+
+    init(
+        bikeService: any BikeService,
+        locationProvider: any LocationProvider,
+        modelContext: ModelContext,
+        detectsRidesAutomatically: @escaping () -> Bool = {
+            UserDefaults.standard.object(forKey: SettingsKeys.detectsRidesAutomatically) as? Bool ?? true
+        }
+    ) {
+        self.bikeService = bikeService
+        self.locationProvider = locationProvider
+        self.modelContext = modelContext
+        self.detectsRidesAutomatically = detectsRidesAutomatically
+        status = bikeService.status
+    }
+
+    var isActiveRideShort: Bool {
+        (activeRide?.distanceMetres ?? 0) < Self.shortRideMetres
+    }
+
+    func run() async {
+        if detectsRidesAutomatically() {
+            locationProvider.requestAuthorization()
+        }
+        async let bike: Void = observeBike()
+        async let location: Void = observeLocation()
+        async let clock: Void = runClock()
+        _ = await (bike, location, clock)
+    }
+
+    func startSortie(at date: Date = .now) {
+        guard activeRide == nil else { return }
+        begin(.sortie, at: date, track: RideTrack(samples: [sample(at: date)]))
+    }
+
+    func endRide(saving: Bool, at date: Date = .now) {
+        guard let activeRide else { return }
+        if activeRide.kind == .auto {
+            autoRideEndedForConnection = true
+        }
+        let ride = makeRide(activeRide, track: track, endingAt: date)
+        finishRecording()
+        if saving {
+            save(ride)
+        } else {
+            discard(ride, at: date)
+        }
+    }
+
+    func resolvePendingShortRide(saving: Bool, at date: Date = .now) {
+        guard let pendingShortRide else { return }
+        self.pendingShortRide = nil
+        if saving {
+            save(pendingShortRide.ride)
+        } else {
+            discard(pendingShortRide.ride, at: date)
+        }
+    }
+
+    func forgetDiscardedRide() {
+        discardedRide = nil
+    }
+
+    func undoDiscard() {
+        guard let discardedRide else { return }
+        self.discardedRide = nil
+        save(discardedRide.ride)
+    }
+
+    func apply(_ update: BikeStatus) {
+        status = update
+        if update.connection != .connected {
+            autoRideEndedForConnection = false
+        }
+        updateLocationDemand()
+    }
+
+    func apply(_ fix: LocationFix) {
+        lastFix = fix
+    }
+
+    func tick(at now: Date) {
+        if let discardedRide, now >= discardedRide.expiresAt {
+            self.discardedRide = nil
+        }
+        let sample = sample(at: now)
+        let isConnected = status.connection == .connected
+
+        if let ride = activeRide {
+            track.append(sample)
+            activeRide?.distanceMetres = track.distance
+            // The last fix counts even when old: iOS sends few or no fixes while the phone stands still.
+            if ride.kind == .auto, let end = detector.end(at: now, isConnected: isConnected, gpsSpeedKmh: lastFix?.speedKmh) {
+                finishAutomatically(ride, at: end)
+            }
+        } else if canDetect {
+            preRoll.append(sample)
+            if let since = detector.start(at: now, isConnected: isConnected, gpsSpeedKmh: sample.gpsSpeed) {
+                begin(.auto, at: since, track: RideTrack(samples: preRoll.samples(from: since)))
+            } else if let first = preRoll.samples.first, now.timeIntervalSince(first.timestamp) > Self.preRollDuration {
+                preRoll = RideTrack(samples: preRoll.samples(from: now.addingTimeInterval(-Self.preRollDuration)))
+            }
+        } else {
+            preRoll = RideTrack()
+            detector.reset()
+        }
+        updateLocationDemand()
+    }
+
+    private var canDetect: Bool {
+        status.connection == .connected && !autoRideEndedForConnection && detectsRidesAutomatically()
+    }
+
+    private func observeBike() async {
+        for await update in bikeService.statusUpdates() {
+            apply(update)
+        }
+    }
+
+    private func observeLocation() async {
+        for await fix in locationProvider.locationUpdates() {
+            apply(fix)
+        }
+    }
+
+    private func runClock() async {
+        while !Task.isCancelled {
+            try? await Task.sleep(for: Self.sampleInterval)
+            tick(at: .now)
+        }
+    }
+
+    private func updateLocationDemand() {
+        let needsLocation = activeRide != nil || canDetect
+        if needsLocation {
+            locationProvider.requestAuthorization()
+        }
+        locationProvider.setUpdating(needsLocation)
+    }
+
+    private func begin(_ kind: Ride.Kind, at date: Date, track: RideTrack) {
+        self.track = track
+        preRoll = RideTrack()
+        detector.reset()
+        activeRide = ActiveRide(kind: kind, startedAt: date, distanceMetres: track.distance)
+        isRideScreenPresented = true
+        updateLocationDemand()
+    }
+
+    private func finishAutomatically(_ activeRide: ActiveRide, at end: RideDetector.End) {
+        let endDate = max(end.date, activeRide.startedAt)
+        let trimmed = track.trimmed(through: endDate)
+        let ride = makeRide(activeRide, track: trimmed, endingAt: endDate)
+        finishRecording()
+        if trimmed.distance < Self.shortRideMetres {
+            pendingShortRide = PendingShortRide(ride: ride, reason: end.reason)
+        } else {
+            save(ride)
+        }
+    }
+
+    private func finishRecording() {
+        activeRide = nil
+        isRideScreenPresented = false
+        track = RideTrack()
+        preRoll = RideTrack()
+        detector.reset()
+        updateLocationDemand()
+    }
+
+    private func makeRide(_ activeRide: ActiveRide, track: RideTrack, endingAt endDate: Date) -> Ride {
+        let statistics = RideStatistics(samples: track.samples)
+        let samples: Data?
+        do {
+            samples = try RideSampleCodec.compress(track.samples)
+        } catch {
+            logger.error("Could not encode ride samples: \(error.localizedDescription)")
+            samples = nil
+        }
+        return Ride(
+            kind: activeRide.kind,
+            startDate: activeRide.startedAt,
+            endDate: endDate,
+            distance: track.distance,
+            duration: statistics.movingTime,
+            averageSpeed: statistics.averageSpeed,
+            topSpeed: statistics.topSpeed,
+            best0to60: statistics.best0to60,
+            maxRPM: statistics.maxRPM,
+            samples: samples
+        )
+    }
+
+    private func discard(_ ride: Ride, at date: Date) {
+        discardedRide = DiscardedRide(ride: ride, expiresAt: date.addingTimeInterval(Self.undoDiscardWindow))
+    }
+
+    private func save(_ ride: Ride) {
+        modelContext.insert(ride)
+        do {
+            try modelContext.save()
+            lastSavedRideID = ride.id
+        } catch {
+            logger.error("Could not save ride: \(error.localizedDescription)")
+        }
+    }
+
+    private func sample(at date: Date) -> RideSample {
+        let fix = lastFix.flatMap { date.timeIntervalSince($0.timestamp) <= Self.maxFixAge ? $0 : nil }
+        let telemetry = status.telemetry
+        return RideSample(
+            timestamp: date,
+            latitude: fix?.latitude,
+            longitude: fix?.longitude,
+            gpsSpeed: fix?.speedKmh,
+            course: fix?.course,
+            horizontalAccuracy: fix?.horizontalAccuracy,
+            bikeSpeed: telemetry.map { Double($0.speedKmh) },
+            rpm: telemetry?.rpm,
+            gear: telemetry.map { telemetry in
+                switch telemetry.gear {
+                case .neutral: 0
+                case .engaged(let number): number
+                }
+            }
+        )
+    }
+}

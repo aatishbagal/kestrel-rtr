@@ -1,20 +1,24 @@
 import BikeKit
+import SwiftData
 import SwiftUI
 
 struct HomeView: View {
-    let session: RideSession
+    let session: RideRecordingService
     let openTab: (RootTabView.Destination) -> Void
 
     @State private var width: CGFloat = 370
 
+    @ScaledMetric(relativeTo: .largeTitle) private var markHeight: CGFloat = 28
+
     var body: some View {
-        ScrollView {
+        PullRevealScrollView {
             VStack(alignment: .leading, spacing: BentoGrid.spacing) {
+                mark
                 header
                 HomeParkedContent(
                     grid: BentoGrid(width: width),
                     canStartSortie: session.activeRide == nil,
-                    startSortie: session.startSortie,
+                    startSortie: { session.startSortie() },
                     openTab: openTab
                 )
             }
@@ -22,8 +26,19 @@ struct HomeView: View {
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
             .animation(.smooth, value: session.activeRide == nil)
+        } reveal: { progress in
+            KestrelMarkReveal(progress: progress)
         }
         .background(Color.background)
+    }
+
+    private var mark: some View {
+        Image(.kestrelMark)
+            .resizable()
+            .scaledToFit()
+            .frame(height: markHeight)
+            .frame(maxWidth: .infinity)
+            .accessibilityHidden(true)
     }
 
     private var header: some View {
@@ -48,9 +63,9 @@ struct HomeView: View {
     }
 }
 
-#Preview {
-    let session = RideSession()
+#Preview(traits: .seededData) {
+    @Previewable @Environment(\.modelContext) var modelContext
+    let session = RideRecordingService(bikeService: MockBikeService(status: .disconnected), locationProvider: CoreLocationProvider(), modelContext: modelContext)
     HomeView(session: session) { _ in }
-        .task { await session.observe(MockBikeService(status: .disconnected)) }
         .preferredColorScheme(.dark)
 }

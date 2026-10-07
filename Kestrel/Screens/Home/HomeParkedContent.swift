@@ -1,3 +1,4 @@
+import SwiftData
 import SwiftUI
 
 struct HomeParkedContent: View {
@@ -7,6 +8,10 @@ struct HomeParkedContent: View {
     let openTab: (RootTabView.Destination) -> Void
 
     @State private var isSortieExpanded = false
+
+    @Query private var rides: [Ride]
+    @Environment(RideDeletion.self) private var deletion: RideDeletion?
+    @Query(sort: [SortDescriptor(\Place.sortOrder), SortDescriptor(\Place.createdAt)]) private var places: [Place]
 
     var body: some View {
         VStack(alignment: .leading, spacing: BentoGrid.spacing) {
@@ -31,23 +36,23 @@ struct HomeParkedContent: View {
             .accessibilityLabel("Bike photo")
     }
 
-    // Placeholder totals until ride storage lands in milestone 6.
     private var lifetime: some View {
-        Button {
+        let stats = LifetimeStats(rides: rides.excludingPendingDeletion(deletion))
+        return Button {
             openTab(.rides)
         } label: {
             VStack(alignment: .leading, spacing: BentoGrid.spacing) {
                 SectionTitle(title: "Lifetime")
                 HStack(spacing: BentoGrid.spacing) {
-                    StatBox(title: "Distance", value: 194.5.formatted(.number.precision(.fractionLength(1))), unit: "km")
+                    StatBox(title: "Distance", value: (stats.distance / 1000).formatted(.number.precision(.fractionLength(1))), unit: "km")
                         .frame(width: grid.span(2), height: grid.unit)
-                    StatBox(title: "Rides", value: "21")
+                    StatBox(title: "Rides", value: stats.rideCount.formatted())
                         .frame(width: grid.unit, height: grid.unit)
                 }
                 HStack(spacing: BentoGrid.spacing) {
-                    StatBox(title: "Top speed", value: "74", unit: "km/h", glow: .topLeading)
+                    StatBox(title: "Top speed", value: stats.topSpeed.map { Int($0.rounded()).formatted() } ?? "—", unit: "km/h", glow: .topLeading)
                         .frame(width: grid.unit, height: grid.unit)
-                    StatBox(title: "Time ridden", value: "13h 57m")
+                    StatBox(title: "Time ridden", value: Duration.seconds(stats.timeRidden).formatted(.units(allowed: [.hours, .minutes], width: .narrow)))
                         .frame(width: grid.span(2), height: grid.unit)
                 }
             }
@@ -55,41 +60,64 @@ struct HomeParkedContent: View {
         .buttonStyle(.plain)
     }
 
-    // Placeholder places until the Places data model lands in milestone 6.
     private var pinned: some View {
-        Button {
-            openTab(.navigate)
-        } label: {
-            VStack(alignment: .leading, spacing: BentoGrid.spacing) {
+        let pins = Array(places.pinned.prefix(2))
+        return VStack(alignment: .leading, spacing: BentoGrid.spacing) {
+            Button {
+                openTab(.navigate)
+            } label: {
                 SectionTitle(title: "Pinned")
-                HStack(spacing: BentoGrid.spacing) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Image(systemName: "motorcycle")
-                            .font(.title2)
-                        Spacer(minLength: 4)
-                        Text("Balaji Nagar")
-                            .font(.kestrelLabelEmphasized)
-                        Text("Parked · 2 hr")
-                            .font(.kestrelCaption)
-                            .foregroundStyle(Color.boneSecondary)
-                    }
-                    .frame(maxHeight: .infinity, alignment: .topLeading)
-                    .kestrelBox(padding: 14)
-                    .accessibilityElement(children: .combine)
-                    .frame(width: grid.span(2), height: grid.unit)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
 
-                    VStack(spacing: BentoGrid.spacing) {
-                        PinnedPlace(name: "Home", systemImage: "house.fill")
-                        PinnedPlace(name: "Work", systemImage: "briefcase.fill")
+            HStack(spacing: BentoGrid.spacing) {
+                parkedBox(places.parked)
+                    .frame(width: grid.span(pins.isEmpty ? 3 : 2), height: grid.unit)
+
+                if !pins.isEmpty {
+                    Button {
+                        openTab(.navigate)
+                    } label: {
+                        VStack(spacing: BentoGrid.spacing) {
+                            ForEach(pins) { place in
+                                PinnedPlace(name: place.name, systemImage: place.symbolName)
+                            }
+                        }
                     }
+                    .buttonStyle(.plain)
                     .frame(width: grid.unit, height: grid.unit)
                 }
             }
         }
-        .buttonStyle(.plain)
     }
 
-    // Sortie recording arrives with ride storage in milestone 6; confirming opens the on-screen ride without recording anything.
+    @ViewBuilder
+    private func parkedBox(_ parked: Place?) -> some View {
+        if let parked {
+            Button {
+                parked.openWalkingDirections()
+            } label: {
+                TimelineView(.everyMinute) { context in
+                    ParkedPlace(
+                        name: parked.name,
+                        detail: "Parked · \(parked.elapsedText(now: context.date) ?? "now")",
+                        actionSystemImage: "figure.walk"
+                    )
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens walking directions in Maps")
+        } else {
+            Button {
+                openTab(.navigate)
+            } label: {
+                ParkedPlace(name: "No parked spot", detail: "Saved when your bike disconnects")
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
     private var startSortieBox: some View {
         VStack(alignment: .leading, spacing: 16) {
             Button {
@@ -145,6 +173,39 @@ private struct SectionTitle: View {
         }
         .padding(.top, 12)
         .accessibilityAddTraits(.isHeader)
+    }
+}
+
+private struct ParkedPlace: View {
+    let name: String
+    let detail: String
+    var actionSystemImage: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top) {
+                Image(systemName: "motorcycle")
+                    .font(.title2)
+                Spacer(minLength: 4)
+                if let actionSystemImage {
+                    Image(systemName: actionSystemImage)
+                        .font(.kestrelMeta)
+                        .foregroundStyle(Color.boneSecondary)
+                        .accessibilityHidden(true)
+                }
+            }
+            Spacer(minLength: 4)
+            Text(name)
+                .font(.kestrelLabelEmphasized)
+                .lineLimit(1)
+            Text(detail)
+                .font(.kestrelCaption)
+                .foregroundStyle(Color.boneSecondary)
+                .lineLimit(1)
+        }
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .kestrelBox(padding: 14)
+        .accessibilityElement(children: .combine)
     }
 }
 

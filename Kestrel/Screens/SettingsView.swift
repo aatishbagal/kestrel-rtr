@@ -1,8 +1,10 @@
 import BikeKit
+import SwiftData
 import SwiftUI
 
 struct SettingsView: View {
-    let session: RideSession
+    let session: RideRecordingService
+    let packetCapture: PacketCapture
 
     @AppStorage(SettingsKeys.detectsRidesAutomatically) private var detectsRidesAutomatically = true
     @AppStorage(SettingsKeys.isPhoneMounted) private var isPhoneMounted = false
@@ -13,13 +15,14 @@ struct SettingsView: View {
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
 
     @State private var isConfirmingForget = false
+    @State private var isDeveloperCardPresented = false
 
     // The paired bike's name comes from the setup flow in milestone 4.
     private let bikeName = "RTR 200 4V"
 
     var body: some View {
         NavigationStack {
-            ScrollView {
+            PullRevealScrollView {
                 VStack(alignment: .leading, spacing: BentoGrid.spacing) {
                     Text("Settings")
                         .font(.kestrelScreenTitle)
@@ -34,10 +37,13 @@ struct SettingsView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
+            } reveal: { progress in
+                ATSHPullReveal(progress: progress)
             }
             .background(Color.background)
             .toolbar(.hidden, for: .navigationBar)
         }
+        .developerCard(isPresented: $isDeveloperCardPresented)
     }
 
     private var bike: some View {
@@ -114,11 +120,14 @@ struct SettingsView: View {
 
     private var more: some View {
         SettingsGroup("More") {
-            NavigationRow("Developer") {
-                DeveloperPlaceholderView()
-            }
             NavigationRow("About and licences") {
                 AboutView()
+            }
+            ActionRow("Developer") {
+                showDeveloperCard($isDeveloperCardPresented)
+            }
+            NavigationRow("Developer tools") {
+                DeveloperView(capture: packetCapture)
             }
         }
     }
@@ -132,7 +141,7 @@ struct SettingsView: View {
     }
 }
 
-private struct SettingsGroup<Content: View>: View {
+struct SettingsGroup<Content: View>: View {
     let title: String
     let content: Content
 
@@ -158,7 +167,7 @@ private struct SettingsGroup<Content: View>: View {
     }
 }
 
-private struct SettingsRow<Trailing: View>: View {
+struct SettingsRow<Trailing: View>: View {
     let title: String
     let trailing: Trailing
 
@@ -185,7 +194,7 @@ extension SettingsRow where Trailing == EmptyView {
     }
 }
 
-private struct SettingsToggle: View {
+struct SettingsToggle: View {
     let title: String
     @Binding var isOn: Bool
 
@@ -200,7 +209,7 @@ private struct SettingsToggle: View {
     }
 }
 
-private struct ActionRow: View {
+struct ActionRow: View {
     let title: String
     let action: () -> Void
 
@@ -221,7 +230,7 @@ private struct ActionRow: View {
     }
 }
 
-private struct NavigationRow<Destination: View>: View {
+struct NavigationRow<Destination: View>: View {
     let title: String
     let destination: Destination
 
@@ -246,15 +255,20 @@ private struct NavigationRow<Destination: View>: View {
     }
 }
 
-private extension View {
+extension View {
     func settingsRowHeight() -> some View {
         frame(minHeight: 44)
     }
 }
 
-#Preview {
-    let session = RideSession()
-    SettingsView(session: session)
-        .task { await session.observe(MockBikeService()) }
+#Preview(traits: .seededData) {
+    @Previewable @Environment(\.modelContext) var modelContext
+    let bikeService = MockBikeService()
+    let session = RideRecordingService(bikeService: bikeService, locationProvider: CoreLocationProvider(), modelContext: modelContext)
+    SettingsView(session: session, packetCapture: PacketCapture(bikeService: bikeService))
         .preferredColorScheme(.dark)
+        .task {
+            bikeService.start()
+            await session.run()
+        }
 }

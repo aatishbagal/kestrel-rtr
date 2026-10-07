@@ -1,18 +1,52 @@
 import BikeKit
+import SwiftData
 import SwiftUI
 
 @main
 struct KestrelApp: App {
-    @State private var bikeService = MockBikeService()
+    @State private var bikeService: MockBikeService
+    @State private var rideRecording: RideRecordingService
+    @State private var parkedLocation: ParkedLocationService
+    @State private var rideDeletion: RideDeletion
+    @State private var packetCapture: PacketCapture
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
+    private let modelContainer: ModelContainer
+
+    init() {
+        do {
+            modelContainer = try .kestrel()
+        } catch {
+            fatalError("Could not open the ride store: \(error)")
+        }
+        let bikeService = MockBikeService()
+        let locationProvider = CoreLocationProvider()
+        _bikeService = State(initialValue: bikeService)
+        _rideRecording = State(initialValue: RideRecordingService(
+            bikeService: bikeService,
+            locationProvider: locationProvider,
+            modelContext: modelContainer.mainContext
+        ))
+        _rideDeletion = State(initialValue: RideDeletion(modelContext: modelContainer.mainContext))
+        _packetCapture = State(initialValue: PacketCapture(bikeService: bikeService))
+        _parkedLocation = State(initialValue: ParkedLocationService(
+            bikeService: bikeService,
+            locationProvider: locationProvider,
+            geocoder: MapKitPlaceGeocoder(),
+            modelContext: modelContainer.mainContext
+        ))
+    }
 
     var body: some Scene {
         WindowGroup {
-            RootTabView(bikeService: bikeService)
+            RootTabView(rideSession: rideRecording, places: parkedLocation, rideDeletion: rideDeletion, packetCapture: packetCapture)
                 .preferredColorScheme(appearance.colorScheme)
                 .task {
                     bikeService.start()
+                    async let recording: Void = rideRecording.run()
+                    async let parking: Void = parkedLocation.run()
+                    _ = await (recording, parking)
                 }
         }
+        .modelContainer(modelContainer)
     }
 }

@@ -1,32 +1,44 @@
+import SwiftData
 import SwiftUI
 
 struct RidesView: View {
-    @State private var rides: [MockRide]
+    @Query(sort: \Ride.startDate, order: .reverse) private var allRides: [Ride]
 
-    init(rides: [MockRide] = MockRide.samples) {
-        _rides = State(initialValue: rides)
+    @Environment(\.modelContext) private var modelContext
+    @Environment(RideDeletion.self) private var deletion: RideDeletion?
+
+    @State private var path: [Ride] = []
+
+    private var rides: [Ride] {
+        allRides.excludingPendingDeletion(deletion)
     }
 
     var body: some View {
-        List {
-            title
-                .kestrelListRow()
-            section(.sortie, title: "Sorties", subtitle: "Recorded manually")
-            section(.auto, title: "Auto-detected", subtitle: "Bike connected and moving")
-        }
-        .listStyle(.plain)
-        .scrollContentBackground(.hidden)
-        .overlay {
-            if rides.isEmpty {
-                ContentUnavailableView(
-                    "Your rides appear here",
-                    systemImage: "road.lanes",
-                    description: Text("Just ride; Kestrel records automatically.")
-                )
-                .foregroundStyle(Color.bone, Color.boneSecondary)
+        NavigationStack(path: $path) {
+            List {
+                title
+                    .kestrelListRow()
+                section(.sortie, title: "Sorties", subtitle: "Recorded manually")
+                section(.auto, title: "Auto-detected", subtitle: "Bike connected and moving")
+            }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .overlay {
+                if rides.isEmpty {
+                    ContentUnavailableView(
+                        "Your rides appear here",
+                        systemImage: "road.lanes",
+                        description: Text("Just ride; Kestrel records automatically.")
+                    )
+                    .foregroundStyle(Color.bone, Color.boneSecondary)
+                }
+            }
+            .background(Color.background)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(for: Ride.self) { ride in
+                RideDetailView(ride: ride)
             }
         }
-        .background(Color.background)
     }
 
     private var title: some View {
@@ -43,8 +55,8 @@ struct RidesView: View {
     }
 
     @ViewBuilder
-    private func section(_ kind: MockRide.Kind, title: String, subtitle: String) -> some View {
-        let kindRides = rides.filter { $0.kind == kind }.sorted { $0.date > $1.date }
+    private func section(_ kind: Ride.Kind, title: String, subtitle: String) -> some View {
+        let kindRides = rides.filter { $0.kind == kind }
         if !kindRides.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -68,52 +80,59 @@ struct RidesView: View {
                         .kestrelListRow(top: 8)
                 }
                 ForEach(kindRides.filter { $0.month == month }) { ride in
-                    RideRow(ride: ride)
-                        .kestrelListRow()
-                        .swipeActions {
-                            // Removes the row from the temporary in-memory mock list only; there is no stored ride yet.
-                            Button(role: .destructive) {
-                                withAnimation {
-                                    rides.removeAll { $0.id == ride.id }
-                                }
-                            } label: {
-                                Label("Delete", systemImage: "trash")
+                    Button {
+                        path.append(ride)
+                    } label: {
+                        RideRow(ride: ride)
+                    }
+                    .buttonStyle(.plain)
+                    .kestrelListRow()
+                    .swipeActions {
+                        Button(role: .destructive) {
+                            withAnimation {
+                                delete(ride)
                             }
-                            ShareLink(item: "\(ride.name) · \(ride.summary)") {
-                                Label("Share", systemImage: "square.and.arrow.up")
-                            }
+                        } label: {
+                            Label("Delete", systemImage: "trash")
                         }
+                        // Share as image and GPX arrive with the ride detail screen.
+                        ShareLink(item: "\(ride.name) · \(ride.summary)") {
+                            Label("Share", systemImage: "square.and.arrow.up")
+                        }
+                    }
                 }
             }
         }
     }
 
-    private func months(in rides: [MockRide]) -> [Date] {
+    private func delete(_ ride: Ride) {
+        if let deletion {
+            deletion.delete(ride)
+        } else {
+            modelContext.delete(ride)
+            try? modelContext.save()
+        }
+    }
+
+    private func months(in rides: [Ride]) -> [Date] {
         var seen = Set<Date>()
         return rides.map(\.month).filter { seen.insert($0).inserted }
     }
 }
 
-private extension MockRide {
+private extension Ride {
     var month: Date {
-        Calendar.current.dateInterval(of: .month, for: date)?.start ?? date
+        Calendar.current.dateInterval(of: .month, for: startDate)?.start ?? startDate
     }
 }
 
-private extension View {
-    func kestrelListRow(top: CGFloat = 5) -> some View {
-        listRowInsets(EdgeInsets(top: top, leading: 16, bottom: 5, trailing: 16))
-            .listRowSeparator(.hidden)
-            .listRowBackground(Color.clear)
-    }
-}
-
-#Preview("Rides") {
+#Preview("Rides", traits: .seededData) {
     RidesView()
         .preferredColorScheme(.dark)
 }
 
 #Preview("Empty") {
-    RidesView(rides: [])
+    RidesView()
+        .modelContainer(for: Ride.self, inMemory: true)
         .preferredColorScheme(.dark)
 }

@@ -41,7 +41,7 @@ Define each as a colour asset in `Assets.xcassets` and use it by name. Never har
 ### Rules
 
 - **Text is always Bone** on dark surfaces and **Ink** on Bone boxes. Never pure white, never red, never grey hex values.
-- **Red is only a glow.** No red text, icons, buttons, borders, chart lines, badges or map pins. The one exception is the tachometer's red redline bars on the ride screen (see 10, Gauges).
+- **Red is only a glow.** No red text, icons, buttons, borders, chart lines, badges or map pins. The exceptions are the tachometer's red redline bars on the ride screen (see 10, Gauges) and the red beak of the Kestrel mark (see 5).
 - **At most two glowing boxes per screen.** The glow marks what matters most on that screen (live speed, top speed, sorties, the bike itself). The one exception is the Rides list, where every sortie row glows (from the leading edge) to set sorties apart from auto-detected rides.
 - System-drawn parts (toggle knobs, keyboard, alerts, share sheet, the blue user-location dot on maps) stay as iOS draws them. Don't fight them.
 - Toggles use the system default tint.
@@ -108,7 +108,11 @@ Actions that are consequential or easy to trigger by accident (start sortie, end
 - **End ride:** completing the slide does not end the ride. The slider turns into an inline confirmation panel in its place (`EndRideConfirmation`), a light box that grows up from the bottom while the speedometer box above shrinks.
   - It has a Panchang uppercase title, an InkSecondary message and two capsule buttons side by side: the secondary on the left (`.kestrelInkSubtle`: Ink at 10% with Ink text) and the primary on the right (`.kestrelInk`: Ink fill with Bone text).
   - Normal ride: "End this ride?", "Recording stops and the ride is saved to Rides.", **Keep riding** and **End ride**.
-  - Ride under 100 m: "Short ride", "This ride covered 40 m, under 100 m. Save it anyway or discard it?", **Discard** and **Save**, plus a plain **Keep riding** text button underneath.
+  - Ride under 100 m: "Short ride", "This ride covered 40 m, under 100 m. Save it anyway or discard it?", **Discard** and **Save**, plus a plain **Keep riding** text button underneath. Discarding is not final straight away: the tab bar's bottom accessory reads "Sortie discarded" (or "Ride discarded") with an **Undo** button for 8 seconds, and Undo saves the ride as normal. There is no second confirmation; the undo is the safety net.
+
+### Undo instead of confirmation
+
+Losing a ride can't be reversed, so every way of losing one (discarding a short ride, deleting a ride) offers **Undo** for 8 seconds in the tab bar's bottom accessory ("Sortie discarded", "Ride discarded", "Ride deleted"). Swipe-to-delete has no dialog; deleting from a menu (ride detail) keeps the system confirmation dialog and also offers Undo. A deleted ride is hidden straight away but only removed from the store when the window ends, or when the app goes to the background. One undo is offered at a time: a new delete or discard makes the previous one final.
   - No system dialog is used here.
 - Start sortie: tapping the light box expands it downward to reveal the slider, and the play symbol turns into `xmark` to collapse it.
 
@@ -191,7 +195,14 @@ Numbers use Panchang even inside SF Pro sentences only when they are the headlin
 - Match the symbol weight to the adjacent text weight (`.fontWeight` flows through automatically when icons sit in text).
 - Turn arrows use SF Symbols' navigation set (`arrow.turn.up.left`, `arrow.turn.up.right`, `arrow.uturn.left`, `arrow.triangle.turn.up.right.diamond`, roundabout symbols).
 
-The only non-symbol images in the app are the app icon and the rider's own bike photo.
+The only non-symbol images in the app are the app icon, the rider's own bike photo, the Kestrel mark, the developer's ATSH monogram, and the developer card's background artwork.
+
+- **Kestrel mark:** the app icon's symbol as a vector image (`KestrelMark`) in its own colours: Bone wings and a beak that fades to `KestrelRed`. It appears only on Home. Apple's guidelines advise against logos elsewhere, so it is not used in navigation bars or on other screens.
+  - **Top:** centred above the header, at the height of the screen title (28 pt, scaling with Dynamic Type).
+  - **Pull reveal:** pulling Home past its end shows a larger mark (44 pt) centred in the gap. It opens like wings: visible from the centre first, then fading in outwards to both wing tips with a soft edge, scaling from 90% to 100%. It is fully open after 96 pt of pull, follows the finger only, and closes as soon as the finger lets go. A fling that bounces off the end shows nothing. With Reduce Motion it fades in without the wing sweep.
+- **ATSH monogram:** the developer's mark, drawn as SwiftUI shapes (`ATSHMark`) in Bone so it can be traced like aatish.io's intro: every letter's outline draws at once with the curve `cubic-bezier(0.23, 1, 0.32, 1)`, then the solid mark fades in over 0.4 s as the outline fades out.
+  - **Settings pull reveal:** the same pull behaviour as Home (`PullRevealScrollView`), but the outline traces with the pull and fills in when the pull completes.
+  - **Developer card:** traces over 1.2 s when the card opens. The card is the one place that keeps the developer's own blue and purple background artwork (at 50%), since it is their personal card rather than Kestrel content.
 
 ---
 
@@ -235,6 +246,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 | Long-press recognised on map | `.impact(weight: .light)` |
 | Go / start navigation | `.impact(flexibility: .rigid)` |
 | Dragging a slide-to-confirm knob | Soft `.impact` taps at 12 steps along the track, rising from 0.3 to 1.0 intensity (Arc-style ramp); none while dragging back |
+| Pulling Home or Settings past its end (mark reveal), and the developer card's monogram trace | Soft `.impact` taps at 8 steps as the wings open, rising from 0.3 to 1.0 intensity; a hard tap (`.impact(flexibility: .rigid, intensity: 0.8)`) when fully open; none while closing |
 | Slide completed (released past the threshold) | One small hard tap: `.impact(flexibility: .rigid, intensity: 0.8)` |
 | Start sortie | `.start`, when the sortie actually starts |
 | End sortie or ride | `.stop`, when the ride actually ends (after the confirmation dialog) |
@@ -269,6 +281,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 - Pins: SF Symbol markers in Bone. Parked location uses `motorcycle`; pinned places use `mappin`.
 - The user-location dot stays system blue.
 - Apple Maps' legal attribution must remain visible; floating controls never cover it.
+- **Map-first screens** (Places): the map fills the screen under the tab bar. Map buttons are round glass buttons (`.buttonStyle(.glass)`, circle shape) at the top right in one `GlassEffectContainer`. Content floats as ordinary boxes, never glass: a horizontal row of place cards above the tab bar, added with `.safeAreaInset(edge: .bottom)` so the attribution moves above them.
 
 **Gauges:**
 - **Speedometer box:** the speed plus a tachometer, grouped and roughly centred vertically in the box.

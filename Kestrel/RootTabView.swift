@@ -1,4 +1,5 @@
 import BikeKit
+import SwiftData
 import SwiftUI
 
 struct RootTabView: View {
@@ -6,12 +7,15 @@ struct RootTabView: View {
         case home, rides, settings, navigate
     }
 
-    let bikeService: any BikeService
+    let rideSession: RideRecordingService
+    let places: ParkedLocationService
+    let rideDeletion: RideDeletion
+    let packetCapture: PacketCapture
 
     @State private var selection = Destination.home
-    @State private var rideSession = RideSession()
-
     @State private var isShortRidePromptDeferred = false
+
+    @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
     @Environment(\.scenePhase) private var scenePhase
 
@@ -36,48 +40,90 @@ struct RootTabView: View {
                 RidesView()
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
-                SettingsView(session: rideSession)
+                SettingsView(session: rideSession, packetCapture: packetCapture)
             }
             Tab("Navigate", systemImage: "arrow.triangle.turn.up.right.diamond", value: .navigate, role: .search) {
-                NavigatePlaceholderView()
+                PlacesView(places: places)
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
         .sensoryFeedback(trigger: rideSession.activeRide?.id) { old, new in
+            guard isHapticsEnabled else { return nil }
             if old == nil, new != nil, rideSession.activeRide?.kind == .sortie { return .start }
             if old != nil, new == nil { return .stop }
             return nil
         }
-        .rideAccessory(rideSession)
+        .sensoryFeedback(trigger: rideSession.lastSavedRideID) { _, new in
+            isHapticsEnabled && new != nil ? .success : nil
+        }
+        .rideAccessory(rideSession, deletion: rideDeletion)
+        .environment(rideDeletion)
         .fullScreenCover(isPresented: $rideSession.isRideScreenPresented) {
             RideView(session: rideSession)
         }
         .alert("Short ride", isPresented: isShortRidePromptPresented, presenting: rideSession.pendingShortRide) { _ in
-            Button("Save anyway") { rideSession.resolvePendingShortRide() }
-            Button("Discard ride", role: .destructive) { rideSession.resolvePendingShortRide() }
+            Button("Save anyway") { rideSession.resolvePendingShortRide(saving: true) }
+            Button("Discard ride", role: .destructive) { rideSession.resolvePendingShortRide(saving: false) }
             Button("Decide later", role: .cancel) {}
-        } message: { ride in
-            Text("Your \(ride.formattedDistance) ride from \(ride.startedAt.formatted(date: .omitted, time: .shortened)) ended when your bike disconnected. Save it anyway or discard it?")
+        } message: { pending in
+            Text(shortRideMessage(for: pending))
         }
         .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                rideDeletion.commit()
+            }
             if phase == .active {
                 isShortRidePromptDeferred = false
             }
         }
-        .onChange(of: rideSession.pendingShortRide?.id) {
+        .onChange(of: rideSession.pendingShortRide?.ride.id) {
             isShortRidePromptDeferred = false
         }
-        .task {
-            await rideSession.observe(bikeService)
+        .onChange(of: rideSession.discardedRide?.ride.id) { _, id in
+            if id != nil {
+                rideDeletion.commit()
+                AccessibilityNotification.Announcement("Ride discarded. Undo is available for a few seconds.").post()
+            }
         }
+        .onChange(of: rideDeletion.pending?.id) { _, id in
+            if id != nil {
+                rideSession.forgetDiscardedRide()
+                AccessibilityNotification.Announcement("Ride deleted. Undo is available for a few seconds.").post()
+            }
+        }
+        .task(id: rideDeletion.pending?.id) {
+            guard let pending = rideDeletion.pending else { return }
+            try? await Task.sleep(for: .seconds(max(pending.expiresAt.timeIntervalSinceNow, 0)))
+            guard !Task.isCancelled else { return }
+            rideDeletion.tick(at: .now)
+        }
+    }
+
+    private func shortRideMessage(for pending: RideRecordingService.PendingShortRide) -> String {
+        let distance = RideRecordingService.ActiveRide.formattedDistance(pending.ride.distance)
+        let time = pending.ride.startDate.formatted(date: .omitted, time: .shortened)
+        let cause = switch pending.reason {
+        case .disconnected: "your bike disconnected"
+        case .stopped: "you stopped moving"
+        }
+        return "Your \(distance) ride from \(time) ended when \(cause). Save it anyway or discard it?"
     }
 }
 
 private struct RideAccessory: View {
-    let session: RideSession
+    let session: RideRecordingService
+    let deletion: RideDeletion
 
     var body: some View {
-        if let ride = session.activeRide {
+        if deletion.pending != nil {
+            UndoBar(message: "Ride deleted", hint: "Puts the ride back in Rides", undo: deletion.undo)
+        } else if let discarded = session.discardedRide {
+            UndoBar(
+                message: discarded.ride.kind == .sortie ? "Sortie discarded" : "Ride discarded",
+                hint: "Saves the ride to Rides",
+                undo: session.undoDiscard
+            )
+        } else if let ride = session.activeRide {
             Button {
                 session.isRideScreenPresented = true
             } label: {
@@ -99,12 +145,37 @@ private struct RideAccessory: View {
     }
 }
 
+private struct UndoBar: View {
+    let message: String
+    let hint: String
+    let undo: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "trash")
+                .accessibilityHidden(true)
+            Text(message)
+            Spacer(minLength: 8)
+            Button("Undo", action: undo)
+                .buttonStyle(.plain)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+                .accessibilityHint(hint)
+        }
+        .font(.kestrelLabelEmphasized)
+        .foregroundStyle(Color.bone)
+        .padding(.horizontal, 16)
+        .accessibilityElement(children: .contain)
+    }
+}
+
 private extension View {
     @ViewBuilder
-    func rideAccessory(_ session: RideSession) -> some View {
+    func rideAccessory(_ session: RideRecordingService, deletion: RideDeletion) -> some View {
         if #available(iOS 26.1, *) {
-            tabViewBottomAccessory(isEnabled: session.activeRide != nil && !session.isRideScreenPresented) {
-                RideAccessory(session: session)
+            let showsUndo = deletion.pending != nil || session.discardedRide != nil
+            tabViewBottomAccessory(isEnabled: showsUndo || (session.activeRide != nil && !session.isRideScreenPresented)) {
+                RideAccessory(session: session, deletion: deletion)
             }
         } else {
             self
@@ -112,7 +183,18 @@ private extension View {
     }
 }
 
-#Preview {
-    RootTabView(bikeService: MockBikeService())
+#Preview(traits: .seededData) {
+    @Previewable @Environment(\.modelContext) var modelContext
+    let bikeService = MockBikeService()
+    let locationProvider = CoreLocationProvider()
+    let session = RideRecordingService(bikeService: bikeService, locationProvider: locationProvider, modelContext: modelContext)
+    let places = ParkedLocationService(bikeService: bikeService, locationProvider: locationProvider, geocoder: MapKitPlaceGeocoder(), modelContext: modelContext)
+    RootTabView(rideSession: session, places: places, rideDeletion: RideDeletion(modelContext: modelContext), packetCapture: PacketCapture(bikeService: bikeService))
         .preferredColorScheme(.dark)
+        .task {
+            bikeService.start()
+            async let recording: Void = session.run()
+            async let parking: Void = places.run()
+            _ = await (recording, parking)
+        }
 }

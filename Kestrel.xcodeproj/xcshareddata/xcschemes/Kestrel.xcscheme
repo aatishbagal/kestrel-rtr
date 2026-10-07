@@ -34,6 +34,16 @@
             skipped = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "4B0000000000000000000050"
+               BuildableName = "KestrelTests.xctest"
+               BlueprintName = "KestrelTests"
+               ReferencedContainer = "container:Kestrel.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "BikeProtocolTests"
                BuildableName = "BikeProtocolTests"
                BlueprintName = "BikeProtocolTests"

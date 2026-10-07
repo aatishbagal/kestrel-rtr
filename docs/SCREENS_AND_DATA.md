@@ -160,7 +160,7 @@ All screens: black background, content in borderless boxes, Bone text, red only 
 
 ### 3.1 Tab bar
 
-System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings**, plus **Navigate** as the separated round search tab on the right. Places lives inside Navigate (3.8), not as its own tab. Selected tab tints Bone. It minimises on scroll. While a ride records and its screen is minimised, a bottom accessory above it reads "Recording · 12:41"; tapping it reopens the ride screen (3.4).
+System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings**, plus **Navigate** as the separated round search tab on the right. Places lives inside Navigate (3.8), not as its own tab. Selected tab tints Bone. It minimises on scroll. While a ride records and its screen is minimised, a bottom accessory above it reads "Recording · 12:41"; tapping it reopens the ride screen (3.4). For 8 seconds after a ride is discarded, the accessory reads "Sortie discarded" or "Ride discarded" with an **Undo** button that saves the ride after all.
 
 ### 3.2 Setup flow (first launch only)
 
@@ -174,6 +174,8 @@ System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings**, plus 
 
 The Home tab always shows this layout. It is a bento grid of big boxes in different sizes (DESIGN.md 3, Bento layout) that fills the screen.
 
+- **Mark:** the Kestrel mark (Bone wings, red beak), centred above the header.
+- **Pull reveal:** pulling past the bottom of Home reveals a larger mark that opens like wings from the centre out, with rising haptic taps. It disappears when the finger lets go.
 - **Header:** the bike name "RTR 200 4V" in Panchang, with status text on the right ("Connected", "Connecting" or "Disconnected").
 - **Bike photo:** a full-width glow box, two units tall, glowing from the bottom, with the rider's cutout photo centred (the `motorcycle` symbol until a photo is set).
 - **LIFETIME:** a section title on the background with a chevron; tapping it goes to Rides (later, Lifetime stats). Below it, stat boxes:
@@ -182,8 +184,8 @@ The Home tab always shows this layout. It is a bento grid of big boxes in differ
   - Top speed 74 km/h (square, glow from the top-left)
   - Time ridden 13h 57m (wide)
 - **PINNED:** a section title on the background with a chevron; tapping it goes to Navigate, where Places lives. Below it:
-  - A wide Parked box with the `motorcycle` symbol, the place name "Balaji Nagar" and "Parked · 2 hr".
-  - Home and Work beside it as two stacked half-height boxes.
+  - A wide Parked box with the `motorcycle` symbol, the place name "Balaji Nagar", "Parked · 2 hr" and a small `figure.walk` symbol. Tapping it opens walking directions to the bike in Apple Maps. Without a parked spot it reads "No parked spot" and goes to Navigate.
+  - The first two pinned places (Home and Work) beside it as two stacked half-height boxes, which go to Navigate. One pin fills the whole square; with none, the Parked box spans the full width.
 - **Start sortie** light box at the very bottom: "START SORTIE" in Panchang, the subline "Record manually. Everyday rides are detected on their own." and a play symbol.
   - Tapping it expands the box downward to reveal a "Slide to start" slide-to-confirm control, and the play symbol becomes a close symbol.
   - Confirming starts a sortie and opens the ride screen.
@@ -192,10 +194,10 @@ The Home tab always shows this layout. It is a bento grid of big boxes in differ
 ### 3.4 Ride screen
 
 A full-screen cover with no tab bar.
-- **Opens:** automatically the first time the bike moves after connecting (auto-detected ride), or when a sortie is confirmed from Home.
+- **Opens:** automatically once the bike is connected and GPS has shown the phone moving above about 10 km/h for about 30 s (auto-detected ride, dated from when that movement began), or when a sortie is confirmed from Home.
 - **Stays open:** through stops such as traffic lights.
-- **Ends:** an auto-detected ride ends when the bike disconnects, or with the end slider; it does not restart until the next connection. A sortie ends only with the end slider.
-- **Short rides that end on disconnect:** an auto-detected ride under 100 m that ends because the bike disconnected is held rather than saved or dropped. The next time the app is open and in the foreground, an alert asks: "Your 40 m ride from 8:46 PM ended when your bike disconnected. Save it anyway or discard it?" The options are **Save anyway**, **Discard ride** and **Decide later**. Decide later asks again the next time the app opens.
+- **Ends:** an auto-detected ride ends two minutes after the bike disconnects or three minutes after GPS shows it standing still, and is saved as ending at the disconnect or stop; or with the end slider, after which it does not restart until the next connection. A sortie ends only with the end slider.
+- **Short rides that end on their own:** an auto-detected ride under 100 m that ends because the bike disconnected or stopped moving is held rather than saved or dropped. The next time the app is open and in the foreground, an alert asks: "Your 40 m ride from 8:46 PM ended when your bike disconnected. Save it anyway or discard it?" ("ended when you stopped moving" for a stop). The options are **Save anyway**, **Discard ride** and **Decide later**. Decide later asks again the next time the app opens. Discard ride can be undone for 8 seconds from the bottom accessory.
 
 Layout, top to bottom, all on one screen:
 - **Header:**
@@ -212,7 +214,7 @@ Layout, top to bottom, all on one screen:
   - A heart-rate box is added only when an Apple Watch is connected.
 - **Slide to end ride:** a full-width slide-to-confirm control at the very bottom. Completing the slide turns it into an inline light confirmation panel in the same place (DESIGN.md 3, Slide to confirm).
   - "End this ride?" offers **Keep riding** and **End ride**.
-  - A ride under 100 m gets "Short ride: this ride covered 40 m, under 100 m. Save it anyway or discard it?" with **Discard**, **Save** and a **Keep riding** text button.
+  - A ride under 100 m gets "Short ride: this ride covered 40 m, under 100 m. Save it anyway or discard it?" with **Discard**, **Save** and a **Keep riding** text button. Discard can be undone for 8 seconds from the bottom accessory.
 
 ### 3.5 Lifetime stats (from the Home lifetime box)
 
@@ -223,7 +225,7 @@ Dark boxes: total distance, total rides (split sorties / auto), total time, aver
 - Title "RIDES" in Panchang.
 - Section **Sorties** ("Recorded manually"): each row is its own glow box (glow from the left): small route line symbol, "Sortie · 08:50 AM", "24 Sep · 10.3 km · 32m 59s", chevron.
 - Section **Auto-detected** ("Bike connected and moving"): same rows as plain dark boxes, e.g. "Ride · 07:04 PM · 23 Sep · 5.1 km · 14m 17s".
-- Rows grouped by month when the list grows. Swipe actions: Share, Delete. Empty state: `ContentUnavailableView` ("Your rides appear here. Just ride; Kestrel records automatically.").
+- Rows grouped by month when the list grows. Swipe actions: Share, Delete. Delete has no confirmation: the ride disappears at once and the bottom accessory reads "Ride deleted" with an **Undo** button for 8 seconds. Empty state: `ContentUnavailableView` ("Your rides appear here. Just ride; Kestrel records automatically.").
 
 ### 3.7 Ride detail
 
@@ -232,16 +234,18 @@ Dark boxes: total distance, total rides (split sorties / auto), total time, aver
 - **Map** dark box: route line in Bone, start and end markers.
 - **Stats grid**, 3 × 3 small tiles, Panchang numbers: Distance 10.3 km · Duration 32:59 · Top speed 74 km/h (glow) · 0–60 9.9 s · Max RPM 5000 · Max lean 19° · G-force 1.11 · Altitude · Avg heart. Lean and g-force tiles hidden when the phone wasn't mounted; missing values show "—".
 - **Chart** dark box: segmented control Speed / RPM / Lean / Heart / Gears, one Swift Charts line in Bone, a vertical scrubber that moves a marker on the map.
-- Toolbar menu: Rename, Share as image, Export GPX, Delete.
+- Toolbar menu: Rename, Share as image, Export GPX, Delete. Delete asks first (a confirmation dialog), returns to Rides, then offers the same 8-second Undo.
 
 ### 3.8 Places (inside Navigate)
 
-Places is part of the Navigate tab, not a tab of its own. Its content sits in Navigate's search sheet below the search field and shortcuts (3.11).
-- Section title "PLACES" in Panchang.
-- **Map** dark box with all places as Bone SF Symbol markers (parked uses `motorcycle`).
-- **Parked** glow box: "Parked · saved automatically · 2 hr ago", "Balaji Nagar", **Go** light button (walking directions).
-- **Pinned** rows, each a dark box: label and name (Home, Work, any custom pin), **Go** chip button (starts navigation). Swipe to rename or delete; drag to reorder.
-- **Pin current location** light capsule. Long-press on the map also drops a pin.
+Places is part of the Navigate tab, not a tab of its own. The map is the screen; everything else floats over it, and the tab bar stays visible.
+- **Map:** full-screen Apple Map (dark, realistic elevation) with all places as Bone SF Symbol markers (parked uses `motorcycle`, pins use `mappin`) and the system blue user-location dot. It opens framed on all places. Long-press anywhere drops a pin.
+- **Map buttons:** two round glass buttons at the top right, grouped in one `GlassEffectContainer`: **Show my location** (`location`, filled while following) and **Pinned places** (`list.bullet`), which opens the list sheet.
+- **Place cards:** a horizontal row of boxes floating just above the tab bar, snapping card by card. Tapping a card centres the map on that place.
+  - **Parked** comes first: a wide glow box (glow from the left) with the `motorcycle` symbol, "Balaji Nagar", "Parked · 2 hr ago" and a **Walk** chip that opens walking directions in Apple Maps. Without a parked spot it reads "No parked spot yet · Saved when your bike disconnects".
+  - **Pinned** places follow as square dark boxes: symbol, name and a **Go** chip (starts navigation). With no pins, a wide "Pin places · Long-press the map to drop a pin" card opens the list sheet.
+- **List sheet:** a system sheet (medium and large detents) with the section title "PINNED", one dark box per pinned place (name and **Go** chip), and a **Pin current location** light capsule pinned to the bottom. Swipe to rename or delete; drag to reorder. Empty state: `ContentUnavailableView` ("No pinned places").
+- The Apple Maps attribution sits above the cards and is never covered.
 
 ### 3.9 Settings
 
@@ -250,11 +254,22 @@ Grouped dark boxes, no divider lines:
 - **Rides:** Detect rides automatically (toggle), Phone mounted (toggle), Calibrate sensors.
 - **Navigation:** Voice guidance (toggle), Avoid tolls (toggle), Avoid highways (toggle), Units (Kilometres).
 - **General:** Haptics (toggle), Appearance (Dark / Follow system), Apple Watch.
-- **More:** Developer, About and licences (includes the TVS disclaimer and font credits).
+- **More:** About and licences (includes the TVS disclaimer and font credits), then Developer, which opens the developer card (3.9.1).
+- **Pull reveal:** pulling past the bottom of Settings traces the developer's ATSH monogram, which fills in when the pull completes and disappears when the finger lets go.
 
-### 3.10 Developer
+#### 3.9.1 Developer card
 
-Live packet log (hex, timestamped, sent vs received), manual packet sender, cluster tests: arrow ID sweep 0–255, network-type byte sweep (the 5G test), text length and character tests. Export capture as a file.
+A card over a dimmed screen, entering with a spring (scale 90% to 100% and fade). It shows the ATSH monogram, which traces its outline and then fills in as the card opens, with "About the developer", the name "Aatish Bagal", an **aatish.io** light capsule, a **Kestrel on GitHub** dark capsule and a **Close** text button. Tapping outside also closes it. The background artwork and the content shift in opposite directions as the phone tilts (parallax), and the card turns slightly towards the tilt. A held tilt settles back to centre.
+
+### 3.10 Developer tools
+
+Settings > More > **Developer tools** (the Developer row above it opens the developer card, 3.9.1). Synthetic until Bluetooth arrives in milestone 4: received packets are built from the mock bike, sent packets only reach the log, and every byte layout beyond the Jupiter report's framing, checksum, data IDs and network byte is a guess. A segmented control switches between three views:
+
+- **Log:** newest first, one dark list-row box per entry with direction (Sent, Received, Event), a millisecond timestamp, a decoded summary and the 20 bytes in monospaced hex. It captures from the first visit until the app quits, with a telemetry packet every second and connection changes as events.
+- **Send:** telemetry, navigation, text row, phone status or raw bytes, with a live preview and the checksum computed for you. A telemetry packet can override the mock bike so the rest of the app reacts; **Resume simulation** in the top box undoes it.
+- **Tests:** arrow ID sweep 0–255, text limits (1–17 characters of letters, digits, symbols, accented and Hindi text) and network-type byte sweep 0–255, each holding every step for 0.25, 1, 3 or 5 s and logging every packet. The screen stays awake while a test runs.
+
+**Export capture** in the toolbar shares the log as a JSON file (timestamp, direction, hex, note).
 
 ### 3.11 Navigate: search
 
