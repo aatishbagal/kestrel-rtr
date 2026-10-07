@@ -263,7 +263,13 @@ A card over a dimmed screen, entering with a spring (scale 90% to 100% and fade)
 
 ### 3.10 Developer tools
 
-Not reachable yet: the Settings Developer row now opens the developer card (3.9.1), so these tools need their own entry point when protocol work starts. Live packet log (hex, timestamped, sent vs received), manual packet sender, cluster tests: arrow ID sweep 0–255, network-type byte sweep (the 5G test), text length and character tests. Export capture as a file.
+Settings > More > **Developer tools** (the Developer row above it opens the developer card, 3.9.1). Synthetic until Bluetooth arrives in milestone 4: received packets are built from the mock bike, sent packets only reach the log, and every byte layout beyond the Jupiter report's framing, checksum, data IDs and network byte is a guess. A segmented control switches between three views:
+
+- **Log:** newest first, one dark list-row box per entry with direction (Sent, Received, Event), a millisecond timestamp, a decoded summary and the 20 bytes in monospaced hex. It captures from the first visit until the app quits, with a telemetry packet every second and connection changes as events.
+- **Send:** telemetry, navigation, text row, phone status or raw bytes, with a live preview and the checksum computed for you. A telemetry packet can override the mock bike so the rest of the app reacts; **Resume simulation** in the top box undoes it.
+- **Tests:** arrow ID sweep 0–255, text limits (1–17 characters of letters, digits, symbols, accented and Hindi text) and network-type byte sweep 0–255, each holding every step for 0.25, 1, 3 or 5 s and logging every packet. The screen stays awake while a test runs.
+
+**Export capture** in the toolbar shares the log as a JSON file (timestamp, direction, hex, note).
 
 ### 3.11 Navigate: search
 
