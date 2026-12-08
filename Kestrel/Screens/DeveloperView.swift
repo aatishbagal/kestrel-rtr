@@ -70,10 +70,10 @@ struct DeveloperView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                ShareLink(item: CaptureExport(entries: capture.entries, redactsIdentifiers: redactsIdentifiers), preview: SharePreview("Packet capture")) {
+                ShareLink(item: export, preview: SharePreview("Packet capture")) {
                     Label("Export capture", systemImage: "square.and.arrow.up")
                 }
-                .disabled(capture.entries.isEmpty)
+                .disabled(capture.entries.isEmpty && (bikeService?.real.trialSessions.isEmpty ?? true))
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -95,12 +95,24 @@ struct DeveloperView: View {
             Text("Export the capture first to keep it.")
         }
         .onAppear(perform: capture.start)
+        .onDisappear {
+            bikeService?.real.disconnect()
+        }
+    }
+
+    private var export: CaptureExport {
+        CaptureExport(
+            entries: capture.entries,
+            redactsIdentifiers: redactsIdentifiers,
+            source: source,
+            trialSessions: bikeService?.real.trialSessions ?? []
+        )
     }
 
     @ViewBuilder
     private var mockOnlyNote: some View {
         if source == .real {
-            Text("Mock only. The real bike is selected, and this build sends nothing to it, so these tools are off until you switch the source back to Mock.")
+            Text("Mock only. The real bike is selected, so these tools are off until you switch the source back to Mock. They never write to the bike.")
                 .font(.kestrelSecondaryLabel)
                 .foregroundStyle(Color.boneSecondary)
                 .kestrelListRow(top: 12)
@@ -116,7 +128,7 @@ struct DeveloperView: View {
             }
             Text(source == .mock
                 ? "Synthetic. Received entries are N112 records built by the mock and cut into notification-sized chunks, sent packets only reach this log, and every byte layout is an unverified guess."
-                : "Real. Received entries are what the bike sent on 5501 and the read-only reads, exactly as received. Nothing is sent.")
+                : "Real. Received entries are what the bike sent on 5501 and the read-only reads, exactly as received. Sent entries are the write trial's records to 5502.")
                 .font(.kestrelSecondaryLabel)
                 .foregroundStyle(Color.boneSecondary)
                 .padding(.bottom, 8)

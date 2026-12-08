@@ -2,7 +2,7 @@ import BikeKit
 import BikeProtocol
 import SwiftUI
 
-// Rows for the Developer screen's list: the source switch and the read-only Bluetooth trial.
+// Rows for the Developer screen's list: the source switch, the Bluetooth trial and the guarded write trial.
 struct RealBikeSection: View {
     let bike: BLEBikeService
 
@@ -21,7 +21,7 @@ struct RealBikeSection: View {
             .sensoryFeedback(trigger: source) { _, _ in
                 isHapticsEnabled ? .selection : nil
             }
-            Text("This build only listens. It sends nothing to the bike: no writes, no opening sequence.")
+            Text("This build listens, and writes to the bike only through the write trial below: the approved records, to 5502, one confirmed step at a time.")
                 .font(.kestrelSecondaryLabel)
                 .foregroundStyle(Color.boneSecondary)
                 .padding(.bottom, 8)
@@ -42,6 +42,14 @@ struct RealBikeSection: View {
             }
             if bike.hasReadInfo {
                 infoReadings
+                    .kestrelListRow()
+            }
+            if bike.isWriteTrialAvailable {
+                WriteTrialBlock(bike: bike)
+                    .kestrelListRow()
+            }
+            if let session = bike.trialSessions.last, !session.stepsSent.isEmpty {
+                WriteTrialResults(bike: bike, session: session)
                     .kestrelListRow()
             }
             if bike.phase == .connected || !bike.fields.isEmpty {
@@ -157,7 +165,7 @@ struct RealBikeSection: View {
     private var decodedFields: some View {
         SettingsGroup("Decoded fields") {
             if bike.fields.isEmpty {
-                note("Nothing decoded yet. The bike may stay quiet until an app sends its opening sequence, which this build does not.")
+                note("Nothing decoded yet. The bike stays quiet until the phone sends its opening sequence.")
             }
             ForEach(bike.fields.values.sorted { $0.tag.rawValue < $1.tag.rawValue }) { field in
                 VStack(alignment: .leading, spacing: 4) {
