@@ -1,0 +1,491 @@
+import BikeProtocol
+import Foundation
+import Observation
+
+// The read-only Bluetooth trial: scan, connect, discover, enable notifications on 5501, read a few
+// read-only characteristics and feed 5501 through the N112 parser. It never writes to the bike, never
+// retries on its own, and never connects without being asked.
+@MainActor
+@Observable
+public final class BLEBikeService: BikeTrafficLogging {
+    public enum Phase: Hashable, Sendable {
+        case idle
+        case connecting
+        case discovering
+        case enablingNotifications
+        case connected
+    }
+
+    public struct InfoReading: Hashable, Sendable, Identifiable {
+        public let name: String
+        public let characteristic: BikeCharacteristicID
+        public let result: Result<[UInt8], BikeTransportError>
+        public let isIdentifying: Bool
+
+        public var id: BikeCharacteristicID { characteristic }
+    }
+
+    public struct FieldReading: Hashable, Sendable, Identifiable {
+        public let tag: N112Tag
+        public let bytes: [UInt8]
+        public let value: String
+        public let updatedAt: Date
+
+        public var id: N112Tag { tag }
+        public var isIdentifying: Bool { tag == .uniqueID }
+    }
+
+    public struct UnparsedRun: Hashable, Sendable, Identifiable {
+        public let id: Int
+        public let bytes: [UInt8]
+        public let receivedAt: Date
+    }
+
+    nonisolated public static let n112Service = "00005500-D102-11E1-9B23-000240198212"
+    nonisolated public static let notifyCharacteristic = BikeCharacteristicID(service: n112Service, characteristic: "00005501-D102-11E1-9B23-000240198212")
+    nonisolated public static let readOnlyInfoCharacteristic = BikeCharacteristicID(service: n112Service, characteristic: "00005504-D102-11E1-9B23-000240198212")
+    nonisolated public static let deviceInformationService = "180A"
+    nonisolated public static let infoCharacteristics: [(name: String, id: BikeCharacteristicID, isIdentifying: Bool)] = [
+        ("Model number", BikeCharacteristicID(service: deviceInformationService, characteristic: "2A24"), false),
+        ("Serial number", BikeCharacteristicID(service: deviceInformationService, characteristic: "2A25"), true),
+        ("Hardware revision", BikeCharacteristicID(service: deviceInformationService, characteristic: "2A27"), false),
+        ("Firmware revision", BikeCharacteristicID(service: deviceInformationService, characteristic: "2A26"), false),
+        ("Software revision", BikeCharacteristicID(service: deviceInformationService, characteristic: "2A28"), false),
+        ("5504", readOnlyInfoCharacteristic, false),
+    ]
+    nonisolated public static let unparsedLimit = 50
+
+    public private(set) var status = BikeStatus.disconnected
+    public private(set) var radioState: BikeRadioState
+    public private(set) var phase = Phase.idle
+    public private(set) var isScanning = false
+    public private(set) var advertisements: [BikeAdvertisement] = []
+    public private(set) var connectedName: String?
+    public private(set) var gattTable: [BikeGATTService] = []
+    public private(set) var failure: String?
+    public private(set) var infoReadings: [InfoReading] = []
+    public private(set) var isReadingInfo = false
+    public private(set) var hasReadInfo = false
+    public private(set) var fields: [N112Tag: FieldReading] = [:]
+    public private(set) var unparsed: [UnparsedRun] = []
+
+    @ObservationIgnored private let transport: any BikeTransport
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let rememberedPeripheralKey: String
+    @ObservationIgnored private let scanTimeout: Duration
+    @ObservationIgnored private let connectTimeout: Duration
+    @ObservationIgnored private let statusBroadcaster = StatusBroadcaster()
+    @ObservationIgnored private let trafficBroadcaster = TrafficBroadcaster()
+    @ObservationIgnored private var parser = N112StreamParser()
+    @ObservationIgnored private var accumulator = N112TelemetryAccumulator()
+    @ObservationIgnored private var peripheral: UUID?
+    @ObservationIgnored private var pendingInfoReads: [(name: String, id: BikeCharacteristicID, isIdentifying: Bool)] = []
+    @ObservationIgnored private var scanTimer: Task<Void, Never>?
+    @ObservationIgnored private var connectTimer: Task<Void, Never>?
+    @ObservationIgnored private var isActive = false
+    @ObservationIgnored private var nextUnparsedID = 0
+
+    public init(
+        transport: any BikeTransport,
+        defaults: UserDefaults = .standard,
+        rememberedPeripheralKey: String,
+        scanTimeout: Duration = .seconds(20),
+        connectTimeout: Duration = .seconds(15)
+    ) {
+        self.transport = transport
+        self.defaults = defaults
+        self.rememberedPeripheralKey = rememberedPeripheralKey
+        self.scanTimeout = scanTimeout
+        self.connectTimeout = connectTimeout
+        radioState = transport.radioState
+        transport.onEvent = { [weak self] event in
+            self?.handle(event)
+        }
+    }
+
+    public var rememberedPeripheral: UUID? {
+        defaults.string(forKey: rememberedPeripheralKey).flatMap(UUID.init(uuidString:))
+    }
+
+    public var isBusy: Bool {
+        phase != .idle && phase != .connected
+    }
+
+    public func statusUpdates() -> AsyncStream<BikeStatus> {
+        statusBroadcaster.updates(startingWith: status)
+    }
+
+    public func trafficUpdates() -> AsyncStream<BikeTrafficEntry> {
+        trafficBroadcaster.updates()
+    }
+
+    public func start() {
+        guard !isActive else { return }
+        isActive = true
+        transport.activate()
+        radioState = transport.radioState
+    }
+
+    public func stop() {
+        guard isActive else { return }
+        isActive = false
+        stopScan()
+        if let peripheral, phase != .idle {
+            log(.event, "Disconnecting: source switched away from the real bike")
+            transport.cancelConnection(peripheral)
+        }
+        resetConnection()
+    }
+
+    public func scan() {
+        guard isActive, radioState == .poweredOn, !isScanning, phase == .idle else { return }
+        failure = nil
+        advertisements = []
+        isScanning = true
+        transport.startScan()
+        log(.event, "Scan started (no service filter, keeping names starting with \(BikeIdentifierMask.namePrefix))")
+        let timeout = scanTimeout
+        scanTimer = Task { [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard !Task.isCancelled, let self, isScanning else { return }
+            log(.event, "Scan stopped after \(timeout.formatted(.units(allowed: [.seconds]))): \(advertisements.count) bike(s) found")
+            stopScan()
+        }
+    }
+
+    public func stopScan() {
+        scanTimer?.cancel()
+        scanTimer = nil
+        guard isScanning else { return }
+        isScanning = false
+        transport.stopScan()
+    }
+
+    public func connect(to advertisement: BikeAdvertisement) {
+        guard isActive, phase == .idle else { return }
+        stopScan()
+        guard transport.connect(advertisement.id) else {
+            fail("Could not connect: the bike is no longer known to iOS. Scan again.")
+            return
+        }
+        beginConnecting(advertisement.id, name: advertisement.maskedName)
+    }
+
+    public func reconnect() {
+        guard isActive, phase == .idle, radioState == .poweredOn, let remembered = rememberedPeripheral else { return }
+        stopScan()
+        guard transport.retrieve(remembered), transport.connect(remembered) else {
+            fail("Reconnect failed: iOS does not know the remembered bike any more. Scan again.")
+            return
+        }
+        beginConnecting(remembered, name: nil)
+    }
+
+    public func disconnect() {
+        guard let peripheral, phase != .idle else { return }
+        log(.event, "Disconnecting on request")
+        transport.cancelConnection(peripheral)
+        resetConnection()
+    }
+
+    public func readInfo() {
+        guard phase == .connected, !isReadingInfo, let peripheral else { return }
+        let available = Set(gattTable.flatMap { service in
+            service.characteristics.filter { $0.properties.contains(.read) }.map { BikeCharacteristicID(service: service.uuid, characteristic: $0.uuid) }
+        })
+        pendingInfoReads = Self.infoCharacteristics.filter { available.contains($0.id) }
+        let missing = Self.infoCharacteristics.filter { !available.contains($0.id) }.map(\.name)
+        if !missing.isEmpty {
+            log(.event, "Read info: not present or not readable: \(missing.joined(separator: ", "))")
+        }
+        infoReadings = []
+        hasReadInfo = true
+        guard !pendingInfoReads.isEmpty else { return }
+        isReadingInfo = true
+        transport.read(peripheral, pendingInfoReads[0].id)
+    }
+
+    private func beginConnecting(_ id: UUID, name: String?) {
+        peripheral = id
+        connectedName = name
+        failure = nil
+        gattTable = []
+        infoReadings = []
+        hasReadInfo = false
+        fields = [:]
+        unparsed = []
+        parser.reset()
+        accumulator = N112TelemetryAccumulator()
+        phase = .connecting
+        publish(BikeStatus(connection: .connecting))
+        log(.event, "Connecting to \(name ?? "the remembered bike")")
+        let timeout = connectTimeout
+        connectTimer = Task { [weak self] in
+            try? await Task.sleep(for: timeout)
+            guard !Task.isCancelled, let self, isBusy else { return }
+            abort("Connection timed out after \(timeout.formatted(.units(allowed: [.seconds])))")
+        }
+    }
+
+    private func handle(_ event: BikeTransportEvent) {
+        switch event {
+        case .radioStateChanged(let state):
+            radioState = state
+            log(.event, "Bluetooth: \(Self.describe(state))")
+            if state != .poweredOn {
+                stopScan()
+                if phase != .idle {
+                    failure = "Bluetooth turned \(Self.describe(state).lowercased())."
+                    resetConnection()
+                }
+            }
+
+        case .discovered(let advertisement):
+            guard isScanning else { return }
+            advertisements.removeAll { $0.id == advertisement.id }
+            advertisements.append(advertisement)
+            advertisements.sort { $0.rssi > $1.rssi }
+
+        case .connected(let id):
+            guard id == peripheral, phase == .connecting else { return }
+            phase = .discovering
+            log(.event, "Connected at the link level; discovering services and characteristics")
+            transport.discoverGATT(id)
+
+        case .failedToConnect(let id, let error):
+            guard id == peripheral else { return }
+            fail("Could not connect: \(error?.message ?? "no reason given")")
+
+        case .disconnected(let id, let error):
+            guard id == peripheral, phase != .idle else { return }
+            let reason = error?.message ?? "no reason given"
+            failure = "The bike disconnected unexpectedly (\(reason)). Kestrel did not reconnect."
+            log(.event, "Unexpected disconnect: \(reason). Not reconnecting.")
+            resetConnection()
+
+        case .discoveredGATT(let id, let result):
+            guard id == peripheral, phase == .discovering else { return }
+            switch result {
+            case .failure(let error):
+                abort("Discovery failed: \(error.message)")
+            case .success(let services):
+                gattTable = services
+                logGATT(services)
+                enableNotifications(on: id)
+            }
+
+        case .notifyStateChanged(let id, let characteristic, let result):
+            guard id == peripheral, characteristic == Self.notifyCharacteristic else { return }
+            switch result {
+            case .failure(let error) where error.requiresPairing:
+                abort("iOS asked to pair with the bike (\(error.message)). Pairing is not part of this trial.")
+            case .failure(let error):
+                abort("Enabling notifications on 5501 failed: \(error.message)")
+            case .success(false):
+                abort("The bike turned notifications on 5501 off")
+            case .success(true):
+                guard phase == .enablingNotifications else { return }
+                markConnected(id)
+            }
+
+        case .valueUpdated(let id, let characteristic, let result):
+            guard id == peripheral else { return }
+            if characteristic == Self.notifyCharacteristic, phase == .connected {
+                switch result {
+                case .success(let bytes): receive(bytes)
+                case .failure(let error): log(.event, "5501 notification error: \(error.message)")
+                }
+            } else if isReadingInfo, let current = pendingInfoReads.first, current.id == characteristic {
+                finishInfoRead(current, result: result)
+            }
+        }
+    }
+
+    private func enableNotifications(on id: UUID) {
+        let hasNotify = gattTable
+            .first { $0.uuid == Self.notifyCharacteristic.service }?
+            .characteristics.first { $0.uuid == Self.notifyCharacteristic.characteristic }?
+            .properties.contains(.notify) ?? false
+        guard hasNotify else {
+            abort("Service 5500 with notify characteristic 5501 was not found")
+            return
+        }
+        phase = .enablingNotifications
+        log(.event, "Enabling notifications on 5501")
+        transport.enableNotifications(id, for: Self.notifyCharacteristic)
+    }
+
+    private func markConnected(_ id: UUID) {
+        connectTimer?.cancel()
+        connectTimer = nil
+        phase = .connected
+        defaults.set(id.uuidString, forKey: rememberedPeripheralKey)
+        log(.event, "Notifications on 5501 enabled; connected and listening")
+        publishTelemetry()
+    }
+
+    private func receive(_ chunk: [UInt8]) {
+        let events = parser.consume(chunk)
+        let completesUniqueID = events.contains { if case .record(.raw(tag: .uniqueID, bytes: _)) = $0 { true } else { false } }
+        log(.received, "5501 notification, \(chunk.count) bytes", bytes: chunk, isIdentifying: completesUniqueID)
+        let now = Date.now
+        for event in events {
+            accumulator.apply(event)
+            switch event {
+            case .unparsed(let bytes):
+                unparsed.append(UnparsedRun(id: nextUnparsedID, bytes: bytes, receivedAt: now))
+                nextUnparsedID += 1
+                if unparsed.count > Self.unparsedLimit {
+                    unparsed.removeFirst(unparsed.count - Self.unparsedLimit)
+                }
+                log(.event, "Unparsed bytes, \(bytes.count)", bytes: bytes)
+            case .record(let record):
+                let reading = FieldReading(tag: record.tag, bytes: record.bytes, value: record.summary, updatedAt: now)
+                fields[record.tag] = reading
+                if case .raw(let tag, let bytes) = record {
+                    log(.event, "Raw record \(N112Record.tagHex(tag))", bytes: bytes, isIdentifying: tag == .uniqueID)
+                }
+            }
+        }
+        publishTelemetry()
+    }
+
+    private func finishInfoRead(_ current: (name: String, id: BikeCharacteristicID, isIdentifying: Bool), result: Result<[UInt8], BikeTransportError>) {
+        pendingInfoReads.removeFirst()
+        infoReadings.append(InfoReading(name: current.name, characteristic: current.id, result: result, isIdentifying: current.isIdentifying))
+        switch result {
+        case .success(let bytes):
+            let ascii = Self.printableASCII(bytes).map { ", ASCII \"\(current.isIdentifying ? BikeIdentifierMask.maskedText($0) : $0)\"" } ?? ""
+            log(.received, "Read \(current.name): \(bytes.count) bytes\(ascii)", bytes: bytes, isIdentifying: current.isIdentifying)
+        case .failure(let error):
+            pendingInfoReads = []
+            isReadingInfo = false
+            failure = "Reading \(current.name) failed (\(error.message)). Kestrel stopped reading."
+            log(.event, "Read \(current.name) failed: \(error.message). Remaining reads skipped.")
+            return
+        }
+        guard let next = pendingInfoReads.first, let peripheral else {
+            isReadingInfo = false
+            log(.event, "Read info finished")
+            return
+        }
+        transport.read(peripheral, next.id)
+    }
+
+    private func abort(_ message: String) {
+        if let peripheral {
+            transport.cancelConnection(peripheral)
+        }
+        fail(message)
+    }
+
+    private func fail(_ message: String) {
+        failure = message
+        log(.event, "\(message). Not retrying.")
+        resetConnection()
+    }
+
+    private func resetConnection() {
+        connectTimer?.cancel()
+        connectTimer = nil
+        peripheral = nil
+        phase = .idle
+        pendingInfoReads = []
+        isReadingInfo = false
+        parser.reset()
+        publish(.disconnected)
+    }
+
+    private func publishTelemetry() {
+        publish(BikeStatus(connection: .connected, telemetry: accumulator.telemetry))
+    }
+
+    private func publish(_ newStatus: BikeStatus) {
+        guard newStatus != status else { return }
+        status = newStatus
+        statusBroadcaster.send(newStatus)
+    }
+
+    private func logGATT(_ services: [BikeGATTService]) {
+        let count = services.reduce(0) { $0 + $1.characteristics.count }
+        log(.event, "Discovered \(services.count) services, \(count) characteristics")
+        for service in services {
+            let characteristics = service.characteristics.map { "\($0.uuid) [\($0.properties.summary)]" }
+            log(.event, "Service \(service.uuid): \(characteristics.isEmpty ? "no characteristics" : characteristics.joined(separator: "; "))")
+        }
+    }
+
+    private func log(_ direction: BikeTrafficEntry.Direction, _ note: String, bytes: [UInt8]? = nil, isIdentifying: Bool = false) {
+        trafficBroadcaster.send(BikeTrafficEntry(direction: direction, bytes: bytes, note: note, origin: .realBike, isIdentifying: isIdentifying))
+    }
+
+    public static func printableASCII(_ bytes: [UInt8]) -> String? {
+        let trimmed = bytes.reversed().drop { $0 == 0 }.reversed()
+        guard !trimmed.isEmpty, trimmed.allSatisfy({ (0x20...0x7E).contains($0) }) else { return nil }
+        return String(decoding: trimmed, as: UTF8.self)
+    }
+
+    public static func describe(_ state: BikeRadioState) -> String {
+        switch state {
+        case .unknown: "Starting"
+        case .resetting: "Resetting"
+        case .unsupported: "Unavailable"
+        case .unauthorized: "Not allowed"
+        case .poweredOff: "Off"
+        case .poweredOn: "On"
+        }
+    }
+}
+
+extension N112Record {
+    public var tag: N112Tag {
+        switch self {
+        case .speed: .speed
+        case .rpm: .rpm
+        case .gear: .gear
+        case .odometer: .odometer
+        case .fuel: .fuel
+        case .distanceToEmpty: .distanceToEmpty
+        case .topSpeed: .topSpeed
+        case .averageSpeed: .averageSpeed
+        case .warning: .warning
+        case .handlebarButton: .handlebarButton
+        case .raw(let tag, _): tag
+        }
+    }
+
+    // The record's bytes as received, rebuilt from the decoded value for known tags.
+    public var bytes: [UInt8] {
+        switch self {
+        case .speed(let speed): [tag.rawValue, speed.raw, speed.unit.flag]
+        case .averageSpeed(let speed): [tag.rawValue, speed.raw, speed.unit.flag]
+        case .rpm(let value), .distanceToEmpty(let value): [tag.rawValue, UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF)]
+        case .gear(let value): [tag.rawValue, UInt8(value & 0xFF)]
+        case .odometer(let odometer): [tag.rawValue, UInt8((odometer.raw >> 16) & 0xFF), UInt8((odometer.raw >> 8) & 0xFF), UInt8(odometer.raw & 0xFF), odometer.unit.flag]
+        case .fuel(let bars): [tag.rawValue, bars ?? Self.fuelNoReading]
+        case .topSpeed(let kmh): [tag.rawValue, UInt8(kmh & 0xFF)]
+        case .warning(let code), .handlebarButton(let code): [tag.rawValue, code]
+        case .raw(_, let bytes): bytes
+        }
+    }
+
+    public var summary: String {
+        switch self {
+        case .speed(let speed): speed.kilometresPerHour.map { "Speed \(Int($0.rounded())) km/h" } ?? "Speed: no reading"
+        case .rpm(let value): "RPM \(value)"
+        case .gear(let value): value == Self.neutralGear ? "Gear N" : "Gear \(value)"
+        case .odometer(let odometer): odometer.kilometres().map { "Odometer \($0.formatted(.number.precision(.fractionLength(1)))) km" } ?? "Odometer: unknown unit"
+        case .fuel(let bars): bars.map { "Fuel \($0) bars" } ?? "Fuel: no reading"
+        case .distanceToEmpty(let km): "Distance to empty \(km) km"
+        case .topSpeed(let kmh): "Top speed \(kmh) km/h"
+        case .averageSpeed(let speed): speed.kilometresPerHour.map { "Average speed \(Int($0.rounded())) km/h" } ?? "Average speed: no reading"
+        case .warning(let code): "Warning code \(code) (meaning unconfirmed)"
+        case .handlebarButton(let code): "Handlebar button \(code) (meaning unconfirmed)"
+        case .raw(let tag, _): "\(tag) (not decoded)"
+        }
+    }
+
+    public static func tagHex(_ tag: N112Tag) -> String {
+        String(format: "%02X", tag.rawValue)
+    }
+}

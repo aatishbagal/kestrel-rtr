@@ -1,7 +1,9 @@
 import Foundation
 
 @MainActor
-public final class MockBikeService: BikeService {
+public final class MockBikeService: BikeTrafficLogging {
+    public static let trafficInterval = 1.0
+
     public private(set) var status: BikeStatus
     public private(set) var isOverridden = false
 
@@ -9,6 +11,8 @@ public final class MockBikeService: BikeService {
     private let tickInterval: Duration
     private var simulationTask: Task<Void, Never>?
     private var continuations: [UUID: AsyncStream<BikeStatus>.Continuation] = [:]
+    private let trafficBroadcaster = TrafficBroadcaster()
+    private var secondsSinceTraffic = 0.0
 
     public init(seed: UInt64 = .random(in: .min ... .max), tickInterval: Duration = .milliseconds(250)) {
         simulator = MockRideSimulator(seed: seed)
@@ -32,6 +36,10 @@ public final class MockBikeService: BikeService {
         }
         continuation.yield(status)
         return stream
+    }
+
+    public func trafficUpdates() -> AsyncStream<BikeTrafficEntry> {
+        trafficBroadcaster.updates()
     }
 
     public func start() {
@@ -66,8 +74,23 @@ public final class MockBikeService: BikeService {
 
     func tick() {
         guard !isOverridden else { return }
-        simulator.advance(by: tickInterval / .seconds(1))
+        let seconds = tickInterval / .seconds(1)
+        simulator.advance(by: seconds)
         publish(simulator.status)
+        logTraffic(after: seconds)
+    }
+
+    // One tick's chunks about once a second, so the log shows records split across notifications
+    // without filling up at the simulation rate.
+    private func logTraffic(after seconds: Double) {
+        secondsSinceTraffic += seconds
+        let chunks = simulator.lastChunks
+        guard secondsSinceTraffic >= Self.trafficInterval, !chunks.isEmpty else { return }
+        secondsSinceTraffic = 0
+        let now = Date.now
+        for chunk in chunks {
+            trafficBroadcaster.send(BikeTrafficEntry(date: now, direction: .received, bytes: chunk, note: "Synthetic 5501 notification, \(chunk.count) bytes", origin: .mock))
+        }
     }
 
     private func publish(_ newStatus: BikeStatus) {

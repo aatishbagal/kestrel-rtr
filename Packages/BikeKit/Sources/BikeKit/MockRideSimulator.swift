@@ -192,6 +192,11 @@ struct MockRideSimulator {
         status = makeStatus()
     }
 
+    // The notification-sized chunks behind the latest status, empty while not connected.
+    var lastChunks: [[UInt8]] {
+        status.connection == .connected ? pipeline.lastChunks : []
+    }
+
     private var isEngineRunning: Bool {
         switch phase {
         case .ignitionOff, .connecting, .ignitionOn, .engineOff: false

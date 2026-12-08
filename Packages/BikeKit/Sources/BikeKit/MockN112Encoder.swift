@@ -47,6 +47,7 @@ struct MockN112Pipeline {
     private var rng: SeededGenerator
     private var parser = N112StreamParser()
     private var accumulator = N112TelemetryAccumulator()
+    private(set) var lastChunks: [[UInt8]] = []
 
     init(seed: UInt64) {
         rng = SeededGenerator(seed: seed)
@@ -55,12 +56,15 @@ struct MockN112Pipeline {
     mutating func reset() {
         parser.reset()
         accumulator = N112TelemetryAccumulator()
+        lastChunks = []
     }
 
     mutating func decode(_ reading: MockClusterReading) -> BikeTelemetry? {
         var bytes = MockN112Encoder.records(for: reading)[...]
+        lastChunks = []
         while !bytes.isEmpty {
             let length = min(Int.random(in: 1...Self.maxChunkLength, using: &rng), bytes.count)
+            lastChunks.append(Array(bytes.prefix(length)))
             for event in parser.consume(bytes.prefix(length)) {
                 accumulator.apply(event)
             }
