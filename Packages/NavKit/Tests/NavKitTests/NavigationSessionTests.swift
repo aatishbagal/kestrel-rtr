@@ -59,6 +59,43 @@ struct NavigationSessionTests {
         #expect(session.state == .ended)
     }
 
+    @Test func startsGuidanceWithProvidersAndStopsItOnEnd() async {
+        let fixture = RouteFixtures.oneRightTurn
+        let session = NavigationSession()
+        let options = RouteOptions(avoidTolls: true)
+        session.preview(fixture.route, to: fixture.destination, options: options)
+        let provider = SimulatedLocationProvider(route: fixture.route) { _ in await Task.yield() }
+
+        #expect(session.start(locations: provider, routeProvider: FakeRouteProvider()))
+        let guidance = session.guidance
+        #expect(guidance?.isRunning == true)
+        #expect(guidance?.route == fixture.route)
+        #expect(guidance?.options == options)
+        #expect(guidance?.destination == fixture.destination.coordinate)
+
+        for _ in 0..<5000 where guidance?.state.status != .arrived {
+            await Task.yield()
+        }
+        #expect(guidance?.state.status == .arrived)
+        for _ in 0..<1000 where guidance?.isRunning == true {
+            await Task.yield()
+        }
+        #expect(guidance?.isRunning == false)
+
+        session.end()
+        #expect(guidance?.isRunning == false)
+
+        session.preview(fixture.route, to: fixture.destination)
+        #expect(session.guidance == nil)
+    }
+
+    @Test func startsWithoutGuidanceWhenNoProvidersAreGiven() {
+        let session = NavigationSession()
+        session.preview(route, to: fort)
+        #expect(session.start())
+        #expect(session.guidance == nil)
+    }
+
     @Test func previewAfterEndingStartsAgain() {
         let session = NavigationSession()
         session.preview(route, to: fort)
