@@ -3,6 +3,13 @@ struct MockRideSimulator {
     static let redlineRPM = 10_000
     static let maxSpeedKmh = 125.0
     static let kmhPerThousandRPM: [Double] = [4.5, 6.8, 9.4, 11.2, 13.4]
+    static let tankLitres = 12.0
+    static let fuelBarCount = 8
+    static let lowFuelBars = 2
+    static let kmPerLitre = 38.0
+    static let idleLitresPerHour = 0.25
+    static let odometerStartRangeKm = 800.0...42_000.0
+    static let warningCodes = 1...3
 
     private struct RideStyle {
         var idleRPM: Double
@@ -56,9 +63,25 @@ struct MockRideSimulator {
     private var gear = 0
     private var rpm = 0
 
+    private var clusterRNG: SeededGenerator
+    private var pipeline: MockN112Pipeline
+    private var odometerKm: Double
+    private var fuelLitres: Double
+    private var rideDistanceKm = 0.0
+    private var rideMovingSeconds = 0.0
+    private var rideTopSpeedKmh = 0
+    private var speedMissingRemaining = 0.0
+    private var warningRemaining = 0.0
+    private var warningCode = 0
+
     init(seed: UInt64) {
         rng = SeededGenerator(seed: seed)
         style = .random(using: &rng)
+        clusterRNG = SeededGenerator(seed: seed ^ 0x4E31_3132_4D4F_434B)
+        pipeline = MockN112Pipeline(seed: seed ^ 0x4348_554E_4B53_0000)
+        odometerKm = Double.random(in: Self.odometerStartRangeKm, using: &clusterRNG)
+        fuelLitres = 0
+        fuelLitres = startingFuelLitres()
         restart()
     }
 
@@ -68,6 +91,7 @@ struct MockRideSimulator {
         rpm = 0
         phase = .ignitionOff(remaining: random(2...4))
         status = .disconnected
+        pipeline.reset()
     }
 
     mutating func advance(by seconds: Double) {
@@ -77,6 +101,7 @@ struct MockRideSimulator {
                 phase = .ignitionOff(remaining: remaining - seconds)
             } else {
                 phase = .connecting(remaining: random(1.5...3), succeeds: chance(0.85))
+                pipeline.reset()
             }
 
         case .connecting(let remaining, let succeeds):
@@ -85,6 +110,7 @@ struct MockRideSimulator {
             } else if succeeds {
                 style = .random(using: &rng)
                 segmentsRemaining = style.segmentCount
+                startIgnitionCycle()
                 phase = .ignitionOn(remaining: random(2...4))
             } else {
                 phase = .ignitionOff(remaining: random(2...4))
@@ -162,6 +188,7 @@ struct MockRideSimulator {
 
         speed = min(max(speed, 0), Self.maxSpeedKmh)
         updateDrivetrain()
+        updateCluster(over: seconds)
         status = makeStatus()
     }
 
@@ -170,6 +197,10 @@ struct MockRideSimulator {
         case .ignitionOff, .connecting, .ignitionOn, .engineOff: false
         default: true
         }
+    }
+
+    private var isCruising: Bool {
+        if case .cruising = phase { true } else { false }
     }
 
     private var isBraking: Bool {
@@ -219,21 +250,79 @@ struct MockRideSimulator {
         min(Int((value + random(-40...40)).rounded()), Self.redlineRPM)
     }
 
-    private func makeStatus() -> BikeStatus {
+    private mutating func startIgnitionCycle() {
+        rideDistanceKm = 0
+        rideMovingSeconds = 0
+        rideTopSpeedKmh = 0
+        speedMissingRemaining = 0
+        warningRemaining = 0
+        warningCode = 0
+        if clusterChance(0.25) {
+            fuelLitres = max(fuelLitres, Double.random(in: 6...Self.tankLitres, using: &clusterRNG))
+        }
+    }
+
+    private mutating func startingFuelLitres() -> Double {
+        clusterChance(0.2)
+            ? Double.random(in: 0.3...1.4, using: &clusterRNG)
+            : Double.random(in: 1.5...Self.tankLitres, using: &clusterRNG)
+    }
+
+    private mutating func updateCluster(over seconds: Double) {
+        let distance = speed * seconds / 3600
+        odometerKm += distance
+        if speed >= 1 {
+            rideDistanceKm += distance
+            rideMovingSeconds += seconds
+            rideTopSpeedKmh = max(rideTopSpeedKmh, Int(speed.rounded()))
+        }
+        if isEngineRunning {
+            fuelLitres -= distance / Self.kmPerLitre + Self.idleLitresPerHour * seconds / 3600
+            fuelLitres = max(fuelLitres, 0)
+        }
+
+        speedMissingRemaining = max(speedMissingRemaining - seconds, 0)
+        if isCruising, speedMissingRemaining == 0, clusterChance(0.02 * seconds) {
+            speedMissingRemaining = Double.random(in: 0.5...1.5, using: &clusterRNG)
+        }
+
+        if warningRemaining > seconds {
+            warningRemaining -= seconds
+        } else {
+            warningRemaining = 0
+            warningCode = 0
+            if isEngineRunning, clusterChance(0.004 * seconds) {
+                warningCode = Int.random(in: Self.warningCodes, using: &clusterRNG)
+                warningRemaining = Double.random(in: 5...20, using: &clusterRNG)
+            }
+        }
+    }
+
+    var clusterReading: MockClusterReading {
+        let fuelBars = Int((fuelLitres / Self.tankLitres * Double(Self.fuelBarCount)).rounded(.up))
+        let averageSpeed = rideMovingSeconds > 0 ? rideDistanceKm / (rideMovingSeconds / 3600) : 0
+        return MockClusterReading(
+            speedKmh: Int(speed.rounded()),
+            speedMissing: speedMissingRemaining > 0,
+            rpm: rpm,
+            gear: gear,
+            odometerTenthsKm: Int(odometerKm * 10),
+            fuelBars: min(fuelBars, Self.fuelBarCount),
+            distanceToEmptyKm: Int(fuelLitres * Self.kmPerLitre),
+            topSpeedKmh: rideTopSpeedKmh,
+            averageSpeedKmh: Int(averageSpeed.rounded()),
+            warningCode: warningCode
+        )
+    }
+
+    private mutating func makeStatus() -> BikeStatus {
         switch phase {
         case .ignitionOff:
             .disconnected
         case .connecting:
             BikeStatus(connection: .connecting)
         default:
-            BikeStatus(
-                connection: .connected,
-                telemetry: BikeTelemetry(
-                    speedKmh: Int(speed.rounded()),
-                    rpm: rpm,
-                    gear: gear == 0 ? .neutral : .engaged(gear)
-                )
-            )
+            BikeStatus(connection: .connected, telemetry: pipeline.decode(clusterReading))
         }
     }
 
@@ -243,6 +332,10 @@ struct MockRideSimulator {
 
     private mutating func chance(_ probability: Double) -> Bool {
         random(0...1) < probability
+    }
+
+    private mutating func clusterChance(_ probability: Double) -> Bool {
+        Double.random(in: 0...1, using: &clusterRNG) < probability
     }
 }
 
