@@ -4,7 +4,7 @@ import BikeProtocol
 @testable import BikeKit
 
 @MainActor
-private final class FakeTransport: BikeTransport {
+final class FakeTransport: BikeTransport {
     enum Command: Hashable {
         case activate
         case startScan
@@ -15,11 +15,14 @@ private final class FakeTransport: BikeTransport {
         case discoverGATT(UUID)
         case enableNotifications(UUID, BikeCharacteristicID)
         case read(UUID, BikeCharacteristicID)
+        case write(UUID, BikeCharacteristicID, [UInt8])
     }
 
     var onEvent: ((BikeTransportEvent) -> Void)?
     var radioState = BikeRadioState.poweredOn
     var knownPeripherals: Set<UUID> = []
+    var isReadyToWrite = true
+    var writeError: BikeWriteError?
     private(set) var commands: [Command] = []
 
     func activate() { commands.append(.activate) }
@@ -40,16 +43,29 @@ private final class FakeTransport: BikeTransport {
     func discoverGATT(_ peripheral: UUID) { commands.append(.discoverGATT(peripheral)) }
     func enableNotifications(_ peripheral: UUID, for characteristic: BikeCharacteristicID) { commands.append(.enableNotifications(peripheral, characteristic)) }
     func read(_ peripheral: UUID, _ characteristic: BikeCharacteristicID) { commands.append(.read(peripheral, characteristic)) }
+    func canSendWriteWithoutResponse(_ peripheral: UUID) -> Bool { isReadyToWrite }
+
+    // Records whatever reaches it without checking, so tests see exactly what the service let through.
+    func write(_ record: BikeWriteRecord, to characteristic: BikeCharacteristicID, type: BikeWriteType, on peripheral: UUID) throws(BikeWriteError) {
+        if let writeError { throw writeError }
+        commands.append(.write(peripheral, characteristic, record.bytes))
+    }
+
+    var writes: [(characteristic: BikeCharacteristicID, bytes: [UInt8])] {
+        commands.compactMap { command in
+            if case .write(_, let characteristic, let bytes) = command { (characteristic, bytes) } else { nil }
+        }
+    }
 
     func send(_ event: BikeTransportEvent) {
         onEvent?(event)
     }
 }
 
-private let bikeID = UUID()
-private let notifyID = BLEBikeService.notifyCharacteristic
+let bikeID = UUID()
+let notifyID = BLEBikeService.notifyCharacteristic
 
-private let gatt: [BikeGATTService] = [
+let gatt: [BikeGATTService] = [
     BikeGATTService(uuid: BLEBikeService.deviceInformationService, characteristics: [
         BikeGATTCharacteristic(uuid: "2A24", properties: .read),
         BikeGATTCharacteristic(uuid: "2A25", properties: .read),
@@ -67,19 +83,32 @@ private let gatt: [BikeGATTService] = [
 ]
 
 @MainActor
-private final class Harness {
+final class Harness {
     let transport = FakeTransport()
     let defaults: UserDefaults
     let service: BLEBikeService
     private(set) var traffic: [BikeTrafficEntry] = []
     private var trafficTask: Task<Void, Never>?
 
-    init(connectTimeout: Duration = .seconds(60), scanTimeout: Duration = .seconds(60)) {
+    init(
+        connectTimeout: Duration = .seconds(60),
+        scanTimeout: Duration = .seconds(60),
+        listeningWindow: Duration = .seconds(10),
+        phoneStatusGap: Duration = .milliseconds(200)
+    ) {
         let suite = "BLEBikeServiceTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         transport.knownPeripherals = [bikeID]
-        service = BLEBikeService(transport: transport, defaults: defaults, rememberedPeripheralKey: "bike", scanTimeout: scanTimeout, connectTimeout: connectTimeout)
+        service = BLEBikeService(
+            transport: transport,
+            defaults: defaults,
+            rememberedPeripheralKey: "bike",
+            scanTimeout: scanTimeout,
+            connectTimeout: connectTimeout,
+            listeningWindow: listeningWindow,
+            phoneStatusGap: phoneStatusGap
+        )
         let stream = service.trafficUpdates()
         trafficTask = Task { [weak self] in
             for await entry in stream {

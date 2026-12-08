@@ -71,6 +71,20 @@ public final class CoreBluetoothTransport: NSObject, BikeTransport {
         target.readValue(for: found)
     }
 
+    public func canSendWriteWithoutResponse(_ peripheral: UUID) -> Bool {
+        peripherals[peripheral]?.canSendWriteWithoutResponse ?? false
+    }
+
+    // Validated again here so that no caller can reach writeValue with another characteristic or type.
+    // A write without response gets no acknowledgement from the bike; CoreBluetooth only accepts it.
+    public func write(_ record: BikeWriteRecord, to characteristic: BikeCharacteristicID, type: BikeWriteType, on peripheral: UUID) throws(BikeWriteError) {
+        try BikeWritePolicy.validate(characteristic, type: type)
+        guard let target = peripherals[peripheral], target.state == .connected else { throw .notConnected }
+        guard let found = Self.find(characteristic, in: target), found.properties.contains(.writeWithoutResponse) else { throw .characteristicMissing }
+        guard target.canSendWriteWithoutResponse else { throw .notReady }
+        target.writeValue(Data(record.bytes), for: found, type: .withoutResponse)
+    }
+
     private static func find(_ id: BikeCharacteristicID, in peripheral: CBPeripheral) -> CBCharacteristic? {
         peripheral.services?
             .first { $0.uuid.uuidString.uppercased() == id.service }?
@@ -91,7 +105,12 @@ public final class CoreBluetoothTransport: NSObject, BikeTransport {
         let pairingCodes = [CBATTError.insufficientAuthentication.rawValue, CBATTError.insufficientEncryption.rawValue]
         let requiresPairing = (nsError.domain == CBATTErrorDomain && pairingCodes.contains(nsError.code))
             || (nsError.domain == CBErrorDomain && nsError.code == CBError.peerRemovedPairingInformation.rawValue)
-        return BikeTransportError(message: "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)", requiresPairing: requiresPairing)
+        let isConnectionTimeout = nsError.domain == CBErrorDomain && nsError.code == CBError.connectionTimeout.rawValue
+        return BikeTransportError(
+            message: "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)",
+            requiresPairing: requiresPairing,
+            isConnectionTimeout: isConnectionTimeout
+        )
     }
 
     private static func radioState(_ state: CBManagerState) -> BikeRadioState {

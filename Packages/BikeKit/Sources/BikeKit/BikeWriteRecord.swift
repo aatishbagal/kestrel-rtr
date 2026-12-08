@@ -1,0 +1,168 @@
+import BikeProtocol
+import Foundation
+
+// The only payloads Kestrel may write to the bike, approved for prompt 3.3. Each is built by a 3.1
+// N112 builder; there is no way to write arbitrary bytes. Every byte is unverified on the RTR 200 4V.
+public enum BikeWriteRecord: Hashable, Sendable {
+    case deviceName
+    case phoneStatus(BikeTrialNetworkClass)
+    case start
+    case time(BikeClockTime)
+    case riderName
+
+    public static let deviceNameText = "Kestrel"
+    public static let riderNameText = "Rider"
+    // Signal 0 and battery 4, as in the community capture of the official app's opening sequence.
+    public static let trialPhoneStatus = N112PhoneStatus(signalBars: 0, batteryBars: 4, network: .fiveG)
+
+    public var bytes: [UInt8] {
+        switch self {
+        case .deviceName: N112Builders.deviceName(Self.deviceNameText)
+        case .phoneStatus(let networkClass): N112Builders.phoneStatus(Self.trialPhoneStatus, policy: networkClass.policy)
+        case .start: N112Builders.startTelemetry
+        case .time(let clock): clock.bytes
+        case .riderName: N112Builders.riderName(Self.riderNameText)
+        }
+    }
+
+    public var step: BikeWriteStep {
+        switch self {
+        case .deviceName: .deviceName
+        case .phoneStatus: .phoneStatus
+        case .start: .start
+        case .time: .time
+        case .riderName: .riderName
+        }
+    }
+}
+
+// The phone-status network byte the trial may send: 0 is the official app's N112 helper on a 5G phone,
+// 3 is one community driver's choice for 5G.
+public enum BikeTrialNetworkClass: UInt8, CaseIterable, Hashable, Sendable, Identifiable, Codable {
+    case zero = 0
+    case three = 3
+
+    public var id: Self { self }
+
+    var policy: N112NetworkPolicy {
+        switch self {
+        case .zero: .officialApp
+        case .three: .topClassForLTEAndFiveG
+        }
+    }
+}
+
+public struct BikeClockTime: Hashable, Sendable {
+    public let hour: Int
+    public let minute: Int
+    public let bytes: [UInt8]
+
+    public init?(hour: Int, minute: Int) {
+        guard let bytes = N112Builders.time(hour: hour, minute: minute) else { return nil }
+        self.hour = hour
+        self.minute = minute
+        self.bytes = bytes
+    }
+
+    public init?(_ date: Date, calendar: Calendar = .current) {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        guard let hour = parts.hour, let minute = parts.minute else { return nil }
+        self.init(hour: hour, minute: minute)
+    }
+}
+
+// The write trial's steps, in the only order they may be sent.
+public enum BikeWriteStep: Int, CaseIterable, Comparable, Hashable, Sendable, Identifiable, Codable {
+    case deviceName
+    case phoneStatus
+    case start
+    case time
+    case riderName
+
+    public static let phoneStatusRepeats = 3
+
+    public var id: Self { self }
+
+    public var code: String {
+        switch self {
+        case .deviceName: "V"
+        case .phoneStatus: "X"
+        case .start: "START"
+        case .time: "H"
+        case .riderName: "M"
+        }
+    }
+
+    public var title: String {
+        "Send \(code)"
+    }
+
+    public var previous: Self? {
+        Self(rawValue: rawValue - 1)
+    }
+
+    public static func < (lhs: Self, rhs: Self) -> Bool {
+        lhs.rawValue < rhs.rawValue
+    }
+}
+
+// The step's records, frozen when the confirmation is shown so that exactly the bytes shown are sent.
+public struct BikeWritePlan: Hashable, Sendable {
+    public let step: BikeWriteStep
+    public let records: [BikeWriteRecord]
+    public let networkClass: BikeTrialNetworkClass?
+
+    init?(step: BikeWriteStep, networkClass: BikeTrialNetworkClass, at date: Date, calendar: Calendar) {
+        self.step = step
+        self.networkClass = step == .phoneStatus ? networkClass : nil
+        switch step {
+        case .deviceName: records = [.deviceName]
+        case .phoneStatus: records = Array(repeating: .phoneStatus(networkClass), count: BikeWriteStep.phoneStatusRepeats)
+        case .start: records = [.start]
+        case .time:
+            guard let clock = BikeClockTime(date, calendar: calendar) else { return nil }
+            records = [.time(clock)]
+        case .riderName: records = [.riderName]
+        }
+    }
+}
+
+public enum BikeWriteType: Hashable, Sendable {
+    case withoutResponse
+    case withResponse
+}
+
+public enum BikeWriteError: Error, Hashable, Sendable {
+    case characteristicNotAllowed(BikeCharacteristicID)
+    case writeTypeNotAllowed
+    case realSourceNotActive
+    case notConnected
+    case notifyNotConfirmed
+    case characteristicMissing
+    case notReady
+    case trialStopped
+
+    public var message: String {
+        switch self {
+        case .characteristicNotAllowed(let id): "Refused: writing to \(id.characteristic) is not allowed. Only 5502 may be written."
+        case .writeTypeNotAllowed: "Refused: only write without response is allowed."
+        case .realSourceNotActive: "Refused: the real bike source is not selected."
+        case .notConnected: "Refused: the bike is not connected."
+        case .notifyNotConfirmed: "Refused: notifications on 5501 are not confirmed yet."
+        case .characteristicMissing: "Refused: the bike has no 5502 characteristic that accepts write without response."
+        case .notReady: "CoreBluetooth is not ready to send a write without response. Nothing was sent or queued."
+        case .trialStopped: "Refused: the write trial stopped after an earlier error. Reconnect to start again."
+        }
+    }
+}
+
+// The single characteristic and write type the bike may receive. Checked by BLEBikeService and again by
+// the transport before any byte reaches CoreBluetooth.
+public enum BikeWritePolicy {
+    public static let characteristic = BikeCharacteristicID(service: BLEBikeService.n112Service, characteristic: "00005502-D102-11E1-9B23-000240198212")
+
+    public static func validate(_ target: BikeCharacteristicID, type: BikeWriteType) throws(BikeWriteError) {
+        guard target == characteristic else { throw .characteristicNotAllowed(target) }
+        guard type == .withoutResponse else { throw .writeTypeNotAllowed }
+    }
+}

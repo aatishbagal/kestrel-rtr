@@ -2,9 +2,9 @@ import BikeProtocol
 import Foundation
 import Observation
 
-// The read-only Bluetooth trial: scan, connect, discover, enable notifications on 5501, read a few
-// read-only characteristics and feed 5501 through the N112 parser. It never writes to the bike, never
-// retries on its own, and never connects without being asked.
+// The real-bike trial: scan, connect, discover, enable notifications on 5501, read a few read-only
+// characteristics and feed 5501 through the N112 parser. The only write is write(_:), which sends an
+// approved record to 5502 without response. It never retries on its own and never connects without being asked.
 @MainActor
 @Observable
 public final class BLEBikeService: BikeTrafficLogging {
@@ -68,35 +68,46 @@ public final class BLEBikeService: BikeTrafficLogging {
     public private(set) var hasReadInfo = false
     public private(set) var fields: [N112Tag: FieldReading] = [:]
     public private(set) var unparsed: [UnparsedRun] = []
+    public internal(set) var trialSessions: [BikeWriteTrialSession] = []
+    public internal(set) var sendingStep: BikeWriteStep?
+    public internal(set) var activeWindow: BikeListeningWindow?
 
-    @ObservationIgnored private let transport: any BikeTransport
+    @ObservationIgnored let transport: any BikeTransport
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let rememberedPeripheralKey: String
     @ObservationIgnored private let scanTimeout: Duration
     @ObservationIgnored private let connectTimeout: Duration
+    @ObservationIgnored let listeningWindowDuration: Duration
+    @ObservationIgnored let phoneStatusGap: Duration
     @ObservationIgnored private let statusBroadcaster = StatusBroadcaster()
     @ObservationIgnored private let trafficBroadcaster = TrafficBroadcaster()
     @ObservationIgnored private var parser = N112StreamParser()
     @ObservationIgnored private var accumulator = N112TelemetryAccumulator()
-    @ObservationIgnored private var peripheral: UUID?
+    @ObservationIgnored var peripheral: UUID?
     @ObservationIgnored private var pendingInfoReads: [(name: String, id: BikeCharacteristicID, isIdentifying: Bool)] = []
     @ObservationIgnored private var scanTimer: Task<Void, Never>?
     @ObservationIgnored private var connectTimer: Task<Void, Never>?
-    @ObservationIgnored private var isActive = false
+    @ObservationIgnored var isActive = false
     @ObservationIgnored private var nextUnparsedID = 0
+    @ObservationIgnored private var nextSessionID = 1
+    @ObservationIgnored var trialTask: Task<Void, Never>?
 
     public init(
         transport: any BikeTransport,
         defaults: UserDefaults = .standard,
         rememberedPeripheralKey: String,
         scanTimeout: Duration = .seconds(20),
-        connectTimeout: Duration = .seconds(15)
+        connectTimeout: Duration = .seconds(15),
+        listeningWindow: Duration = .seconds(10),
+        phoneStatusGap: Duration = .milliseconds(200)
     ) {
         self.transport = transport
         self.defaults = defaults
         self.rememberedPeripheralKey = rememberedPeripheralKey
         self.scanTimeout = scanTimeout
         self.connectTimeout = connectTimeout
+        listeningWindowDuration = listeningWindow
+        self.phoneStatusGap = phoneStatusGap
         radioState = transport.radioState
         transport.onEvent = { [weak self] event in
             self?.handle(event)
@@ -134,7 +145,7 @@ public final class BLEBikeService: BikeTrafficLogging {
             log(.event, "Disconnecting: source switched away from the real bike")
             transport.cancelConnection(peripheral)
         }
-        resetConnection()
+        resetConnection(reason: "Source switched away from the real bike")
     }
 
     public func scan() {
@@ -185,7 +196,60 @@ public final class BLEBikeService: BikeTrafficLogging {
         guard let peripheral, phase != .idle else { return }
         log(.event, "Disconnecting on request")
         transport.cancelConnection(peripheral)
-        resetConnection()
+        resetConnection(reason: "Disconnected on request")
+    }
+
+    // The only way to write to the bike. Refuses, writes nothing and stops the write trial unless the
+    // record goes to 5502 without response, the real source is active, the bike is connected with notify
+    // on 5501 confirmed, and CoreBluetooth is ready. Nothing is queued or retried.
+    public func write(
+        _ record: BikeWriteRecord,
+        to characteristic: BikeCharacteristicID = BikeWritePolicy.characteristic,
+        type: BikeWriteType = .withoutResponse
+    ) throws(BikeWriteError) {
+        do throws(BikeWriteError) {
+            try BikeWritePolicy.validate(characteristic, type: type)
+            guard isActive else { throw .realSourceNotActive }
+            switch phase {
+            case .connected: break
+            case .enablingNotifications: throw .notifyNotConfirmed
+            case .idle, .connecting, .discovering: throw .notConnected
+            }
+            guard let peripheral else { throw .notConnected }
+            guard openSession?.haltReason == nil else { throw .trialStopped }
+            guard hasWritableCharacteristic else { throw .characteristicMissing }
+            guard transport.canSendWriteWithoutResponse(peripheral) else { throw .notReady }
+            try transport.write(record, to: characteristic, type: type, on: peripheral)
+        } catch {
+            refuse(record, to: characteristic, error)
+            throw error
+        }
+        let write = BikeTrialWrite(step: record.step, bytes: record.bytes, date: .now, characteristic: characteristic.characteristic, accepted: true, outcome: Self.acceptedOutcome)
+        updateOpenSession { $0.writes.append(write) }
+        log(.sent, "Write \(record.step.code) to 5502, without response: \(Self.acceptedOutcome)", bytes: record.bytes)
+    }
+
+    nonisolated public static let acceptedOutcome = "accepted by CoreBluetooth (write without response has no acknowledgement)"
+
+    private var hasWritableCharacteristic: Bool {
+        gattTable
+            .first { $0.uuid == BikeWritePolicy.characteristic.service }?
+            .characteristics.first { $0.uuid == BikeWritePolicy.characteristic.characteristic }?
+            .properties.contains(.writeWithoutResponse) ?? false
+    }
+
+    private func refuse(_ record: BikeWriteRecord, to characteristic: BikeCharacteristicID, _ error: BikeWriteError) {
+        let write = BikeTrialWrite(step: record.step, bytes: record.bytes, date: .now, characteristic: characteristic.characteristic, accepted: false, outcome: error.message)
+        log(.event, "Write \(record.step.code) to \(characteristic.characteristic) not sent. \(error.message)", bytes: record.bytes)
+        guard openSession != nil else { return }
+        let isFirstError = openSession?.haltReason == nil
+        updateOpenSession {
+            $0.writes.append(write)
+            $0.haltReason = $0.haltReason ?? error.message
+        }
+        if isFirstError {
+            failure = "Write trial stopped. \(error.message)"
+        }
     }
 
     public func readInfo() {
@@ -236,7 +300,7 @@ public final class BLEBikeService: BikeTrafficLogging {
                 stopScan()
                 if phase != .idle {
                     failure = "Bluetooth turned \(Self.describe(state).lowercased())."
-                    resetConnection()
+                    resetConnection(reason: "Bluetooth turned \(Self.describe(state).lowercased())")
                 }
             }
 
@@ -258,10 +322,10 @@ public final class BLEBikeService: BikeTrafficLogging {
 
         case .disconnected(let id, let error):
             guard id == peripheral, phase != .idle else { return }
-            let reason = error?.message ?? "no reason given"
-            failure = "The bike disconnected unexpectedly (\(reason)). Kestrel did not reconnect."
+            let reason = Self.disconnectReason(error)
+            failure = "The bike disconnected unexpectedly: \(reason). Kestrel did not reconnect."
             log(.event, "Unexpected disconnect: \(reason). Not reconnecting.")
-            resetConnection()
+            resetConnection(reason: reason)
 
         case .discoveredGATT(let id, let result):
             guard id == peripheral, phase == .discovering else { return }
@@ -320,6 +384,8 @@ public final class BLEBikeService: BikeTrafficLogging {
         connectTimer = nil
         phase = .connected
         defaults.set(id.uuidString, forKey: rememberedPeripheralKey)
+        trialSessions.append(BikeWriteTrialSession(id: nextSessionID, startedAt: .now))
+        nextSessionID += 1
         log(.event, "Notifications on 5501 enabled; connected and listening")
         publishTelemetry()
     }
@@ -327,8 +393,11 @@ public final class BLEBikeService: BikeTrafficLogging {
     private func receive(_ chunk: [UInt8]) {
         let events = parser.consume(chunk)
         let completesUniqueID = events.contains { if case .record(.raw(tag: .uniqueID, bytes: _)) = $0 { true } else { false } }
-        log(.received, "5501 notification, \(chunk.count) bytes", bytes: chunk, isIdentifying: completesUniqueID)
         let now = Date.now
+        let window = activeWindow
+        let windowNote = window.map { ", window \($0.id) after \($0.step.code)" } ?? ""
+        log(.received, "5501 notification, \(chunk.count) bytes\(windowNote)", bytes: chunk, isIdentifying: completesUniqueID)
+        updateOpenSession { $0.record(BikeTrialChunk(bytes: chunk, receivedAt: now, window: window?.id, isIdentifying: completesUniqueID)) }
         for event in events {
             accumulator.apply(event)
             switch event {
@@ -342,6 +411,7 @@ public final class BLEBikeService: BikeTrafficLogging {
             case .record(let record):
                 let reading = FieldReading(tag: record.tag, bytes: record.bytes, value: record.summary, updatedAt: now)
                 fields[record.tag] = reading
+                updateOpenSession { $0.decoded[record.tag] = reading }
                 if case .raw(let tag, let bytes) = record {
                     log(.event, "Raw record \(N112Record.tagHex(tag))", bytes: bytes, isIdentifying: tag == .uniqueID)
                 }
@@ -381,11 +451,20 @@ public final class BLEBikeService: BikeTrafficLogging {
 
     private func fail(_ message: String) {
         failure = message
-        log(.event, "\(message). Not retrying.")
-        resetConnection()
+        let clause = Self.withoutFinalPeriod(message)
+        log(.event, "\(clause). Not retrying.")
+        resetConnection(reason: clause)
     }
 
-    private func resetConnection() {
+    private func resetConnection(reason: String) {
+        trialTask?.cancel()
+        trialTask = nil
+        sendingStep = nil
+        closeListeningWindow(early: true)
+        updateOpenSession {
+            $0.disconnectReason = reason
+            $0.endedAt = .now
+        }
         connectTimer?.cancel()
         connectTimer = nil
         peripheral = nil
@@ -415,8 +494,25 @@ public final class BLEBikeService: BikeTrafficLogging {
         }
     }
 
-    private func log(_ direction: BikeTrafficEntry.Direction, _ note: String, bytes: [UInt8]? = nil, isIdentifying: Bool = false) {
+    func log(_ direction: BikeTrafficEntry.Direction, _ note: String, bytes: [UInt8]? = nil, isIdentifying: Bool = false) {
         trafficBroadcaster.send(BikeTrafficEntry(direction: direction, bytes: bytes, note: note, origin: .realBike, isIdentifying: isIdentifying))
+    }
+
+    // CBError 6 after the bike goes silent is how ignition off shows up on this cluster.
+    public static func disconnectReason(_ error: BikeTransportError?) -> String {
+        guard let error else { return "no reason given" }
+        if error.isConnectionTimeout {
+            return "the bike went silent or ignition was turned off (CBError 6)"
+        }
+        return withoutFinalPeriod(error.message)
+    }
+
+    public static func withoutFinalPeriod(_ text: String) -> String {
+        var trimmed = Substring(text)
+        while let last = trimmed.last, last == "." || last.isWhitespace {
+            trimmed = trimmed.dropLast()
+        }
+        return String(trimmed)
     }
 
     public static func printableASCII(_ bytes: [UInt8]) -> String? {

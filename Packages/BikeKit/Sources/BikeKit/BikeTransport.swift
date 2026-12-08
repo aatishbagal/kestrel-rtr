@@ -92,10 +92,13 @@ public struct BikeTransportError: Error, Hashable, Sendable {
     public let message: String
     // iOS reports insufficient authentication or encryption when the bike wants to pair.
     public let requiresPairing: Bool
+    // CBError 6: the link timed out, which on this bike means it went silent or the ignition was turned off.
+    public let isConnectionTimeout: Bool
 
-    public init(message: String, requiresPairing: Bool = false) {
+    public init(message: String, requiresPairing: Bool = false, isConnectionTimeout: Bool = false) {
         self.message = message
         self.requiresPairing = requiresPairing
+        self.isConnectionTimeout = isConnectionTimeout
     }
 }
 
@@ -110,8 +113,8 @@ public enum BikeTransportEvent: Hashable, Sendable {
     case valueUpdated(UUID, BikeCharacteristicID, Result<[UInt8], BikeTransportError>)
 }
 
-// Everything BLEBikeService may ask of the radio. Discovery, reads and enabling notifications only:
-// there is deliberately no way to write to the bike through this protocol.
+// Everything BLEBikeService may ask of the radio: discovery, reads, notifications, and one write method
+// that takes only an approved record and must refuse anything but 5502 without response.
 @MainActor
 public protocol BikeTransport: AnyObject {
     var onEvent: ((BikeTransportEvent) -> Void)? { get set }
@@ -126,4 +129,6 @@ public protocol BikeTransport: AnyObject {
     func discoverGATT(_ peripheral: UUID)
     func enableNotifications(_ peripheral: UUID, for characteristic: BikeCharacteristicID)
     func read(_ peripheral: UUID, _ characteristic: BikeCharacteristicID)
+    func canSendWriteWithoutResponse(_ peripheral: UUID) -> Bool
+    func write(_ record: BikeWriteRecord, to characteristic: BikeCharacteristicID, type: BikeWriteType, on peripheral: UUID) throws(BikeWriteError)
 }

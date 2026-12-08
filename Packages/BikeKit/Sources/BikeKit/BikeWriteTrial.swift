@@ -1,0 +1,200 @@
+import BikeProtocol
+import Foundation
+
+public enum BikeTrialAnswer: String, CaseIterable, Hashable, Sendable, Identifiable, Codable {
+    case unknown
+    case yes
+    case no
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .unknown: "Unknown"
+        case .yes: "Yes"
+        case .no: "No"
+        }
+    }
+}
+
+// What the owner saw on the cluster after a step, ticked by hand.
+public struct BikeTrialObservation: Hashable, Sendable, Codable {
+    public var bluetoothIcon = BikeTrialAnswer.unknown
+    public var telemetryStarted = BikeTrialAnswer.unknown
+
+    public init(bluetoothIcon: BikeTrialAnswer = .unknown, telemetryStarted: BikeTrialAnswer = .unknown) {
+        self.bluetoothIcon = bluetoothIcon
+        self.telemetryStarted = telemetryStarted
+    }
+}
+
+public struct BikeTrialWrite: Hashable, Sendable {
+    public let step: BikeWriteStep
+    public let bytes: [UInt8]
+    public let date: Date
+    public let characteristic: String
+    public let accepted: Bool
+    public let outcome: String
+}
+
+public struct BikeListeningWindow: Hashable, Sendable, Identifiable {
+    public let id: Int
+    public let step: BikeWriteStep
+    public let startedAt: Date
+    public let endsAt: Date
+    public internal(set) var closedAt: Date?
+    public internal(set) var endedEarly = false
+}
+
+public struct BikeTrialChunk: Hashable, Sendable {
+    public let bytes: [UInt8]
+    public let receivedAt: Date
+    // The listening window the chunk arrived in, or nil outside every window.
+    public let window: Int?
+    public let isIdentifying: Bool
+}
+
+// One connection from notify confirmed to disconnect. Step order and network class use reset with each.
+public struct BikeWriteTrialSession: Hashable, Sendable, Identifiable {
+    public static let chunkLimit = 10_000
+
+    public let id: Int
+    public let startedAt: Date
+    public internal(set) var endedAt: Date?
+    public internal(set) var networkClassesSent: [BikeTrialNetworkClass] = []
+    public internal(set) var writes: [BikeTrialWrite] = []
+    public internal(set) var windows: [BikeListeningWindow] = []
+    public internal(set) var received: [BikeTrialChunk] = []
+    public internal(set) var droppedChunks = 0
+    public internal(set) var decoded: [N112Tag: BLEBikeService.FieldReading] = [:]
+    public internal(set) var observations: [BikeWriteStep: BikeTrialObservation] = [:]
+    public internal(set) var haltReason: String?
+    public internal(set) var disconnectReason: String?
+
+    public var stepsSent: Set<BikeWriteStep> {
+        Set(writes.filter(\.accepted).map(\.step))
+    }
+
+    public var isOpen: Bool {
+        endedAt == nil
+    }
+
+    mutating func record(_ chunk: BikeTrialChunk) {
+        received.append(chunk)
+        if received.count > Self.chunkLimit {
+            droppedChunks += received.count - Self.chunkLimit
+            received.removeFirst(received.count - Self.chunkLimit)
+        }
+    }
+}
+
+extension BLEBikeService {
+    public var openSession: BikeWriteTrialSession? {
+        trialSessions.last.flatMap { $0.isOpen ? $0 : nil }
+    }
+
+    public var isWriteTrialAvailable: Bool {
+        isActive && phase == .connected && openSession != nil
+    }
+
+    // A step may be sent once per session, after the step before it, with nothing else in flight. X may be
+    // sent again only with a network class not yet tried in this session.
+    public func canSend(_ step: BikeWriteStep, networkClass: BikeTrialNetworkClass? = nil) -> Bool {
+        guard isWriteTrialAvailable, sendingStep == nil, activeWindow == nil,
+              let session = openSession, session.haltReason == nil else { return false }
+        if let previous = step.previous, !session.stepsSent.contains(previous) {
+            return false
+        }
+        if step == .phoneStatus {
+            guard let networkClass else { return false }
+            return !session.networkClassesSent.contains(networkClass)
+        }
+        return !session.stepsSent.contains(step)
+    }
+
+    public func plan(_ step: BikeWriteStep, networkClass: BikeTrialNetworkClass, at date: Date = .now, calendar: Calendar = .current) -> BikeWritePlan? {
+        guard canSend(step, networkClass: networkClass) else { return nil }
+        return BikeWritePlan(step: step, networkClass: networkClass, at: date, calendar: calendar)
+    }
+
+    public func send(_ plan: BikeWritePlan) {
+        guard canSend(plan.step, networkClass: plan.networkClass), let session = openSession else {
+            log(.event, "\(plan.step.title) not sent: the step is not available now")
+            return
+        }
+        sendingStep = plan.step
+        if let networkClass = plan.networkClass {
+            updateOpenSession { $0.networkClassesSent.append(networkClass) }
+            log(.event, "\(plan.step.title) with network class \(networkClass.rawValue)")
+        }
+        trialTask = Task { [weak self] in
+            await self?.run(plan, session: session.id)
+        }
+    }
+
+    // Cancels the listening window and disconnects. The owner reconnects by hand.
+    public func stopWriteTrial() {
+        trialTask?.cancel()
+        trialTask = nil
+        log(.event, "Write trial stopped by the owner")
+        disconnect()
+    }
+
+    public func setObservation(_ observation: BikeTrialObservation, for step: BikeWriteStep, inSession id: Int) {
+        guard let index = trialSessions.firstIndex(where: { $0.id == id }) else { return }
+        trialSessions[index].observations[step] = observation
+    }
+
+    private func run(_ plan: BikeWritePlan, session id: Int) async {
+        for (index, record) in plan.records.enumerated() {
+            if index > 0 {
+                try? await Task.sleep(for: phoneStatusGap)
+                guard !Task.isCancelled, openSession?.id == id else { return }
+            }
+            do {
+                try write(record)
+            } catch {
+                sendingStep = nil
+                return
+            }
+        }
+        sendingStep = nil
+        let now = Date.now
+        let window = BikeListeningWindow(
+            id: (openSession?.windows.count ?? 0) + 1,
+            step: plan.step,
+            startedAt: now,
+            endsAt: now.addingTimeInterval(listeningWindowDuration.timeInterval)
+        )
+        activeWindow = window
+        updateOpenSession { $0.windows.append(window) }
+        log(.event, "Listening window \(window.id) after \(plan.step.code) opened for \(listeningWindowDuration.formatted(.units(allowed: [.seconds])))")
+        try? await Task.sleep(for: listeningWindowDuration)
+        guard !Task.isCancelled, openSession?.id == id else { return }
+        closeListeningWindow(early: false)
+        trialTask = nil
+    }
+
+    func closeListeningWindow(early: Bool) {
+        guard let window = activeWindow else { return }
+        activeWindow = nil
+        updateOpenSession { session in
+            guard let index = session.windows.firstIndex(where: { $0.id == window.id }) else { return }
+            session.windows[index].closedAt = .now
+            session.windows[index].endedEarly = early
+        }
+        log(.event, early ? "Listening window \(window.id) cut short" : "Listening window \(window.id) closed")
+    }
+
+    func updateOpenSession(_ change: (inout BikeWriteTrialSession) -> Void) {
+        guard let index = trialSessions.indices.last, trialSessions[index].isOpen else { return }
+        change(&trialSessions[index])
+    }
+}
+
+extension Duration {
+    var timeInterval: TimeInterval {
+        let parts = components
+        return TimeInterval(parts.seconds) + TimeInterval(parts.attoseconds) / 1e18
+    }
+}
