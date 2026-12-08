@@ -221,7 +221,7 @@ The only non-symbol images in the app are the app icon, the rider's own bike pho
 ## 7. Liquid Glass
 
 - Glass comes from the system: tab bar, toolbars, navigation bars, sheets, menus and search are left to iOS 26 defaults.
-- Add `.glassEffect()` only to controls that float over a map (navigation banner, map buttons), grouped in a `GlassEffectContainer`.
+- Add `.glassEffect()` only to controls that float over a map (navigation banner, map buttons, the Navigate search field), grouped in a `GlassEffectContainer`.
 - Never glass on content boxes, never glass on glass.
 - Tab bar: Home, Rides, Settings, plus Navigate as the separated search tab on the right (`Tab(role: .search)`). Places is not a tab; it lives inside Navigate. It minimises on scroll (`.tabBarMinimizeBehavior(.onScrollDown)`), and the ride-recording status sits in `.tabViewBottomAccessory`.
 - An active ride is shown as a full-screen cover (`.fullScreenCover`) with no tab bar. Its minimise button returns to the tabs, where the bottom accessory ("Recording · 12:41") reopens it. The accessory uses `tabViewBottomAccessory(isEnabled:)`, which needs iOS 26.1.
@@ -282,8 +282,9 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 - The user-location dot stays system blue.
 - Apple Maps' legal attribution must remain visible; floating controls never cover it.
 - **Map-first screens** (Places): the map fills the screen under the tab bar. Map buttons are round glass buttons (`.buttonStyle(.glass)`, circle shape) at the top right in one `GlassEffectContainer`. Content floats as ordinary boxes, never glass: a horizontal row of place cards above the tab bar, added with `.safeAreaInset(edge: .bottom)` so the attribution moves above them.
-- **Navigate tab:** the map-first Places screen, with the system search tab (`Tab(role: .search)` plus `.searchable` on the `TabView`) giving the glass search field.
-  - Results and the empty field's saved places and recents show as a plain `List` of boxes over the map.
+- **Navigate tab:** the map-first Places screen with a search field floating at the top.
+  - The system `.searchable` field is not used here: over a map it loses its glass and sits a bar's height down. Instead a `TextField` sits in a `.glassEffect(.regular.interactive(), in: .capsule)` capsule, added with `.safeAreaInset(edge: .top)` so the map buttons and the fitted route stay below it. While searching, a glass circle close button sits beside it.
+  - Results and the empty field's saved places and recents show as a plain `List` of boxes on a black background that also fills behind the keyboard.
   - A long-press on the map sets a dropped-pin destination.
   - The route preview replaces the place cards: one box with the destination, Travel, Arrive and Distance chips and the avoid toggles, then a light-box Start button.
   - Loading, errors and missing location reuse `ProgressView` and `ContentUnavailableView` in the box.
