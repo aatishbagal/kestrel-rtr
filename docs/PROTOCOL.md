@@ -176,6 +176,44 @@ The bike trials (prompts 3.2 and 3.3) should then confirm:
 - What the warning byte and handlebar button values mean.
 - That the cluster accepts the rider name, device name, time and phone status, and shows them correctly.
 
+## First connection trial
+
+Prompt 3.2, read-only: Kestrel connects, enables notify on 5501 and reads Device Information and 5504 once. It writes nothing. The owner fills these tables in after testing.
+
+Date, bike state (ignition, engine) and iOS version:
+
+What arrived on 5501 without any write:
+
+| Time after notify | Bytes | Notes |
+| --- | --- | --- |
+| | | |
+
+Device information:
+
+| Characteristic | Raw bytes | ASCII |
+| --- | --- | --- |
+| Model number (2A24) | | |
+| Serial number (2A25) | redacted | redacted |
+| Hardware revision (2A27) | | |
+| Firmware revision (2A26) | | |
+| Software revision (2A28) | | |
+| 5504 | | |
+
+Idle pattern:
+
+| Pattern | Repeat interval | Changes with ignition or engine |
+| --- | --- | --- |
+| | | |
+
+Notify behaviour:
+
+| Question | Observed |
+| --- | --- |
+| Notify on 5501 enabled without pairing | |
+| Time from connect to notify enabled | |
+| Disconnects without a write, and after how long | |
+| Anything iOS asked for (pairing, permission) | |
+
 ## Community references
 
 - https://github.com/Pavanayi1/tvs-dash (MIT)
