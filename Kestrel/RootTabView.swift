@@ -17,8 +17,6 @@ struct RootTabView: View {
 
     @State private var selection = Destination.home
     @State private var placeSearch: PlaceSearchModel
-    @State private var isPlaceSearchPresented = false
-    @State private var placeSearchSubmissions = 0
     @State private var isShortRidePromptDeferred = false
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
@@ -68,15 +66,9 @@ struct RootTabView: View {
                     places: places,
                     services: navigation,
                     recents: recentDestinations,
-                    search: placeSearch,
-                    isSearchPresented: $isPlaceSearchPresented,
-                    searchSubmissions: placeSearchSubmissions
+                    search: placeSearch
                 )
             }
-        }
-        .searchable(text: $placeSearch.query, isPresented: $isPlaceSearchPresented, prompt: "Search places")
-        .onSubmit(of: .search) {
-            placeSearchSubmissions += 1
         }
     }
 

@@ -8,9 +8,7 @@ struct NavigateView: View {
     let places: ParkedLocationService
     let services: NavigationServices
     let recents: RecentDestinations
-    let search: PlaceSearchModel
-    @Binding var isSearchPresented: Bool
-    var searchSubmissions = 0
+    @Bindable var search: PlaceSearchModel
 
     static let routePadding = 0.2
     static let destinationDistance: CLLocationDistance = 3000
@@ -34,21 +32,18 @@ struct NavigateView: View {
     @State private var isPinning = false
     @State private var pinnedPlaceID: UUID?
     @State private var navigationStarts = 0
+    @State private var isSearchPresented = false
 
     init(
         places: ParkedLocationService,
         services: NavigationServices,
         recents: RecentDestinations,
-        search: PlaceSearchModel,
-        isSearchPresented: Binding<Bool>,
-        searchSubmissions: Int = 0
+        search: PlaceSearchModel
     ) {
         self.places = places
         self.services = services
         self.recents = recents
-        self.search = search
-        _isSearchPresented = isSearchPresented
-        self.searchSubmissions = searchSubmissions
+        _search = Bindable(search)
         _planner = State(initialValue: RoutePlanner(provider: services.routeProvider, origin: services.currentLocation))
     }
 
@@ -61,11 +56,7 @@ struct NavigateView: View {
                     map
                 }
             }
-        }
-        .onChange(of: searchSubmissions) {
-            if let first = search.suggestions.first {
-                choose(first)
-            }
+            .toolbar(.hidden, for: .navigationBar)
         }
         .onAppear {
             services.requestLocationAuthorization()
@@ -127,6 +118,13 @@ struct NavigateView: View {
                     chooseSuggestion: choose,
                     chooseRecent: setDestination
                 )
+            }
+        }
+        .safeAreaInset(edge: .top) {
+            NavigateSearchField(text: $search.query, isPresented: $isSearchPresented) {
+                if let first = search.suggestions.first {
+                    choose(first)
+                }
             }
         }
     }
@@ -279,7 +277,6 @@ private struct LocationNote: View {
 #Preview("Route", traits: .seededData) {
     @Previewable @Environment(\.modelContext) var modelContext
     @Previewable @State var scenario = NavigationServices.FakeScenario.route
-    @Previewable @State var isSearchPresented = false
     @Previewable @State var search = PlaceSearchModel(service: FakePlaceSearchService())
     NavigateView(
         places: ParkedLocationService(
@@ -290,8 +287,7 @@ private struct LocationNote: View {
         ),
         services: .fake(scenario),
         recents: RecentDestinations(defaults: UserDefaults(suiteName: "preview.navigate") ?? .standard),
-        search: search,
-        isSearchPresented: $isSearchPresented
+        search: search
     )
     .id(scenario)
     .environment(NavigationSession())
