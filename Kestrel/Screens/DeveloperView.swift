@@ -1,4 +1,5 @@
 import BikeKit
+import NavKit
 import SwiftUI
 
 struct DeveloperView: View {
@@ -20,6 +21,7 @@ struct DeveloperView: View {
 
     @State private var section = Section.log
     @State private var isConfirmingClear = false
+    @State private var isSimulatorPresented = false
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
@@ -32,6 +34,8 @@ struct DeveloperView: View {
                 .accessibilityAddTraits(.isHeader)
                 .kestrelListRow()
             bikeBox
+                .kestrelListRow()
+            simulatorRow
                 .kestrelListRow()
             Picker("Section", selection: $section) {
                 ForEach(Section.allCases) { section in
@@ -83,7 +87,28 @@ struct DeveloperView: View {
         } message: {
             Text("Export the capture first to keep it.")
         }
+        .navigationDestination(isPresented: $isSimulatorPresented) {
+            NavigationSimulatorView()
+        }
         .onAppear(perform: capture.start)
+    }
+
+    // A NavigationLink row would get the List's own disclosure chevron on top of the box's chevron.
+    private var simulatorRow: some View {
+        Button {
+            isSimulatorPresented = true
+        } label: {
+            SettingsRow("Navigation simulator") {
+                Image(systemName: "chevron.right")
+                    .font(.kestrelMeta.weight(.semibold))
+                    .foregroundStyle(Color.boneTertiary)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .font(.kestrelLabel)
+        .kestrelBox()
     }
 
     private var bikeBox: some View {
@@ -118,6 +143,7 @@ struct DeveloperView: View {
     NavigationStack {
         DeveloperView(capture: PacketCapture(bikeService: bikeService))
     }
+    .environment(NavigationSession())
     .preferredColorScheme(.dark)
     .task {
         bikeService.start()
