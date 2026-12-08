@@ -8,6 +8,9 @@ enum SettingsKeys {
     static let avoidsHighways = "settings.navigation.avoidHighways"
     static let haptics = "settings.general.haptics"
     static let appearance = "settings.general.appearance"
+    static let bikeSource = "settings.developer.bikeSource"
+    static let realBikePeripheral = "bike.real.peripheralIdentifier"
+    static let lastKnownBike = "bike.lastKnown"
 }
 
 enum AppearancePreference: String, CaseIterable, Identifiable {

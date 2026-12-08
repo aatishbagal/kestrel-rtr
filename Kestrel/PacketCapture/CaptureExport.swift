@@ -3,22 +3,31 @@ import CoreTransferable
 import Foundation
 import UniformTypeIdentifiers
 
-// The packet log as a JSON file, written only when the share sheet asks for it.
+// The traffic log as a JSON file, written only when the share sheet asks for it. Bytes that may identify
+// the bike are left out unless the developer turns redaction off.
 nonisolated struct CaptureExport: Transferable {
     struct Document: Codable, Equatable {
         struct Entry: Codable, Equatable {
             let timestamp: Date
             let direction: PacketCapture.Direction
+            let source: PacketCapture.Origin
+            let synthetic: Bool
             let hex: String?
+            let byteCount: Int?
+            let redacted: Bool
             let note: String
         }
 
+        // True only when every entry came from the mock.
         let synthetic: Bool
+        let containsRealBikeData: Bool
+        let identifiersRedacted: Bool
         let exportedAt: Date
         let entries: [Entry]
     }
 
     let entries: [PacketCapture.Entry]
+    var redactsIdentifiers = true
     var exportedAt = Date.now
 
     static var transferRepresentation: some TransferRepresentation {
@@ -33,14 +42,29 @@ nonisolated struct CaptureExport: Transferable {
             timeZone: .current,
             calendar: Calendar(identifier: .gregorian)
         ))
-        return "Kestrel capture \(stamp).json"
+        let kind = entries.contains { !$0.isSynthetic } ? "real bike capture" : "capture"
+        return "Kestrel \(kind) \(stamp).json"
     }
 
     var document: Document {
         Document(
-            synthetic: true,
+            synthetic: entries.allSatisfy(\.isSynthetic),
+            containsRealBikeData: entries.contains { !$0.isSynthetic },
+            identifiersRedacted: redactsIdentifiers,
             exportedAt: exportedAt,
-            entries: entries.map { Document.Entry(timestamp: $0.date, direction: $0.direction, hex: $0.packet?.hex, note: $0.note) }
+            entries: entries.map { entry in
+                let redacted = redactsIdentifiers && entry.isIdentifying
+                return Document.Entry(
+                    timestamp: entry.date,
+                    direction: entry.direction,
+                    source: entry.origin,
+                    synthetic: entry.isSynthetic,
+                    hex: redacted ? nil : entry.bytes.map { Packet.hex($0) },
+                    byteCount: entry.bytes?.count,
+                    redacted: redacted,
+                    note: entry.note
+                )
+            }
         )
     }
 

@@ -242,6 +242,7 @@
 				INFOPLIST_FILE = Kestrel/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Kestrel;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Kestrel uses Bluetooth to connect to your bike and read what its cluster reports, such as odometer and fuel. Kestrel only connects while the app is open, and only when you ask it to.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
 				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating.";
@@ -285,6 +286,7 @@
 				INFOPLIST_FILE = Kestrel/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Kestrel;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Kestrel uses Bluetooth to connect to your bike and read what its cluster reports, such as odometer and fuel. Kestrel only connects while the app is open, and only when you ask it to.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
 				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating.";

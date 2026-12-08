@@ -1,0 +1,222 @@
+import BikeKit
+import BikeProtocol
+import SwiftUI
+
+// Rows for the Developer screen's list: the source switch and the read-only Bluetooth trial.
+struct RealBikeSection: View {
+    let bike: BLEBikeService
+
+    @AppStorage(SettingsKeys.bikeSource) private var source = BikeSource.mock
+    @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
+
+    var body: some View {
+        SettingsGroup("Real bike (experimental)") {
+            Picker("Source", selection: $source) {
+                ForEach(BikeSource.allCases) { source in
+                    Text(source.title).tag(source)
+                }
+            }
+            .pickerStyle(.segmented)
+            .settingsRowHeight()
+            .sensoryFeedback(trigger: source) { _, _ in
+                isHapticsEnabled ? .selection : nil
+            }
+            Text("This build only listens. It sends nothing to the bike: no writes, no opening sequence.")
+                .font(.kestrelSecondaryLabel)
+                .foregroundStyle(Color.boneSecondary)
+                .padding(.bottom, 8)
+            if source == .real {
+                realControls
+            }
+        }
+        .kestrelListRow()
+
+        if source == .real {
+            if !bike.advertisements.isEmpty, bike.phase == .idle {
+                foundBikes
+                    .kestrelListRow()
+            }
+            if !bike.gattTable.isEmpty {
+                gattTable
+                    .kestrelListRow()
+            }
+            if bike.hasReadInfo {
+                infoReadings
+                    .kestrelListRow()
+            }
+            if bike.phase == .connected || !bike.fields.isEmpty {
+                decodedFields
+                    .kestrelListRow()
+                unparsedBytes
+                    .kestrelListRow()
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var realControls: some View {
+        SettingsRow("Bluetooth") {
+            Text(BLEBikeService.describe(bike.radioState))
+        }
+        SettingsRow("Connection") {
+            Text(connectionText)
+                .foregroundStyle(bike.phase == .connected ? Color.bone : Color.boneSecondary)
+        }
+        if bike.radioState == .unsupported {
+            note("Bluetooth unavailable. This device has no Bluetooth radio Kestrel can use, such as the Simulator.")
+        } else if bike.radioState == .unauthorized {
+            note("Bluetooth is not allowed for Kestrel. Allow it in the Settings app.")
+        } else if bike.radioState == .poweredOff {
+            note("Bluetooth is off. Turn it on in Control Center.")
+        }
+        if let failure = bike.failure {
+            note(failure)
+        }
+        if bike.isScanning {
+            ActionRow("Stop scan", action: bike.stopScan)
+        } else {
+            ActionRow("Scan", action: bike.scan)
+                .disabled(bike.radioState != .poweredOn || bike.phase != .idle)
+        }
+        ActionRow("Reconnect", action: bike.reconnect)
+            .disabled(bike.radioState != .poweredOn || bike.phase != .idle || bike.rememberedPeripheral == nil)
+        ActionRow("Read info", action: bike.readInfo)
+            .disabled(bike.phase != .connected || bike.isReadingInfo)
+        ActionRow("Disconnect", action: bike.disconnect)
+            .disabled(bike.phase == .idle)
+    }
+
+    private var foundBikes: some View {
+        SettingsGroup("Found bikes") {
+            ForEach(bike.advertisements) { advertisement in
+                Button {
+                    bike.connect(to: advertisement)
+                } label: {
+                    SettingsRow("Connect \(advertisement.maskedName)") {
+                        Text("\(advertisement.rssi) dBm")
+                            .monospacedDigit()
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityHint("Connects and listens, sending nothing")
+            }
+        }
+    }
+
+    private var gattTable: some View {
+        SettingsGroup("GATT table") {
+            ForEach(bike.gattTable, id: \.uuid) { service in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(service.uuid)
+                        .font(.kestrelMeta.monospaced())
+                    ForEach(service.characteristics, id: \.uuid) { characteristic in
+                        Text("\(characteristic.uuid)  \(characteristic.properties.summary)")
+                            .font(.kestrelMeta.monospaced())
+                            .foregroundStyle(Color.boneSecondary)
+                    }
+                }
+                .padding(.vertical, 6)
+                .textSelection(.enabled)
+            }
+        }
+    }
+
+    private var infoReadings: some View {
+        SettingsGroup("Device info") {
+            if bike.infoReadings.isEmpty {
+                note(bike.isReadingInfo ? "Reading" : "Nothing readable was found.")
+            }
+            ForEach(bike.infoReadings) { reading in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(reading.name)
+                    switch reading.result {
+                    case .success(let bytes) where reading.isIdentifying:
+                        Text(BikeIdentifierMask.maskedText(BLEBikeService.printableASCII(bytes) ?? Packet.hex(bytes)))
+                            .font(.kestrelMeta.monospaced())
+                            .foregroundStyle(Color.boneSecondary)
+                    case .success(let bytes):
+                        if let text = BLEBikeService.printableASCII(bytes) {
+                            Text("\"\(text)\"")
+                                .font(.kestrelSecondaryLabel)
+                                .foregroundStyle(Color.boneSecondary)
+                        }
+                        HexDump(bytes: bytes)
+                            .foregroundStyle(Color.boneSecondary)
+                    case .failure(let error):
+                        Text("Failed: \(error.message)")
+                            .font(.kestrelSecondaryLabel)
+                            .foregroundStyle(Color.boneSecondary)
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+        }
+    }
+
+    private var decodedFields: some View {
+        SettingsGroup("Decoded fields") {
+            if bike.fields.isEmpty {
+                note("Nothing decoded yet. The bike may stay quiet until an app sends its opening sequence, which this build does not.")
+            }
+            ForEach(bike.fields.values.sorted { $0.tag.rawValue < $1.tag.rawValue }) { field in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(field.isIdentifying ? "Unique ID (hidden)" : field.value)
+                        Spacer(minLength: 8)
+                        Text(field.updatedAt, format: PacketLogRow.timeFormat)
+                            .font(.kestrelMeta)
+                            .monospacedDigit()
+                            .foregroundStyle(Color.boneSecondary)
+                    }
+                    if field.isIdentifying {
+                        Text("\(field.bytes.count) bytes hidden")
+                            .font(.kestrelMeta)
+                            .foregroundStyle(Color.boneSecondary)
+                    } else {
+                        HexDump(bytes: field.bytes)
+                            .foregroundStyle(Color.boneSecondary)
+                    }
+                }
+                .padding(.vertical, 6)
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private var unparsedBytes: some View {
+        SettingsGroup("Unparsed bytes") {
+            if bike.unparsed.isEmpty {
+                note("None so far.")
+            }
+            ForEach(bike.unparsed.reversed()) { run in
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(run.receivedAt, format: PacketLogRow.timeFormat)
+                        .font(.kestrelMeta)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.boneSecondary)
+                    HexDump(bytes: run.bytes)
+                }
+                .padding(.vertical, 6)
+            }
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text)
+            .font(.kestrelSecondaryLabel)
+            .foregroundStyle(Color.boneSecondary)
+            .padding(.vertical, 6)
+    }
+
+    private var connectionText: String {
+        let name = bike.connectedName.map { " · \($0)" } ?? ""
+        return switch bike.phase {
+        case .idle: bike.isScanning ? "Scanning" : "Disconnected"
+        case .connecting: "Connecting\(name)"
+        case .discovering: "Discovering\(name)"
+        case .enablingNotifications: "Enabling notify\(name)"
+        case .connected: "Listening\(name)"
+        }
+    }
+}

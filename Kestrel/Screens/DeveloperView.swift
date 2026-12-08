@@ -20,8 +20,11 @@ struct DeveloperView: View {
 
     @State private var section = Section.log
     @State private var isConfirmingClear = false
+    @State private var redactsIdentifiers = true
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
+    @AppStorage(SettingsKeys.bikeSource) private var source = BikeSource.mock
+    @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
 
     var body: some View {
         List {
@@ -33,6 +36,9 @@ struct DeveloperView: View {
                 .kestrelListRow()
             bikeBox
                 .kestrelListRow()
+            if let bikeService {
+                RealBikeSection(bike: bikeService.real)
+            }
             Picker("Section", selection: $section) {
                 ForEach(Section.allCases) { section in
                     Text(section.title).tag(section)
@@ -48,9 +54,13 @@ struct DeveloperView: View {
             case .log:
                 PacketLogView(capture: capture)
             case .send:
+                mockOnlyNote
                 ManualPacketSenderView(capture: capture)
+                    .disabled(source == .real)
             case .tests:
+                mockOnlyNote
                 ClusterTestsView(capture: capture)
+                    .disabled(source == .real)
             }
         }
         .listStyle(.plain)
@@ -60,13 +70,14 @@ struct DeveloperView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
-                ShareLink(item: CaptureExport(entries: capture.entries), preview: SharePreview("Packet capture")) {
+                ShareLink(item: CaptureExport(entries: capture.entries, redactsIdentifiers: redactsIdentifiers), preview: SharePreview("Packet capture")) {
                     Label("Export capture", systemImage: "square.and.arrow.up")
                 }
                 .disabled(capture.entries.isEmpty)
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
+                    Toggle("Redact identifiers in export", isOn: $redactsIdentifiers)
                     Button(role: .destructive) {
                         isConfirmingClear = true
                     } label: {
@@ -86,18 +97,30 @@ struct DeveloperView: View {
         .onAppear(perform: capture.start)
     }
 
+    @ViewBuilder
+    private var mockOnlyNote: some View {
+        if source == .real {
+            Text("Mock only. The real bike is selected, and this build sends nothing to it, so these tools are off until you switch the source back to Mock.")
+                .font(.kestrelSecondaryLabel)
+                .foregroundStyle(Color.boneSecondary)
+                .kestrelListRow(top: 12)
+        }
+    }
+
     private var bikeBox: some View {
         VStack(alignment: .leading, spacing: 0) {
-            SettingsRow("Mock bike") {
+            SettingsRow(source == .mock ? "Mock bike" : "Real bike") {
                 Text(bikeText)
                     .monospacedDigit()
                     .foregroundStyle(capture.bikeStatus.connection == .connected ? Color.bone : Color.boneSecondary)
             }
-            Text("Synthetic. There is no Bluetooth link until milestone 4: received packets are built from the mock bike, sent packets only reach this log, and every byte layout is an unverified guess.")
+            Text(source == .mock
+                ? "Synthetic. Received entries are N112 records built by the mock and cut into notification-sized chunks, sent packets only reach this log, and every byte layout is an unverified guess."
+                : "Real. Received entries are what the bike sent on 5501 and the read-only reads, exactly as received. Nothing is sent.")
                 .font(.kestrelSecondaryLabel)
                 .foregroundStyle(Color.boneSecondary)
                 .padding(.bottom, 8)
-            if capture.isOverridingBike {
+            if capture.isOverridingBike, source == .mock {
                 ActionRow("Resume simulation", action: capture.resumeSimulation)
             }
         }
