@@ -1,0 +1,186 @@
+# Bike protocol: the 5500 / N112 family
+
+Working notes for the protocol Kestrel expects the Apache RTR 200 4V cluster to speak. Nothing here has been checked against the owner's bike yet: there are no recordings. Every value is a working hypothesis until a capture or a bike trial confirms it.
+
+How to read the tables:
+
+- **Evidence** is one of: official app code (our static analysis of the official TVS Connect app's N112 sender and parser), our nRF scan (the owner's GATT scan of 27 Sep 2026), community code claim (a community driver implements it), community hardware claim (a community author says they saw it on a bike, with no published capture).
+- Rows marked **[community only]** have no support from the official app's code or from our own scan.
+- **Status** is "unverified on the RTR 200 4V" unless our own scan proves the row.
+
+The official app does not hardcode the N112 service and characteristic UUIDs; it loads them from server-provided settings. The app's code therefore proves the record format, but not on its own that this bike uses it. The link to the owner's bike is our scan, which matches the 5500 layout used by two community drivers. The owner expects the RTR 160 4V and RTR 200 4V clusters to behave almost identically; that is plausible but unverified.
+
+The 20-byte `5B ... FF` frames with a checksum, modelled by `Packet` and `ClusterMessages` in BikeProtocol and used by the Developer screen, belong to a different protocol family and are not described here.
+
+## Link
+
+| Item | Working value | Evidence | Status |
+| --- | --- | --- | --- |
+| Service | `00005500-d102-11e1-9b23-000240198212` | our nRF scan | seen in our scan |
+| Bike to phone | 5501, notify | our nRF scan | seen in our scan |
+| Phone to bike | 5502, write without response | our nRF scan; the app's N112 writer passes write type 1 (no response) | properties seen in our scan; role unverified on the RTR 200 4V |
+| 5503 | indicate and write; not used by the app's N112 code. A community driver says it rejects data writes. **[community only for the rejection]** | our nRF scan; community hardware claim | properties seen in our scan; role unknown |
+| 5504 | read; not used by the app's N112 code | our nRF scan | properties seen in our scan; role unknown |
+| Bonding | none: the scan connected without pairing | our nRF scan | seen in our scan |
+| Handshake | none. The N112 sender and parser contain no challenge, key exchange or session setup | official app code | unverified on the RTR 200 4V |
+| Checksum | none. Records are written and parsed as they are | official app code | unverified on the RTR 200 4V |
+| Encryption | none in the N112 path. The app's AES and XOR code belongs to other families | official app code | unverified on the RTR 200 4V |
+| MTU | not requested by the app's N112 path. The longest outbound record is 20 bytes (caller name), so the default MTU is enough for everything in this document | official app code | unverified on the RTR 200 4V |
+
+## Opening sequence
+
+Sent on 5502 after notifications are enabled on 5501. The app waits about 100 ms after most writes.
+
+| Item | Working value | Evidence | Status |
+| --- | --- | --- | --- |
+| 1. Device name | `V`, name, `$` | official app code | unverified on the RTR 200 4V |
+| 2. Phone status, three times | `X` record (see Outbound) | official app code | unverified on the RTR 200 4V |
+| 3. Start | `57 11` | official app code | unverified on the RTR 200 4V |
+| 4. Time, rider name | `H`, `H`, `M`, `H`, `M` | official app code | unverified on the RTR 200 4V |
+| Cluster is silent until start | the bike sends nothing useful before `57 11`. **[community only]** | community hardware claim | unverified on the RTR 200 4V |
+| Idle loop before start | the cluster repeats a short `0F 5B 04` pattern before start. **[community only]** | community code claim | unverified on the RTR 200 4V |
+
+## Periodic writes
+
+| Item | Working value | Evidence | Status |
+| --- | --- | --- | --- |
+| Keep-alive | `4C 5B` every 2 s | official app code | unverified on the RTR 200 4V |
+| What the keep-alive is | In the app it is the lean-angle record: `L` and one byte, sent by the 2 s cyclic timer. Below 6 km/h the byte is always 91 (`5B`). Above that, the app sends 90 minus the phone's tilt from its resting angle. Community drivers send `4C 5B` at every speed. Open question: does the cluster show or use the byte, or treat any `L` record as a keep-alive? | official app code; community code claim | unverified on the RTR 200 4V |
+| Phone status refresh | the app resends `X` when the phone's battery or signal changes | official app code | unverified on the RTR 200 4V |
+| Time refresh | `H` once a minute. **[community only]** The app sends time only in the opening sequence | community code claim | unverified on the RTR 200 4V |
+
+## Outbound records
+
+| Item | Working value | Evidence | Status |
+| --- | --- | --- | --- |
+| Device name | `V` (0x56), up to 16 characters, `$` (0x24). An empty name becomes `APACHE` | official app code | unverified on the RTR 200 4V |
+| Rider name | `M` (0x4D), up to 16 characters, `$` | official app code | unverified on the RTR 200 4V |
+| Phone status | six bytes: `X` (0x58), signal bars, battery bars, missed calls, unread messages, network class | official app code | unverified on the RTR 200 4V |
+| Signal bars | the phone's signal level, 0 to 4 | official app code | unverified on the RTR 200 4V |
+| Battery bars | 0 to 5. Percent 0-9 gives 0, 10-19 gives 1, 20-39 gives 2, 40-59 gives 3, 60-79 gives 4, 80 and above gives 5 | official app code | unverified on the RTR 200 4V |
+| Start | `57 11` | official app code | unverified on the RTR 200 4V |
+| Time | `H` (0x48), hour on a 12-hour clock, minute, PM flag (1 for PM). Midnight is 12 with flag 0 and noon is 12 with flag 1. The decompiled branches are partly garbled, so this is our reconstruction of the intent | official app code; community code claim agrees | unverified on the RTR 200 4V |
+| Keep-alive | `4C 5B` | official app code | unverified on the RTR 200 4V |
+| Not built yet | navigation (`N`, `O`), caller name (`C`), SMS (`I`), clear caller (`44 01`), missed calls (`P`), disconnect (`57 FF`), crash (`52 01`), alert text (`J`), low-fuel distance (`E 51`). Navigation is for the navigation milestone; the rest are not needed yet | official app code | unverified on the RTR 200 4V |
+
+## Phone-status network byte
+
+| Item | Working value | Evidence | Status |
+| --- | --- | --- | --- |
+| No service or unknown | 0 | official app code | unverified on the RTR 200 4V |
+| 2G | 1 | official app code | unverified on the RTR 200 4V |
+| 3G | 2 | official app code | unverified on the RTR 200 4V |
+| LTE | 3 | official app code | unverified on the RTR 200 4V |
+| 5G, app policy (Kestrel default) | 0. The app's N112 helper has no case for 5G, so it falls through to 0 | official app code | unverified on the RTR 200 4V |
+| 5G, top-class policy (alternative) | 3. One community driver sends 3 for LTE and 5G after seeing an empty signal indicator on a 5G phone. **[community only]** | community hardware claim | unverified on the RTR 200 4V |
+| Which policy Kestrel uses | `N112NetworkPolicy.officialApp` by default. Switching is one setting. The bike trial decides | n/a | open |
+
+## Text limits
+
+| Item | Working value | Evidence | Status |
+| --- | --- | --- | --- |
+| Character set | the app writes UTF-8. Kestrel writes printable ASCII only and replaces anything else, including `$`, with `?` so that the terminator cannot appear inside the text | official app code | unverified on the RTR 200 4V |
+| Terminator | `$` (0x24) ends every text record | official app code | unverified on the RTR 200 4V |
+| Device name, rider name | 16 characters | official app code | unverified on the RTR 200 4V |
+| Caller name | 18 characters | official app code | unverified on the RTR 200 4V |
+| Inbound `J`, `K` text | 18 bytes after the tag, fixed length | official app code | unverified on the RTR 200 4V |
+
+## Inbound records
+
+Each notification carries one or more records. A record is an ASCII tag byte followed by a fixed number of bytes. Lengths include the tag byte.
+
+The lengths come from how many bytes each of the app's parse helpers takes after the tag. The app's loop increments, as decompiled, add up to different lengths for several tags; the decompiler appears to have merged shared tail code, so we do not rely on them. The helper lengths agree with the community table for every tag the app handles.
+
+| Tag | Length | Meaning | Evidence | Status |
+| --- | --- | --- | --- | --- |
+| `A` | 3 | speed, unit flag | official app code | unverified on the RTR 200 4V |
+| `T` | 2 | one raw byte; the app labels it a TL/TR status | official app code | unverified on the RTR 200 4V |
+| `O` | 5 | odometer (3 bytes), unit flag | official app code | unverified on the RTR 200 4V |
+| `F` | 2 | fuel bars | official app code | unverified on the RTR 200 4V |
+| `D` | 3 | two raw bytes; the app labels them a service reminder | official app code | unverified on the RTR 200 4V |
+| `E` | 2 | warning byte; the app labels it a malfunction lamp with values 0 to 3 and FF. A community driver saw it alternate 00/02 at idle. Meaning unconfirmed | official app code; community hardware claim | unverified on the RTR 200 4V |
+| `R` | 3 | RPM (2 bytes) | official app code | unverified on the RTR 200 4V |
+| `Z` | 3 | average speed, unit flag | official app code | unverified on the RTR 200 4V |
+| `I` | 3 | top speed, one byte the app ignores | official app code | unverified on the RTR 200 4V |
+| `Q` | 3 | best 0-60 time in tenths of a second, one unused byte | official app code | unverified on the RTR 200 4V |
+| `P` | 2 | gear | official app code | unverified on the RTR 200 4V |
+| `B` | 2 | location tag; the app answers a positive value with `57 01` ten times | official app code | unverified on the RTR 200 4V |
+| `Y` | 2 | handlebar call button; 1 makes the app reject the incoming call | official app code; community code claim | unverified on the RTR 200 4V |
+| `L` | 2 | lean byte, ignored by the app when 0 or FF | official app code | unverified on the RTR 200 4V |
+| `W` | 2 | cluster event byte (for example fuel-station prompt accepted or rejected, crash alert cancelled) | official app code | unverified on the RTR 200 4V |
+| `J` | 19 | 18-byte text | official app code | unverified on the RTR 200 4V |
+| `K` | 19 | 18-byte text | official app code | unverified on the RTR 200 4V |
+| `S` | 2 | service-due byte | official app code | unverified on the RTR 200 4V |
+| `U` | 9 | vehicle id, software id, then a 6-byte hardware address. Kestrel keeps it raw and never logs it in docs | official app code | unverified on the RTR 200 4V |
+| `C` | 3 | distance to empty (2 bytes) | official app code | unverified on the RTR 200 4V |
+| `V` | 2 | heartbeat, about every 75 ms. Not in the app's parser. **[community only]** Kestrel accepts it as a raw record so that it does not break parsing of the records after it | community hardware claim | unverified on the RTR 200 4V |
+| `G` | unknown | the app recognises the tag but reads nothing from it. One community driver decodes a 2-byte mileage value it marks unverified. Kestrel treats `G` as unknown | official app code; community code claim | unverified on the RTR 200 4V |
+
+Differences between the app's parser and Kestrel's:
+
+| Item | Working value | Evidence | Status |
+| --- | --- | --- | --- |
+| Records split across notifications | the app parses each notification on its own and reads zeros past the end. Kestrel buffers the incomplete record and finishes it with the next notification | official app code | unverified on the RTR 200 4V |
+| Unknown lead byte | the app skips one byte and tries again. Kestrel does not guess: it reports the remaining bytes as unparsed, clears its buffer and starts fresh with the next notification, so the packet log shows exactly what arrived | official app code | unverified on the RTR 200 4V |
+| Tag case | the app also matches lowercase tags. Kestrel matches uppercase only, so a lowercase lead byte shows up as unparsed | official app code | unverified on the RTR 200 4V |
+
+## Field decoding
+
+| Item | Working value | Evidence | Status |
+| --- | --- | --- | --- |
+| Speed | byte 1, unsigned. FF means no reading (the app shows 0; Kestrel keeps the last known speed). Byte 2 is the unit: 0 km/h, 1 mph | official app code; community code claim agrees | unverified on the RTR 200 4V |
+| Miles to kilometres | divide by 0.621371. The app truncates to whole numbers; Kestrel keeps fractions | official app code | unverified on the RTR 200 4V |
+| RPM | bytes 1 and 2, big-endian. The app reads them as signed, which only matters above 32767 | official app code; community code claim agrees | unverified on the RTR 200 4V |
+| Gear | byte 1, unsigned. 0 is neutral, otherwise the gear number | official app code; community code claim agrees | unverified on the RTR 200 4V |
+| Odometer | bytes 1 to 3, big-endian, in tenths. Byte 4 is the unit: 0 km, 1 miles | official app code; community code claim agrees | unverified on the RTR 200 4V |
+| Fuel | byte 1, raw bars. FF means no reading. The app raises a low-fuel alert below 2. One community driver saw 09 on a full tank and reads bars as value minus 1, with 8 bars. **[community only for the scale]** | official app code; community hardware claim | unverified on the RTR 200 4V |
+| Distance to empty | bytes 1 and 2, big-endian. No unit flag; assumed km | official app code | unverified on the RTR 200 4V |
+| Top speed | byte 1, unsigned, km/h. Byte 2 is not read by the app | official app code | unverified on the RTR 200 4V |
+| Average speed | byte 1, unsigned. Byte 2 is the unit, as for speed | official app code | unverified on the RTR 200 4V |
+| Warning byte | raw, meaning unconfirmed | official app code | unverified on the RTR 200 4V |
+| Handlebar button | raw | official app code | unverified on the RTR 200 4V |
+
+## Odometer scale
+
+| Item | Working value | Evidence | Status |
+| --- | --- | --- | --- |
+| App behaviour (Kestrel default) | raw value divided by 10 gives km, or miles when the unit flag is 1. `N112Odometer.rawUnitsPerKilometre` is 10 | official app code; community code claim agrees | unverified on the RTR 200 4V |
+| Whole-kilometre reading (alternative) | raw value is whole km. Changing that one constant to 1 switches Kestrel to it. **[community only]** | community code claim | unverified on the RTR 200 4V |
+| How to settle it | compare the decoded value with the odometer on the cluster's display | n/a | open |
+
+## Do not touch
+
+| Item | Working value | Evidence | Status |
+| --- | --- | --- | --- |
+| 5503 | never write data to it | our nRF scan; community hardware claim | rule |
+| TI maintenance service `f000ffd0`, characteristic `ffd1` | never write to it. It is likely a firmware or maintenance channel | our nRF scan | rule |
+| Generic Access | never write to it | our nRF scan | rule |
+
+## Verification still needed
+
+A passive capture of the official app connecting to the bike should confirm:
+
+- Which handles the app subscribes to and writes, and that the writes go to 5502 without response.
+- The opening order: `V`, three `X`, `57 11`, then `H` and `M`, and the delays between them.
+- That no challenge, checksum or encrypted frame appears at any point.
+- The keep-alive bytes and period, and whether the lean byte changes with speed.
+- What the network byte is on a 5G phone and what the cluster shows for it.
+- Which inbound tags arrive, how they are packed into notifications, and whether `V` heartbeats and `G` records appear.
+
+The bike trials (prompts 3.2 and 3.3) should then confirm:
+
+- Speed, RPM and gear against the cluster's display while riding.
+- The odometer scale against the cluster's displayed odometer.
+- The fuel bar scale against the gauge, from full to low.
+- Distance to empty, top speed and average speed against the cluster's trip screens.
+- What the warning byte and handlebar button values mean.
+- That the cluster accepts the rider name, device name, time and phone status, and shows them correctly.
+
+## Community references
+
+- https://github.com/Pavanayi1/tvs-dash (MIT)
+- https://github.com/anas43950/TVSRideCompanion (CC BY-NC 4.0; the N112 material is on its `apache-rtr-160-4v-support` branch)
+- https://github.com/athulkrishna2015/TVSRideCompanion (CC BY-NC 4.0)
+- https://github.com/rohit-adak/revtale (GPL-3.0; a different protocol family)
+
+Kestrel is MIT. Only facts are taken from these sources. No code, tables or prose are copied.
