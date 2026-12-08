@@ -282,6 +282,11 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 - The user-location dot stays system blue.
 - Apple Maps' legal attribution must remain visible; floating controls never cover it.
 - **Map-first screens** (Places): the map fills the screen under the tab bar. Map buttons are round glass buttons (`.buttonStyle(.glass)`, circle shape) at the top right in one `GlassEffectContainer`. Content floats as ordinary boxes, never glass: a horizontal row of place cards above the tab bar, added with `.safeAreaInset(edge: .bottom)` so the attribution moves above them.
+- **Navigate tab:** the map-first Places screen, with the system search tab (`Tab(role: .search)` plus `.searchable` on the `TabView`) giving the glass search field.
+  - Results and the empty field's saved places and recents show as a plain `List` of boxes over the map.
+  - A long-press on the map sets a dropped-pin destination.
+  - The route preview replaces the place cards: one box with the destination, Travel, Arrive and Distance chips and the avoid toggles, then a light-box Start button.
+  - Loading, errors and missing location reuse `ProgressView` and `ContentUnavailableView` in the box.
 
 **Gauges:**
 - **Speedometer box:** the speed plus a tachometer, grouped and roughly centred vertically in the box.
