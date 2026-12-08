@@ -1,0 +1,53 @@
+{
+  "trial": "Read-only Bluetooth connection, first on-bike run",
+  "date": "2026-12-09",
+  "build": "v0.7.0 (12), branch experiment/n112, prompt 3.2",
+  "scope": "Listen only: notify on 5501, reads of Device Information and 5504. Nothing written to the bike.",
+  "sessions": [
+    {
+      "how": "Scan, then connect",
+      "connectSeconds": 0.7,
+      "discoverySeconds": 0.6,
+      "notifyEnabledAfterSeconds": 7.2,
+      "listeningSeconds": 58,
+      "notificationsOn5501": 0,
+      "pairingPrompt": false,
+      "endedBy": "Ignition off"
+    },
+    {
+      "how": "Reconnect to the remembered peripheral identifier, no scan",
+      "connectSeconds": 0.7,
+      "discoverySeconds": 0.06,
+      "notifyEnabledAfterSeconds": 0.06,
+      "listeningSeconds": 39,
+      "notificationsOn5501": 0,
+      "pairingPrompt": false,
+      "endedBy": "Ignition off"
+    }
+  ],
+  "deviceInformation": {
+    "model": "Tarang Mini TI05BL06",
+    "hardware": "06.02.00",
+    "firmware": "05.01.00",
+    "software": "03.00.00",
+    "serial": "redacted",
+    "characteristic5504": "00"
+  },
+  "findings": [
+    "The cluster sends nothing on 5501 until the phone speaks: no telemetry, no keep-alive, no 0F 5B 04 idle pattern in about 97 s with the ignition on.",
+    "The cluster showed no Bluetooth icon while connected and listening, so the icon likely needs the opening sequence too.",
+    "Ignition off is not a clean disconnect: iOS reports CBError 6 (connection timed out) after the bike goes silent.",
+    "First notify enable took 7.2 s with no pairing prompt; on reconnect it took 60 ms. Likely iOS setting up and caching the link.",
+    "Reconnect by remembered identifier works without scanning.",
+    "Two TVS-named devices were seen in the scan."
+  ],
+  "implications": [
+    "Prompt 3.3 (opening sequence and 57 11) is needed before any data arrives.",
+    "3.3 must wait for the notify confirmation before sending; the first enable can take several seconds.",
+    "Milestone 4 should treat a CBError 6 timeout after riding as ignition off, a normal parking event, not an error.",
+    "Connect by remembered identifier, not by name: more than one TVS device can be in range."
+  ],
+  "knownIssues": [
+    "Disconnect note shows a doubled full stop: 'timed out unexpectedly.. Not reconnecting'."
+  ]
+}
