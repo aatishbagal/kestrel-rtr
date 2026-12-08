@@ -1,0 +1,307 @@
+import BikeKit
+import MapKit
+import NavKit
+import SwiftData
+import SwiftUI
+
+struct NavigateView: View {
+    let places: ParkedLocationService
+    let services: NavigationServices
+    let recents: RecentDestinations
+    let search: PlaceSearchModel
+    @Binding var isSearchPresented: Bool
+    var searchSubmissions = 0
+
+    static let routePadding = 0.2
+    static let destinationDistance: CLLocationDistance = 3000
+    static let droppedPinName = "Dropped pin"
+
+    @Query(sort: [SortDescriptor(\Place.sortOrder), SortDescriptor(\Place.createdAt)]) private var allPlaces: [Place]
+
+    @Environment(NavigationSession.self) private var session
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    @AppStorage(SettingsKeys.avoidsTolls) private var avoidsTolls = false
+    @AppStorage(SettingsKeys.avoidsHighways) private var avoidsHighways = false
+    @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
+
+    @State private var planner: RoutePlanner
+    @State private var cameraPosition = MapCameraPosition.userLocation(fallback: .automatic)
+    @State private var isLocationDenied = false
+    @State private var isPlaceUnavailable = false
+    @State private var isPinning = false
+    @State private var pinnedPlaceID: UUID?
+    @State private var navigationStarts = 0
+
+    init(
+        places: ParkedLocationService,
+        services: NavigationServices,
+        recents: RecentDestinations,
+        search: PlaceSearchModel,
+        isSearchPresented: Binding<Bool>,
+        searchSubmissions: Int = 0
+    ) {
+        self.places = places
+        self.services = services
+        self.recents = recents
+        self.search = search
+        _isSearchPresented = isSearchPresented
+        self.searchSubmissions = searchSubmissions
+        _planner = State(initialValue: RoutePlanner(provider: services.routeProvider, origin: services.currentLocation))
+    }
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if session.isActive, let route = session.route, let destination = session.destination {
+                    NavigationPlaceholderView(destination: destination, route: route, end: endNavigation)
+                } else {
+                    map
+                }
+            }
+        }
+        .onChange(of: searchSubmissions) {
+            if let first = search.suggestions.first {
+                choose(first)
+            }
+        }
+        .onAppear {
+            services.requestLocationAuthorization()
+            refreshLocationAccess()
+        }
+        .task {
+            search.center = await services.currentLocation()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .active {
+                refreshLocationAccess()
+            }
+        }
+        .onChange(of: planner.route?.id) {
+            syncSession()
+            if let route = planner.route {
+                fit(route)
+            }
+        }
+        .onChange(of: planner.destination) {
+            syncSession()
+        }
+        .sensoryFeedback(trigger: navigationStarts) { _, _ in
+            isHapticsEnabled ? .impact(flexibility: .rigid) : nil
+        }
+        .sensoryFeedback(trigger: planner.phase) { _, phase in
+            guard isHapticsEnabled, case .failed = phase else { return nil }
+            return .error
+        }
+        .sensoryFeedback(trigger: pinnedPlaceID) { _, new in
+            isHapticsEnabled && new != nil ? .impact(weight: .medium) : nil
+        }
+        .alert("Place unavailable", isPresented: $isPlaceUnavailable) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Kestrel couldn't open this place. Check your connection and try again.")
+        }
+    }
+
+    private var map: some View {
+        PlacesView(
+            places: places,
+            cameraPosition: $cameraPosition,
+            destination: planner.destination,
+            route: planner.route,
+            go: { setDestination($0.destination) },
+            chooseMapPoint: chooseMapPoint
+        )
+        .safeAreaInset(edge: .bottom) {
+            bottomPanel
+        }
+        .overlay {
+            if isSearchPresented {
+                NavigateSearchList(
+                    search: search,
+                    pinned: allPlaces.pinned,
+                    recents: recents.destinations,
+                    choosePlace: { setDestination($0.destination) },
+                    chooseSuggestion: choose,
+                    chooseRecent: setDestination
+                )
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var bottomPanel: some View {
+        if let destination = planner.destination {
+            RoutePreviewPanel(
+                destination: destination,
+                phase: planner.phase,
+                route: planner.route,
+                options: $planner.options,
+                isPinned: allPlaces.matching(destination) != nil,
+                isPinning: isPinning,
+                pin: pinDestination,
+                close: closeRoute,
+                retry: planner.retry,
+                start: startNavigation
+            )
+        } else if isLocationDenied {
+            LocationNote()
+                .padding(.horizontal, 16)
+                .padding(.bottom, BentoGrid.spacing)
+        }
+    }
+
+    private func refreshLocationAccess() {
+        isLocationDenied = services.isLocationDenied()
+    }
+
+    private func choose(_ suggestion: PlaceSuggestion) {
+        Task {
+            do {
+                let place = try await search.resolve(suggestion)
+                setDestination(NavigationDestination(name: place.name, address: place.address, coordinate: place.coordinate))
+            } catch is CancellationError {
+                return
+            } catch {
+                isPlaceUnavailable = true
+            }
+        }
+    }
+
+    private func chooseMapPoint(_ coordinate: GeoCoordinate) {
+        let address = PlaceNaming.fallbackName(latitude: coordinate.latitude, longitude: coordinate.longitude)
+        setDestination(NavigationDestination(name: Self.droppedPinName, address: address, coordinate: coordinate))
+        Task {
+            if let name = await services.placeName(coordinate), planner.destination?.coordinate == coordinate {
+                planner.rename(destinationTo: name)
+            }
+        }
+    }
+
+    private func setDestination(_ destination: NavigationDestination) {
+        guard !session.isActive else { return }
+        isSearchPresented = false
+        search.query = ""
+        planner.plan(to: destination, options: RouteOptions(avoidTolls: avoidsTolls, avoidHighways: avoidsHighways))
+        withAnimation(reduceMotion ? nil : .smooth) {
+            cameraPosition = .camera(MapCamera(centerCoordinate: destination.coordinate.locationCoordinate, distance: Self.destinationDistance))
+        }
+    }
+
+    private func fit(_ route: Route) {
+        let rect = route.coordinates
+            .map { MKMapRect(origin: MKMapPoint($0.locationCoordinate), size: MKMapSize()) }
+            .reduce(MKMapRect.null) { $0.union($1) }
+        guard !rect.isNull else { return }
+        let padded = rect.insetBy(dx: -rect.width * Self.routePadding, dy: -rect.height * Self.routePadding)
+        withAnimation(reduceMotion ? nil : .smooth) {
+            cameraPosition = .rect(padded)
+        }
+    }
+
+    private func syncSession() {
+        if planner.destination != nil {
+            session.preview(planner.route, to: planner.destination)
+        } else if session.state == .preview {
+            session.preview(nil, to: nil)
+        }
+    }
+
+    private func pinDestination() {
+        guard let destination = planner.destination else { return }
+        isPinning = true
+        Task {
+            if let place = await places.pin(latitude: destination.coordinate.latitude, longitude: destination.coordinate.longitude) {
+                if destination.name == Self.droppedPinName {
+                    planner.rename(destinationTo: place.name)
+                } else {
+                    place.name = destination.name
+                    try? modelContext.save()
+                }
+                pinnedPlaceID = place.id
+            }
+            isPinning = false
+        }
+    }
+
+    private func closeRoute() {
+        planner.clear()
+    }
+
+    private func startNavigation() {
+        guard let destination = planner.destination, session.start() else { return }
+        recents.add(destination)
+        navigationStarts += 1
+    }
+
+    private func endNavigation() {
+        session.end()
+        planner.clear()
+    }
+}
+
+private struct LocationNote: View {
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: "location.slash")
+                .font(.kestrelLabel)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Route start needs location")
+                    .font(.kestrelLabelEmphasized)
+                Text("Search still works. Allow location access to get routes from where you are.")
+                    .font(.kestrelCaption)
+                    .foregroundStyle(Color.boneSecondary)
+            }
+            Spacer(minLength: 8)
+            Button {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    openURL(url)
+                }
+            } label: {
+                Chip {
+                    Text("Settings")
+                        .font(.kestrelLabelEmphasized)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens Kestrel in the Settings app")
+        }
+        .kestrelBox(cornerRadius: KestrelRadius.listRow)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+#Preview("Route", traits: .seededData) {
+    @Previewable @Environment(\.modelContext) var modelContext
+    @Previewable @State var scenario = NavigationServices.FakeScenario.route
+    @Previewable @State var isSearchPresented = false
+    @Previewable @State var search = PlaceSearchModel(service: FakePlaceSearchService())
+    NavigateView(
+        places: ParkedLocationService(
+            bikeService: MockBikeService(status: .disconnected),
+            locationProvider: CoreLocationProvider(),
+            geocoder: MapKitPlaceGeocoder(),
+            modelContext: modelContext
+        ),
+        services: .fake(scenario),
+        recents: RecentDestinations(defaults: UserDefaults(suiteName: "preview.navigate") ?? .standard),
+        search: search,
+        isSearchPresented: $isSearchPresented
+    )
+    .id(scenario)
+    .environment(NavigationSession())
+    .safeAreaInset(edge: .top) {
+        Picker("Scenario", selection: $scenario) {
+            ForEach(NavigationServices.FakeScenario.allCases) { scenario in
+                Text(scenario.rawValue).tag(scenario)
+            }
+        }
+        .pickerStyle(.menu)
+    }
+    .preferredColorScheme(.dark)
+}

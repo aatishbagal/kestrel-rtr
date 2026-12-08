@@ -90,6 +90,13 @@ final class CoreLocationProvider: NSObject, LocationProvider {
         }
     }
 
+    var isAuthorizationDenied: Bool {
+        switch manager.authorizationStatus {
+        case .denied, .restricted: true
+        default: false
+        }
+    }
+
     private var isAuthorized: Bool {
         switch manager.authorizationStatus {
         case .authorizedAlways, .authorizedWhenInUse: true

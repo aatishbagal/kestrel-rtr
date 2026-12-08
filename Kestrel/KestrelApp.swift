@@ -1,4 +1,5 @@
 import BikeKit
+import NavKit
 import SwiftData
 import SwiftUI
 
@@ -9,8 +10,11 @@ struct KestrelApp: App {
     @State private var parkedLocation: ParkedLocationService
     @State private var rideDeletion: RideDeletion
     @State private var packetCapture: PacketCapture
+    @State private var navigationSession = NavigationSession()
+    @State private var recentDestinations = RecentDestinations()
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
     private let modelContainer: ModelContainer
+    private let navigationServices: NavigationServices
 
     init() {
         do {
@@ -34,12 +38,21 @@ struct KestrelApp: App {
             geocoder: MapKitPlaceGeocoder(),
             modelContext: modelContainer.mainContext
         ))
+        navigationServices = .forLaunch(locationProvider: locationProvider)
     }
 
     var body: some Scene {
         WindowGroup {
-            RootTabView(rideSession: rideRecording, places: parkedLocation, rideDeletion: rideDeletion, packetCapture: packetCapture)
-                .preferredColorScheme(appearance.colorScheme)
+            RootTabView(
+                rideSession: rideRecording,
+                places: parkedLocation,
+                rideDeletion: rideDeletion,
+                packetCapture: packetCapture,
+                navigation: navigationServices,
+                recentDestinations: recentDestinations
+            )
+            .environment(navigationSession)
+            .preferredColorScheme(appearance.colorScheme)
                 .task {
                     bikeService.start()
                     async let recording: Void = rideRecording.run()

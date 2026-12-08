@@ -1,4 +1,5 @@
 import BikeKit
+import NavKit
 import SwiftData
 import SwiftUI
 
@@ -11,13 +12,35 @@ struct RootTabView: View {
     let places: ParkedLocationService
     let rideDeletion: RideDeletion
     let packetCapture: PacketCapture
+    let navigation: NavigationServices
+    let recentDestinations: RecentDestinations
 
     @State private var selection = Destination.home
+    @State private var placeSearch: PlaceSearchModel
+    @State private var isPlaceSearchPresented = false
+    @State private var placeSearchSubmissions = 0
     @State private var isShortRidePromptDeferred = false
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
     @Environment(\.scenePhase) private var scenePhase
+
+    init(
+        rideSession: RideRecordingService,
+        places: ParkedLocationService,
+        rideDeletion: RideDeletion,
+        packetCapture: PacketCapture,
+        navigation: NavigationServices,
+        recentDestinations: RecentDestinations
+    ) {
+        self.rideSession = rideSession
+        self.places = places
+        self.rideDeletion = rideDeletion
+        self.packetCapture = packetCapture
+        self.navigation = navigation
+        self.recentDestinations = recentDestinations
+        _placeSearch = State(initialValue: PlaceSearchModel(service: navigation.placeSearch))
+    }
 
     private var isShortRidePromptPresented: Binding<Bool> {
         Binding {
@@ -29,9 +52,7 @@ struct RootTabView: View {
         }
     }
 
-    var body: some View {
-        @Bindable var rideSession = rideSession
-
+    private var tabs: some View {
         TabView(selection: $selection) {
             Tab("Home", systemImage: "house", value: .home) {
                 HomeView(session: rideSession) { selection = $0 }
@@ -43,9 +64,26 @@ struct RootTabView: View {
                 SettingsView(session: rideSession, packetCapture: packetCapture)
             }
             Tab("Navigate", systemImage: "arrow.triangle.turn.up.right.diamond", value: .navigate, role: .search) {
-                PlacesView(places: places)
+                NavigateView(
+                    places: places,
+                    services: navigation,
+                    recents: recentDestinations,
+                    search: placeSearch,
+                    isSearchPresented: $isPlaceSearchPresented,
+                    searchSubmissions: placeSearchSubmissions
+                )
             }
         }
+        .searchable(text: $placeSearch.query, isPresented: $isPlaceSearchPresented, prompt: "Search places")
+        .onSubmit(of: .search) {
+            placeSearchSubmissions += 1
+        }
+    }
+
+    var body: some View {
+        @Bindable var rideSession = rideSession
+
+        tabs
         .tabBarMinimizeBehavior(.onScrollDown)
         .sensoryFeedback(trigger: rideSession.activeRide?.id) { old, new in
             guard isHapticsEnabled else { return nil }
@@ -189,8 +227,16 @@ private extension View {
     let locationProvider = CoreLocationProvider()
     let session = RideRecordingService(bikeService: bikeService, locationProvider: locationProvider, modelContext: modelContext)
     let places = ParkedLocationService(bikeService: bikeService, locationProvider: locationProvider, geocoder: MapKitPlaceGeocoder(), modelContext: modelContext)
-    RootTabView(rideSession: session, places: places, rideDeletion: RideDeletion(modelContext: modelContext), packetCapture: PacketCapture(bikeService: bikeService))
-        .preferredColorScheme(.dark)
+    RootTabView(
+        rideSession: session,
+        places: places,
+        rideDeletion: RideDeletion(modelContext: modelContext),
+        packetCapture: PacketCapture(bikeService: bikeService),
+        navigation: .fake(.route),
+        recentDestinations: RecentDestinations(defaults: UserDefaults(suiteName: "preview.navigate") ?? .standard)
+    )
+    .environment(NavigationSession())
+    .preferredColorScheme(.dark)
         .task {
             bikeService.start()
             async let recording: Void = session.run()

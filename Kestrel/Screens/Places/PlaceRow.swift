@@ -1,8 +1,10 @@
 import MapKit
+import NavKit
 import SwiftUI
 
 struct PlaceRow: View {
     let place: Place
+    let go: () -> Void
 
     var body: some View {
         HStack(spacing: 14) {
@@ -13,8 +15,7 @@ struct PlaceRow: View {
                 .font(.kestrelLabel)
                 .lineLimit(2)
             Spacer(minLength: 8)
-            // Starts turn-by-turn navigation once the navigation engine arrives in milestone 5.
-            Button {} label: {
+            Button(action: go) {
                 Chip {
                     Text("Go")
                         .font(.kestrelLabelEmphasized)
@@ -22,6 +23,7 @@ struct PlaceRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Go to \(place.name)")
+            .accessibilityHint("Shows the route")
         }
         .kestrelBox(cornerRadius: KestrelRadius.listRow)
     }
@@ -39,6 +41,14 @@ extension Place {
             default: "mappin"
             }
         }
+    }
+
+    var geoCoordinate: GeoCoordinate {
+        GeoCoordinate(latitude: latitude, longitude: longitude)
+    }
+
+    var destination: NavigationDestination {
+        NavigationDestination(name: name, coordinate: geoCoordinate)
     }
 
     var mapSymbolName: String {
@@ -60,6 +70,12 @@ extension Place {
 }
 
 extension Array where Element == Place {
+    static let sameSpotMetres: Double = 30
+
+    func matching(_ destination: NavigationDestination) -> Place? {
+        first { $0.geoCoordinate.distance(to: destination.coordinate) <= Self.sameSpotMetres }
+    }
+
     var parked: Place? {
         filter { $0.kind == .parked }.max { $0.createdAt < $1.createdAt }
     }
@@ -72,9 +88,9 @@ extension Array where Element == Place {
 #Preview {
     VStack(spacing: 10) {
         ForEach(PreviewSeedData.pinnedPlaces) { place in
-            PlaceRow(place: place)
+            PlaceRow(place: place) {}
         }
-        PlaceRow(place: Place(kind: .pinned, name: "Sinhagad Fort parking", latitude: 18.3663, longitude: 73.7559))
+        PlaceRow(place: Place(kind: .pinned, name: "Sinhagad Fort parking", latitude: 18.3663, longitude: 73.7559)) {}
     }
     .padding(16)
     .frame(maxHeight: .infinity)
