@@ -1,3 +1,4 @@
+// Models the 20-byte 5B...FF checksummed frame family, not the N112 (service 5500) family.
 // Synthetic message layouts for the developer screen. The data IDs come from the Jupiter report, and so
 // does the network-type position (byte 11, 0x04 = 4G); every other byte position, unit and encoding here
 // is a placeholder guess until milestone 3 checks it against the RTR.

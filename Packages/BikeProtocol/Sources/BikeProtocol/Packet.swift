@@ -1,3 +1,4 @@
+// Models the 20-byte 5B...FF checksummed frame family, not the N112 (service 5500) family.
 // Framing and checksum follow the Jupiter report and are placeholder guesses until they are checked
 // against the RTR in milestone 3. Every row of the Bike protocol table in docs/project-plan.md is still
 // "To check".

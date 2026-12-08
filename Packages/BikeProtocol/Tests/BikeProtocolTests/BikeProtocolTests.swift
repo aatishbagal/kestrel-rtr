@@ -1,3 +1,4 @@
+// Models the 20-byte 5B...FF checksummed frame family, not the N112 (service 5500) family.
 import Testing
 @testable import BikeProtocol
 
