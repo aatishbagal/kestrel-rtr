@@ -1,8 +1,10 @@
+import BikeKit
 import SwiftData
 import SwiftUI
 
 struct HomeParkedContent: View {
     let grid: BentoGrid
+    let bikeStatus: BikeStatus
     let canStartSortie: Bool
     let startSortie: () -> Void
     let openTab: (RootTabView.Destination) -> Void
@@ -11,11 +13,13 @@ struct HomeParkedContent: View {
 
     @Query private var rides: [Ride]
     @Environment(RideDeletion.self) private var deletion: RideDeletion?
+    @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
+    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
     @Query(sort: [SortDescriptor(\Place.sortOrder), SortDescriptor(\Place.createdAt)]) private var places: [Place]
 
     var body: some View {
         VStack(alignment: .leading, spacing: BentoGrid.spacing) {
-            bikePhoto
+            bikeBox
             lifetime
             pinned
             if canStartSortie {
@@ -25,15 +29,9 @@ struct HomeParkedContent: View {
         }
     }
 
-    // The repo's neutral placeholder until the bike photo flow exists.
-    private var bikePhoto: some View {
-        Image(systemName: "motorcycle")
-            .font(.system(size: 110))
-            .foregroundStyle(Color.bone)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .kestrelBox(glow: .bottom)
+    private var bikeBox: some View {
+        BikeStatusBox(status: bikeStatus, lastKnown: lastKnownBike?.value(for: bikeSource))
             .frame(height: grid.span(2))
-            .accessibilityLabel("Bike photo")
     }
 
     private var lifetime: some View {

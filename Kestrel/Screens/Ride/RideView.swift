@@ -31,6 +31,19 @@ struct RideView: View {
                     .animation(.snappy, value: gearText)
             }
 
+            if !clusterTiles.isEmpty {
+                HStack(spacing: BentoGrid.spacing) {
+                    ForEach(clusterTiles) { tile in
+                        CompactStatBox(title: tile.title) {
+                            Text("\(Text(tile.value)) \(Text(tile.unit).font(.kestrelMeta).foregroundStyle(Color.boneSecondary))")
+                                .contentTransition(.numericText())
+                        }
+                    }
+                }
+                .frame(height: grid.half)
+                .animation(.smooth, value: clusterTiles.map(\.id))
+            }
+
             HStack(spacing: BentoGrid.spacing) {
                 // Navigation arrives in milestone 5; this is inert until then.
                 Button {} label: {
@@ -108,6 +121,18 @@ struct RideView: View {
         }
     }
 
+    // Values the bike reports beyond speed, RPM and gear. A value the bike has not sent has no tile.
+    // Top and average speed are left out: a second row would squeeze the speedometer on smaller phones.
+    private var clusterTiles: [ClusterTile] {
+        guard let telemetry else { return [] }
+        return [
+            // A count of cluster fuel bars; the number of bars in a full tank is unconfirmed.
+            telemetry.fuelBars.map { ClusterTile(id: "fuel", title: "Fuel", value: $0.formatted(), unit: "bars") },
+            telemetry.distanceToEmptyKm.map { ClusterTile(id: "range", title: "Range", value: $0.formatted(), unit: "km") },
+            telemetry.odometerKm.map { ClusterTile(id: "odometer", title: "Odo", value: $0.formatted(.number.precision(.fractionLength(0))), unit: "km") },
+        ].compactMap { $0 }
+    }
+
     private var glowIntensity: Double {
         0.3 + 1.3 * min(Double(telemetry?.speedKmh ?? 0) / Speedometer.maxSpeedKmh, 1)
     }
@@ -132,6 +157,13 @@ struct RideView: View {
         guard let startedAt = session.activeRide?.startedAt else { return "Recording" }
         return "Recording since \(startedAt.formatted(date: .omitted, time: .shortened))"
     }
+}
+
+private struct ClusterTile: Identifiable {
+    let id: String
+    let title: String
+    let value: String
+    let unit: String
 }
 
 extension RideRecordingService.ActiveRide {

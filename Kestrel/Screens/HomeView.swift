@@ -17,6 +17,7 @@ struct HomeView: View {
                 header
                 HomeParkedContent(
                     grid: BentoGrid(width: width),
+                    bikeStatus: session.status,
                     canStartSortie: session.activeRide == nil,
                     startSortie: { session.startSortie() },
                     openTab: openTab
