@@ -20,7 +20,10 @@ struct NavigateSearchList: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .scrollDismissesKeyboard(.immediately)
-        .background(Color.background)
+        .background {
+            Color.background
+                .ignoresSafeArea()
+        }
     }
 
     @ViewBuilder
