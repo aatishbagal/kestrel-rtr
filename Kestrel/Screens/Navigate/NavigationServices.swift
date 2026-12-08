@@ -15,6 +15,8 @@ struct NavigationServices {
 
     // Launch with `-KestrelNavigationFake <scenario>` to use the fakes instead of MapKit and GPS.
     static let fakeScenarioArgument = "KestrelNavigationFake"
+    // Launch with `-KestrelNavigationSimulate YES` to ride the started route with the simulated location provider.
+    static let simulateArgument = "KestrelNavigationSimulate"
     static let fakeOrigin = GeoCoordinate(latitude: 18.5308, longitude: 73.8475)
 
     var routeProvider: any RouteProvider
@@ -23,6 +25,7 @@ struct NavigationServices {
     var isLocationDenied: () -> Bool
     var requestLocationAuthorization: () -> Void
     var placeName: (GeoCoordinate) async -> String?
+    var guidanceLocations: @MainActor (Route) -> any LocationSampleProvider
 
     static func live(locationProvider: CoreLocationProvider, geocoder: any PlaceGeocoder = MapKitPlaceGeocoder()) -> Self {
         NavigationServices(
@@ -33,7 +36,8 @@ struct NavigationServices {
             },
             isLocationDenied: { locationProvider.isAuthorizationDenied },
             requestLocationAuthorization: locationProvider.requestAuthorization,
-            placeName: { await geocoder.placeName(latitude: $0.latitude, longitude: $0.longitude) }
+            placeName: { await geocoder.placeName(latitude: $0.latitude, longitude: $0.longitude) },
+            guidanceLocations: { _ in CoreLocationSampleProvider(requestAuthorization: locationProvider.requestAuthorization) }
         )
     }
 
@@ -51,16 +55,21 @@ struct NavigationServices {
             currentLocation: { scenario == .locationDenied ? nil : fakeOrigin },
             isLocationDenied: { scenario == .locationDenied },
             requestLocationAuthorization: {},
-            placeName: { _ in nil }
+            placeName: { _ in nil },
+            guidanceLocations: { SimulatedLocationProvider(route: $0) }
         )
     }
 
     static func forLaunch(locationProvider: CoreLocationProvider, defaults: UserDefaults = .standard) -> Self {
+        var services = live(locationProvider: locationProvider)
         #if DEBUG
         if let raw = defaults.string(forKey: fakeScenarioArgument), let scenario = FakeScenario(rawValue: raw) {
-            return fake(scenario)
+            services = fake(scenario)
+        }
+        if defaults.bool(forKey: simulateArgument) {
+            services.guidanceLocations = { SimulatedLocationProvider(route: $0) }
         }
         #endif
-        return live(locationProvider: locationProvider)
+        return services
     }
 }

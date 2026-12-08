@@ -87,6 +87,24 @@ struct NavigationServicesTests {
 
         #expect(services.routeProvider is AppleRouteProvider)
         #expect(services.placeSearch is MapKitPlaceSearchService)
+        #expect(services.guidanceLocations(FakeRouteProvider.route(from: NavigationServices.fakeOrigin, to: NavigationServices.fakeOrigin)) is CoreLocationSampleProvider)
+    }
+
+    @Test func simulateArgumentRidesTheRouteWithLiveRouting() {
+        let defaults = makeDefaults()
+        defaults.set(true, forKey: NavigationServices.simulateArgument)
+        let route = FakeRouteProvider.route(from: NavigationServices.fakeOrigin, to: GeoCoordinate(latitude: 18.5, longitude: 73.85))
+
+        let services = NavigationServices.forLaunch(locationProvider: CoreLocationProvider(), defaults: defaults)
+        let provider = services.guidanceLocations(route) as? SimulatedLocationProvider
+
+        #expect(services.routeProvider is AppleRouteProvider)
+        #expect(provider?.replay.route == route)
+    }
+
+    @Test func fakesRideTheRouteWithoutGPS() {
+        let route = FakeRouteProvider.route(from: NavigationServices.fakeOrigin, to: GeoCoordinate(latitude: 18.5, longitude: 73.85))
+        #expect(NavigationServices.fake(.route).guidanceLocations(route) is SimulatedLocationProvider)
     }
 
     @Test(arguments: [

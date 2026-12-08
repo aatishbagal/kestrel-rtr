@@ -192,7 +192,11 @@ extension Route {
     }
 
     var formattedTravelTime: String {
-        Duration.seconds(max(expectedTravelTime, 60)).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
+        Self.formattedTravelTime(expectedTravelTime)
+    }
+
+    static func formattedTravelTime(_ time: TimeInterval) -> String {
+        Duration.seconds(max(time, 60)).formatted(.units(allowed: [.hours, .minutes], width: .abbreviated))
     }
 }
 

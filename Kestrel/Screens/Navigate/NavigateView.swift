@@ -51,7 +51,7 @@ struct NavigateView: View {
         NavigationStack {
             Group {
                 if session.isActive, let route = session.route, let destination = session.destination {
-                    NavigationPlaceholderView(destination: destination, route: route, end: endNavigation)
+                    NavigationPlaceholderView(destination: destination, route: route, guidance: session.guidance, end: endNavigation)
                 } else {
                     map
                 }
@@ -201,7 +201,7 @@ struct NavigateView: View {
 
     private func syncSession() {
         if planner.destination != nil {
-            session.preview(planner.route, to: planner.destination)
+            session.preview(planner.route, to: planner.destination, options: planner.options)
         } else if session.state == .preview {
             session.preview(nil, to: nil)
         }
@@ -229,7 +229,8 @@ struct NavigateView: View {
     }
 
     private func startNavigation() {
-        guard let destination = planner.destination, session.start() else { return }
+        guard let destination = planner.destination, let route = session.route,
+              session.start(locations: services.guidanceLocations(route), routeProvider: services.routeProvider) else { return }
         recents.add(destination)
         navigationStarts += 1
     }
