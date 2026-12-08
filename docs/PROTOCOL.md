@@ -214,6 +214,42 @@ Notify behaviour:
 | Disconnects without a write, and after how long | |
 | Anything iOS asked for (pairing, permission) | |
 
+## Write trial
+
+Prompt 3.3: the first writes to the bike. Each step is sent by hand from the Developer screen after a confirmation that shows the bytes, to 5502 without response and nowhere else, followed by a 10 second listening window. The owner fills these tables in after testing.
+
+Date, bike state (ignition, engine), iOS version and network class byte used:
+
+Send V (`56 4B 65 73 74 72 65 6C 24`, "Kestrel"):
+
+| Bytes sent | What came back on 5501 | Cluster behaviour |
+| --- | --- | --- |
+| | | |
+
+Send X, three times 200 ms apart (`58 00 04 00 00 00`, or `58 00 04 00 00 03` with network class 3):
+
+| Bytes sent | What came back on 5501 | Cluster behaviour |
+| --- | --- | --- |
+| | | |
+
+Send START (`57 11`):
+
+| Bytes sent | What came back on 5501 | Cluster behaviour |
+| --- | --- | --- |
+| | | |
+
+Send H (`48`, 12-hour hour, minute, PM flag, from the phone clock when the confirmation opens):
+
+| Bytes sent | What came back on 5501 | Cluster behaviour |
+| --- | --- | --- |
+| | | |
+
+Send M (`4D 52 69 64 65 72 24`, "Rider"):
+
+| Bytes sent | What came back on 5501 | Cluster behaviour |
+| --- | --- | --- |
+| | | |
+
 ## Community references
 
 - https://github.com/Pavanayi1/tvs-dash (MIT)
