@@ -7,12 +7,24 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0DC07FC130C9289000C3CC54 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0DC07FC030C9289000C3CC54 /* WidgetKit.framework */; };
+		0DC07FC330C9289000C3CC54 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0DC07FC230C9289000C3CC54 /* SwiftUI.framework */; };
+		0DC07FD430C9289100C3CC54 /* KestrelLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0DC07FBE30C9289000C3CC54 /* KestrelLiveActivityExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		4B0000000000000000000040 /* BikeProtocol in Frameworks */ = {isa = PBXBuildFile; productRef = 4B0000000000000000000030 /* BikeProtocol */; };
 		4B0000000000000000000041 /* BikeKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4B0000000000000000000031 /* BikeKit */; };
 		4B0000000000000000000042 /* NavKit in Frameworks */ = {isa = PBXBuildFile; productRef = 4B0000000000000000000032 /* NavKit */; };
+		4B0000000000000000000043 /* RideActivity in Frameworks */ = {isa = PBXBuildFile; productRef = 4B0000000000000000000033 /* RideActivity */; };
+		4B0000000000000000000044 /* RideActivity in Frameworks */ = {isa = PBXBuildFile; productRef = 4B0000000000000000000034 /* RideActivity */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		0DC07FD230C9289100C3CC54 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4B0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0DC07FBD30C9289000C3CC54;
+			remoteInfo = KestrelLiveActivityExtension;
+		};
 		4B0000000000000000000053 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 4B0000000000000000000001 /* Project object */;
@@ -22,12 +34,53 @@
 		};
 /* End PBXContainerItemProxy section */
 
+/* Begin PBXCopyFilesBuildPhase section */
+		0DC07FD530C9289100C3CC54 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				0DC07FD430C9289100C3CC54 /* KestrelLiveActivityExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
 /* Begin PBXFileReference section */
+		0DC07FBE30C9289000C3CC54 /* KestrelLiveActivityExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KestrelLiveActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		0DC07FC030C9289000C3CC54 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		0DC07FC230C9289000C3CC54 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		4B000000000000000000001A /* Kestrel.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Kestrel.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4B000000000000000000005A /* KestrelTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KestrelTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		0DC07FD930C9289100C3CC54 /* Exceptions for "KestrelLiveActivity" folder in "KestrelLiveActivityExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 0DC07FBD30C9289000C3CC54 /* KestrelLiveActivityExtension */;
+		};
+		4B000000000000000000005E /* Exceptions for "Kestrel" folder in "KestrelLiveActivityExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Assets.xcassets,
+				DesignSystem/Chip.swift,
+				"DesignSystem/Font+Kestrel.swift",
+				DesignSystem/KestrelBox.swift,
+			);
+			target = 0DC07FBD30C9289000C3CC54 /* KestrelLiveActivityExtension */;
+		};
+		4B000000000000000000005F /* Exceptions for "KestrelLiveActivity" folder in "Kestrel" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Intents.swift,
+			);
+			target = 4B0000000000000000000010 /* Kestrel */;
+		};
 		4B000000000000000000005D /* Exceptions for "Kestrel" folder in "Kestrel" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
@@ -38,10 +91,20 @@
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		0DC07FC430C9289000C3CC54 /* KestrelLiveActivity */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				0DC07FD930C9289100C3CC54 /* Exceptions for "KestrelLiveActivity" folder in "KestrelLiveActivityExtension" target */,
+				4B000000000000000000005F /* Exceptions for "KestrelLiveActivity" folder in "Kestrel" target */,
+			);
+			path = KestrelLiveActivity;
+			sourceTree = "<group>";
+		};
 		4B0000000000000000000004 /* Kestrel */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				4B000000000000000000005D /* Exceptions for "Kestrel" folder in "Kestrel" target */,
+				4B000000000000000000005E /* Exceptions for "Kestrel" folder in "KestrelLiveActivityExtension" target */,
 			);
 			path = Kestrel;
 			sourceTree = "<group>";
@@ -54,6 +117,16 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		0DC07FBB30C9289000C3CC54 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0DC07FC330C9289000C3CC54 /* SwiftUI.framework in Frameworks */,
+				0DC07FC130C9289000C3CC54 /* WidgetKit.framework in Frameworks */,
+				4B0000000000000000000044 /* RideActivity in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4B0000000000000000000012 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -61,6 +134,7 @@
 				4B0000000000000000000040 /* BikeProtocol in Frameworks */,
 				4B0000000000000000000041 /* BikeKit in Frameworks */,
 				4B0000000000000000000042 /* NavKit in Frameworks */,
+				4B0000000000000000000043 /* RideActivity in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -74,11 +148,22 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		0DC07FBF30C9289000C3CC54 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				0DC07FC030C9289000C3CC54 /* WidgetKit.framework */,
+				0DC07FC230C9289000C3CC54 /* SwiftUI.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
 		4B0000000000000000000002 = {
 			isa = PBXGroup;
 			children = (
 				4B0000000000000000000004 /* Kestrel */,
 				4B0000000000000000000054 /* KestrelTests */,
+				0DC07FC430C9289000C3CC54 /* KestrelLiveActivity */,
+				0DC07FBF30C9289000C3CC54 /* Frameworks */,
 				4B0000000000000000000003 /* Products */,
 			);
 			sourceTree = "<group>";
@@ -88,6 +173,7 @@
 			children = (
 				4B000000000000000000001A /* Kestrel.app */,
 				4B000000000000000000005A /* KestrelTests.xctest */,
+				0DC07FBE30C9289000C3CC54 /* KestrelLiveActivityExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -95,6 +181,29 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0DC07FBD30C9289000C3CC54 /* KestrelLiveActivityExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0DC07FD830C9289100C3CC54 /* Build configuration list for PBXNativeTarget "KestrelLiveActivityExtension" */;
+			buildPhases = (
+				0DC07FBA30C9289000C3CC54 /* Sources */,
+				0DC07FBB30C9289000C3CC54 /* Frameworks */,
+				0DC07FBC30C9289000C3CC54 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0DC07FC430C9289000C3CC54 /* KestrelLiveActivity */,
+			);
+			name = KestrelLiveActivityExtension;
+			packageProductDependencies = (
+				4B0000000000000000000034 /* RideActivity */,
+			);
+			productName = KestrelLiveActivityExtension;
+			productReference = 0DC07FBE30C9289000C3CC54 /* KestrelLiveActivityExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		4B0000000000000000000010 /* Kestrel */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 4B0000000000000000000014 /* Build configuration list for PBXNativeTarget "Kestrel" */;
@@ -102,10 +211,12 @@
 				4B0000000000000000000011 /* Sources */,
 				4B0000000000000000000012 /* Frameworks */,
 				4B0000000000000000000013 /* Resources */,
+				0DC07FD530C9289100C3CC54 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				0DC07FD330C9289100C3CC54 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				4B0000000000000000000004 /* Kestrel */,
@@ -115,6 +226,7 @@
 				4B0000000000000000000030 /* BikeProtocol */,
 				4B0000000000000000000031 /* BikeKit */,
 				4B0000000000000000000032 /* NavKit */,
+				4B0000000000000000000033 /* RideActivity */,
 			);
 			productName = Kestrel;
 			productReference = 4B000000000000000000001A /* Kestrel.app */;
@@ -148,9 +260,12 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = 1;
-				LastSwiftUpdateCheck = 2700;
+				LastSwiftUpdateCheck = 2720;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
+					0DC07FBD30C9289000C3CC54 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					4B0000000000000000000010 = {
 						CreatedOnToolsVersion = 27.0;
 					};
@@ -173,6 +288,7 @@
 				4B0000000000000000000020 /* XCLocalSwiftPackageReference "Packages/BikeProtocol" */,
 				4B0000000000000000000021 /* XCLocalSwiftPackageReference "Packages/BikeKit" */,
 				4B0000000000000000000022 /* XCLocalSwiftPackageReference "Packages/NavKit" */,
+				4B0000000000000000000023 /* XCLocalSwiftPackageReference "Packages/RideActivity" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 4B0000000000000000000003 /* Products */;
@@ -181,11 +297,19 @@
 			targets = (
 				4B0000000000000000000010 /* Kestrel */,
 				4B0000000000000000000050 /* KestrelTests */,
+				0DC07FBD30C9289000C3CC54 /* KestrelLiveActivityExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		0DC07FBC30C9289000C3CC54 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4B0000000000000000000013 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -203,6 +327,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0DC07FBA30C9289000C3CC54 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		4B0000000000000000000011 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -220,6 +351,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		0DC07FD330C9289100C3CC54 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0DC07FBD30C9289000C3CC54 /* KestrelLiveActivityExtension */;
+			targetProxy = 0DC07FD230C9289100C3CC54 /* PBXContainerItemProxy */;
+		};
 		4B0000000000000000000052 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 4B0000000000000000000010 /* Kestrel */;
@@ -228,6 +364,126 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		0DC07FD630C9289100C3CC54 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = Background;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 2AKT9FNM69;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = KestrelLiveActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = KestrelLiveActivity;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel.KestrelLiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		0DC07FD730C9289100C3CC54 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = Background;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 2AKT9FNM69;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = KestrelLiveActivity/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = KestrelLiveActivity;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel.KestrelLiveActivity;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 		4B0000000000000000000015 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -235,7 +491,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Kestrel/Kestrel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
 				DEVELOPMENT_TEAM = 2AKT9FNM69;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -245,6 +500,7 @@
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
 				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -253,7 +509,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.10.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -278,7 +533,6 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Kestrel/Kestrel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 13;
 				DEVELOPMENT_TEAM = 2AKT9FNM69;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
@@ -288,6 +542,7 @@
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
 				INFOPLIST_KEY_NSLocationAlwaysUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating.";
+				INFOPLIST_KEY_NSSupportsLiveActivities = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -296,7 +551,6 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.10.0;
 				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -322,6 +576,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 13;
 				DEBUG_INFORMATION_FORMAT = dwarf;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
@@ -337,6 +592,7 @@
 				);
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 0.10.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -354,6 +610,7 @@
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
 				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 13;
 				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_NS_ASSERTIONS = NO;
@@ -363,6 +620,7 @@
 				GCC_NO_COMMON_BLOCKS = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MARKETING_VERSION = 0.10.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				SDKROOT = iphoneos;
@@ -414,6 +672,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		0DC07FD830C9289100C3CC54 /* Build configuration list for PBXNativeTarget "KestrelLiveActivityExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0DC07FD630C9289100C3CC54 /* Debug */,
+				0DC07FD730C9289100C3CC54 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		4B0000000000000000000014 /* Build configuration list for PBXNativeTarget "Kestrel" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -456,6 +723,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/NavKit;
 		};
+		4B0000000000000000000023 /* XCLocalSwiftPackageReference "Packages/RideActivity" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/RideActivity;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -470,6 +741,14 @@
 		4B0000000000000000000032 /* NavKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = NavKit;
+		};
+		4B0000000000000000000033 /* RideActivity */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RideActivity;
+		};
+		4B0000000000000000000034 /* RideActivity */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = RideActivity;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

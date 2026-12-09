@@ -1,26 +1,18 @@
 import Foundation
 import NavKit
+import RideActivity
 
 // Every distance, time and sentence shown or spoken during navigation is built here.
 enum GuidanceFormatting {
-    static let kilometreThreshold = 1000.0
-    static let wholeKilometreThreshold = 100_000.0
-    static let shownMetreStep = 10.0
+    static let kilometreThreshold = RideActivityFormatting.kilometreThreshold
+    static let wholeKilometreThreshold = RideActivityFormatting.wholeKilometreThreshold
+    static let shownMetreStep = RideActivityFormatting.shownMetreStep
     static let spokenNearMetreStep = 10.0
     static let spokenFarMetreStep = 50.0
     static let spokenNearLimit = 100.0
 
     static func distance(_ metres: Double, locale: Locale = .current) -> String {
-        let rounded = rounded(max(metres, 0), step: shownMetreStep)
-        let style = Measurement<UnitLength>.FormatStyle.self
-        if rounded < kilometreThreshold {
-            return Measurement(value: rounded, unit: UnitLength.meters)
-                .formatted(style.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))).locale(locale))
-        }
-        let kilometres = Measurement(value: rounded, unit: UnitLength.meters).converted(to: .kilometers)
-        let digits = rounded < wholeKilometreThreshold ? 1 : 0
-        return kilometres
-            .formatted(style.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(digits))).locale(locale))
+        RideActivityFormatting.guidanceDistance(metres, locale: locale)
     }
 
     static func spokenDistance(_ metres: Double, locale: Locale = .current) -> String {
@@ -49,7 +41,7 @@ enum GuidanceFormatting {
     }
 
     static func arrivalTime(_ date: Date, locale: Locale = .current) -> String {
-        date.formatted(Date.FormatStyle(date: .omitted, time: .shortened).locale(locale))
+        RideActivityFormatting.arrivalTime(date, locale: locale)
     }
 
     static func roundedMinutes(_ seconds: TimeInterval) -> Double {
@@ -156,13 +148,7 @@ enum GuidancePhrasing {
 
 extension RouteStatus {
     var title: String? {
-        switch self {
-        case .onRoute: nil
-        case .offRoute: "Off route"
-        case .rerouting: "Rerouting"
-        case .rerouteFailed: "Reroute failed"
-        case .arrived: "Arrived"
-        }
+        RideActivityState.Navigation.Status(self).title
     }
 }
 

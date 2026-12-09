@@ -1,5 +1,6 @@
 import BikeKit
 import NavKit
+import RideActivity
 import SwiftData
 import SwiftUI
 
@@ -18,6 +19,7 @@ struct RootTabView: View {
     @State private var selection = Destination.home
     @State private var placeSearch: PlaceSearchModel
     @State private var isShortRidePromptDeferred = false
+    @State private var openedRideID: UUID?
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
@@ -56,7 +58,7 @@ struct RootTabView: View {
                 HomeView(session: rideSession) { selection = $0 }
             }
             Tab("Rides", systemImage: "road.lanes", value: .rides) {
-                RidesView()
+                RidesView(openedRideID: $openedRideID)
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
                 SettingsView(session: rideSession, packetCapture: packetCapture)
@@ -77,6 +79,11 @@ struct RootTabView: View {
 
         tabs
         .tabBarMinimizeBehavior(.onScrollDown)
+        .onOpenURL { url in
+            guard let id = RideActivityLink.rideID(from: url) else { return }
+            selection = .rides
+            openedRideID = id
+        }
         .sensoryFeedback(trigger: rideSession.activeRide?.id) { old, new in
             guard isHapticsEnabled else { return nil }
             if old == nil, new != nil, rideSession.activeRide?.kind == .sortie { return .start }

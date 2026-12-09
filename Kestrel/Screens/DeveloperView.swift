@@ -22,6 +22,9 @@ struct DeveloperView: View {
     @State private var section = Section.log
     @State private var isConfirmingClear = false
     @State private var isSimulatorPresented = false
+    @State private var isLiveActivityPresented = false
+
+    @Environment(LiveActivityController.self) private var liveActivity: LiveActivityController?
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
@@ -37,6 +40,10 @@ struct DeveloperView: View {
                 .kestrelListRow()
             simulatorRow
                 .kestrelListRow()
+            if liveActivity != nil {
+                liveActivityRow
+                    .kestrelListRow()
+            }
             Picker("Section", selection: $section) {
                 ForEach(Section.allCases) { section in
                     Text(section.title).tag(section)
@@ -90,15 +97,30 @@ struct DeveloperView: View {
         .navigationDestination(isPresented: $isSimulatorPresented) {
             NavigationSimulatorView()
         }
+        .navigationDestination(isPresented: $isLiveActivityPresented) {
+            if let liveActivity {
+                LiveActivityTestView(controller: liveActivity)
+            }
+        }
         .onAppear(perform: capture.start)
     }
 
-    // A NavigationLink row would get the List's own disclosure chevron on top of the box's chevron.
     private var simulatorRow: some View {
-        Button {
+        screenRow("Navigation simulator") {
             isSimulatorPresented = true
-        } label: {
-            SettingsRow("Navigation simulator") {
+        }
+    }
+
+    private var liveActivityRow: some View {
+        screenRow("Live Activity") {
+            isLiveActivityPresented = true
+        }
+    }
+
+    // A NavigationLink row would get the List's own disclosure chevron on top of the box's chevron.
+    private func screenRow(_ title: String, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            SettingsRow(title) {
                 Image(systemName: "chevron.right")
                     .font(.kestrelMeta.weight(.semibold))
                     .foregroundStyle(Color.boneTertiary)

@@ -1,23 +1,17 @@
 import NavKit
+import RideActivity
 
 enum GuidanceArrowSymbol {
-    static let roundabout = "arrow.trianglehead.clockwise"
+    static let roundabout = RideActivityArrow.roundabout.symbolName
 
     static func name(for arrow: GuidanceArrow, isRoundabout: Bool = false) -> String {
-        if isRoundabout, arrow != .arrive {
-            return roundabout
-        }
-        return switch arrow {
-        case .straight: "arrow.up"
-        case .slightRight: "arrow.up.right"
-        case .right: "arrow.turn.up.right"
-        case .sharpRight: "arrow.down.right"
-        case .slightLeft: "arrow.up.left"
-        case .left: "arrow.turn.up.left"
-        case .sharpLeft: "arrow.down.left"
-        case .uTurn: "arrow.uturn.left"
-        case .arrive: "flag.checkered"
-        }
+        RideActivityArrow(arrow, isRoundabout: isRoundabout).symbolName
+    }
+}
+
+extension RideActivityArrow {
+    init(_ arrow: GuidanceArrow, isRoundabout: Bool = false) {
+        self = RideActivityArrow(guidanceArrow: arrow.rawValue, isRoundabout: isRoundabout) ?? .straight
     }
 }
 
