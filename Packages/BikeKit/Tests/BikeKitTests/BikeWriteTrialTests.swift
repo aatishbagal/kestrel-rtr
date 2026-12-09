@@ -46,6 +46,7 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
         #expect(BikeWriteRecord.time(try #require(BikeClockTime(hour: 14, minute: 35))).bytes == [0x48, 0x02, 0x23, 0x01])
         #expect(BikeWriteRecord.time(try #require(BikeClockTime(hour: 0, minute: 5))).bytes == [0x48, 0x0C, 0x05, 0x00])
         #expect(BikeWriteRecord.time(try #require(BikeClockTime(hour: 12, minute: 0))).bytes == [0x48, 0x0C, 0x00, 0x01])
+        #expect(BikeWriteRecord.time(try #require(BikeClockTime(hour: 19, minute: 37))).bytes == [0x48, 0x07, 0x25, 0x01])
     }
 
     @Test func everyClockTimeIsAWellFormedTimeRecord() {
@@ -374,6 +375,11 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
         harness.service.disconnect()
         harness.service.setObservation(BikeTrialObservation(bluetoothIcon: .yes, telemetryStarted: .yes), for: .deviceName, inSession: id)
         #expect(harness.service.trialSessions.last?.observations[.deviceName] == BikeTrialObservation(bluetoothIcon: .yes, telemetryStarted: .yes))
+        let cluster = BikeTrialObservation(connectionMessage: .yes, greeting: .no, batteryIndicator: .yes)
+        harness.service.setObservation(cluster, for: .deviceName, inSession: id)
+        #expect(harness.service.trialSessions.last?.observations[.deviceName]?.connectionMessage == .yes)
+        #expect(harness.service.trialSessions.last?.observations[.deviceName]?.greeting == .no)
+        #expect(harness.service.trialSessions.last?.observations[.deviceName]?.batteryIndicator == .yes)
     }
 }
 

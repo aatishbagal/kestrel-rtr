@@ -288,15 +288,16 @@ final class Harness {
         #expect(await harness.waitForTraffic { $0.direction == .event && $0.note.hasPrefix("Unparsed") && $0.bytes == idle } != nil)
     }
 
-    @Test func rawRecordsReachTheLogAndUniqueIDIsMarkedIdentifying() async {
+    @Test func rawRecordsReachTheLogAndUniqueIDIsMasked() async {
         let harness = Harness()
         harness.connect()
         let unique: [UInt8] = [0x55, 1, 2, 3, 4, 5, 6, 7, 8]
         harness.notify(unique)
         let record = await harness.waitForTraffic { $0.note.hasPrefix("Raw record 55") }
-        #expect(record?.bytes == unique)
-        #expect(record?.isIdentifying == true)
+        #expect(record?.bytes == [0x55, 0, 0, 0, 0, 0, 0, 0, 0])
+        #expect(record?.maskedOffsets == Set(1...8))
         #expect(harness.service.fields[.uniqueID]?.isIdentifying == true)
+        #expect(harness.service.fields[.uniqueID]?.value == "Unique ID, hidden")
     }
 
     @Test func readInfoReadsEachCharacteristicOnceInTurn() async {

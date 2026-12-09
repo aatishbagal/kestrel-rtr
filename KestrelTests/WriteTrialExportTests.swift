@@ -69,7 +69,11 @@ private final class RecordingTransport: BikeTransport {
         transport.onEvent?(.valueUpdated(bike, BLEBikeService.notifyCharacteristic, .success([0x41, 0x2A, 0x00])))
         transport.onEvent?(.valueUpdated(bike, BLEBikeService.notifyCharacteristic, .success(uniqueID)))
         let session = try #require(service.openSession)
-        service.setObservation(BikeTrialObservation(bluetoothIcon: .yes, telemetryStarted: .no), for: .deviceName, inSession: session.id)
+        service.setObservation(
+            BikeTrialObservation(bluetoothIcon: .yes, telemetryStarted: .no, connectionMessage: .yes, greeting: .no, batteryIndicator: .unknown),
+            for: .deviceName,
+            inSession: session.id
+        )
         transport.onEvent?(.disconnected(bike, BikeTransportError(message: "CBErrorDomain 6: The connection has timed out unexpectedly.", isConnectionTimeout: true)))
 
         let export = CaptureExport(entries: [], source: .real, trialSessions: service.trialSessions)
@@ -90,17 +94,25 @@ private final class RecordingTransport: BikeTransport {
         #expect(written.windows.first?.cutShort == true)
         #expect(written.received.map(\.window) == [1, 1])
         #expect(written.received.first?.hex == "41 2A 00")
-        #expect(written.received.last?.hex == nil)
-        #expect(written.received.last?.redacted == true)
+        #expect(written.received.last?.hex == "55 XX XX XX XX XX XX XX XX")
+        #expect(written.received.last?.redacted == false)
         #expect(written.decodedFields.contains { $0.tag == "41" && $0.rawHex == "41 2A 00" && $0.value == "Speed 42 km/h" })
-        #expect(written.decodedFields.contains { $0.tag == "55" && $0.rawHex == nil && $0.redacted })
+        #expect(written.decodedFields.contains { $0.tag == "55" && $0.rawHex == nil && $0.redacted && $0.value == "Unique ID, hidden" })
         #expect(written.ownerNotes.first?.step == "V")
         #expect(written.ownerNotes.first?.bluetoothIconOnCluster == .yes)
         #expect(written.ownerNotes.first?.telemetryStarted == .no)
+        #expect(written.ownerNotes.first?.connectionMessageOnCluster == .yes)
+        #expect(written.ownerNotes.first?.greetingOnCluster == .no)
+        #expect(written.ownerNotes.first?.batteryIndicatorOnCluster == .unknown)
+        #expect(written.connectedSeconds > 0 && written.connectedSeconds < 60)
         #expect(written.disconnectReason == "Disconnected by the bike: CBError 6, timed out (the bike went silent or ignition was turned off)")
 
         let json = String(decoding: try export.data(), as: UTF8.self)
         #expect(!json.contains("A1 B2 C3"))
+        let unredacted = CaptureExport(entries: [], redactsIdentifiers: false, source: .real, trialSessions: service.trialSessions)
+        let unredactedJSON = String(decoding: try unredacted.data(), as: UTF8.self)
+        #expect(!unredactedJSON.contains("A1"))
+        #expect(unredactedJSON.contains("55 XX XX XX XX XX XX XX XX"))
         #expect(!json.contains(bike.uuidString))
         #expect(transport.written.allSatisfy { $0.0 == BikeWritePolicy.characteristic })
     }

@@ -134,73 +134,91 @@ private func connectionChanges(in history: [BikeStatus]) -> [BikeConnectionState
 
 @Suite struct MockClusterDataTests {
     @Test(arguments: seeds)
-    func connectedTelemetryCarriesEveryClusterField(seed: UInt64) {
+    func connectedTelemetryCarriesTheSnapshotFieldsAndNoRange(seed: UInt64) {
         for telemetry in simulate(seed: seed, minutes: 15).compactMap(\.telemetry) {
             #expect(telemetry.odometerKm != nil)
             #expect(telemetry.fuelBars != nil)
-            #expect(telemetry.distanceToEmptyKm != nil)
+            #expect(telemetry.distanceToEmptyKm == nil)
             #expect(telemetry.topSpeedKmh != nil)
-            #expect(telemetry.averageSpeedKmh != nil)
             #expect(telemetry.warningCode != nil)
         }
     }
 
     @Test(arguments: seeds)
     func clusterFieldsStayWithinRealisticBounds(seed: UInt64) {
-        let maxRange = Int(MockRideSimulator.tankLitres * MockRideSimulator.kmPerLitre)
         for telemetry in simulate(seed: seed, minutes: 15).compactMap(\.telemetry) {
-            #expect((0...MockRideSimulator.fuelBarCount).contains(telemetry.fuelBars ?? -1))
-            #expect((0...maxRange).contains(telemetry.distanceToEmptyKm ?? -1))
+            #expect(BikeTelemetry.fuelBarRange.contains(telemetry.fuelBars ?? -1))
             #expect((0...Int(MockRideSimulator.maxSpeedKmh)).contains(telemetry.topSpeedKmh ?? -1))
-            #expect((0...(telemetry.topSpeedKmh ?? 0)).contains(telemetry.averageSpeedKmh ?? -1))
-            #expect(([0] + Array(MockRideSimulator.warningCodes)).contains(telemetry.warningCode ?? -1))
+            if let average = telemetry.averageSpeedKmh {
+                #expect((0...(telemetry.topSpeedKmh ?? 0)).contains(average))
+            }
+            #expect([MockRideSimulator.warningCodes.0, MockRideSimulator.warningCodes.1].contains(telemetry.warningCode ?? -1))
         }
     }
 
     @Test(arguments: seeds)
-    func odometerOnlyAccumulates(seed: UInt64) throws {
+    func odometerHasATenthAndOnlyAccumulates(seed: UInt64) throws {
         let readings = simulate(seed: seed, minutes: 15).compactMap(\.telemetry?.odometerKm)
         let first = try #require(readings.first)
         #expect(MockRideSimulator.odometerStartRangeKm.contains(first))
         for (previous, next) in zip(readings, readings.dropFirst()) {
             #expect(next >= previous)
         }
-        #expect(try #require(readings.last) > first)
+        for reading in readings {
+            #expect(abs(reading * 10 - (reading * 10).rounded()) < 1e-6)
+        }
     }
 
     @Test(arguments: seeds)
-    func fuelAndRangeOnlyDropWithinAConnection(seed: UInt64) {
+    func snapshotValuesHoldWithinAConnection(seed: UInt64) {
         for session in connectedSessions(in: simulate(seed: seed, minutes: 15)) {
-            for (previous, next) in zip(session, session.dropFirst()) {
-                #expect((next.fuelBars ?? 0) <= (previous.fuelBars ?? 0))
-                #expect((next.distanceToEmptyKm ?? 0) <= (previous.distanceToEmptyKm ?? 0))
+            #expect(Set(session.map(\.fuelBars)).count == 1)
+            #expect(Set(session.map(\.odometerKm)).count == 1)
+            #expect(Set(session.map(\.topSpeedKmh)).count == 1)
+        }
+    }
+
+    @Test(arguments: seeds)
+    func topSpeedAtStartCoversEarlierRides(seed: UInt64) {
+        var highest = 0
+        for session in connectedSessions(in: simulate(seed: seed, minutes: 15)) {
+            #expect((session.first?.topSpeedKmh ?? 0) >= highest)
+            highest = max(highest, session.map(\.speedKmh).max() ?? 0)
+        }
+    }
+
+    @Test(arguments: seeds)
+    func gearIsUnknownUntilTheFirstChange(seed: UInt64) {
+        for session in connectedSessions(in: simulate(seed: seed, minutes: 15)) {
+            #expect(session.first?.gear == nil)
+            if let known = session.firstIndex(where: { $0.gear != nil }) {
+                #expect(session[known...].allSatisfy { $0.gear != nil })
             }
         }
     }
 
     @Test(arguments: seeds)
-    func topSpeedCoversEverySpeedInTheRide(seed: UInt64) {
+    func averageSpeedAppearsOnlyOnceMoving(seed: UInt64) {
         for session in connectedSessions(in: simulate(seed: seed, minutes: 15)) {
-            var highest = 0
-            for telemetry in session {
-                highest = max(highest, telemetry.speedKmh)
-                #expect((telemetry.topSpeedKmh ?? 0) >= highest)
-            }
+            let firstMoving = session.firstIndex { $0.speedKmh > 0 } ?? session.endIndex
+            #expect(session[..<firstMoving].allSatisfy { $0.averageSpeedKmh == nil })
         }
+    }
+
+    @Test func coversEveryUIState() {
+        let telemetry = seeds.flatMap { simulate(seed: $0, minutes: 15).compactMap(\.telemetry) }
+        #expect(telemetry.contains { $0.gear == nil })
+        #expect(telemetry.contains { $0.gear == .neutral })
+        #expect(telemetry.contains { $0.gear == .engaged(1) })
+        #expect(telemetry.contains { $0.averageSpeedKmh != nil })
+        #expect(telemetry.contains { $0.averageSpeedKmh == nil })
+        #expect(Set(telemetry.compactMap(\.fuelBars)) == Set(BikeTelemetry.fuelBarRange))
     }
 
     @Test func fuelStartsAtVariedLevelsIncludingLow() {
         let startingBars = seeds.compactMap { simulate(seed: $0, minutes: 2).compactMap(\.telemetry?.fuelBars).first }
         #expect(Set(startingBars).count >= 4)
         #expect(startingBars.contains { $0 < MockRideSimulator.lowFuelBars })
-    }
-
-    @Test func distanceToEmptyFollowsFuel() {
-        let telemetry = seeds.flatMap { simulate(seed: $0, minutes: 5).compactMap(\.telemetry) }
-        let lowRange = telemetry.filter { ($0.fuelBars ?? 0) < MockRideSimulator.lowFuelBars }.compactMap(\.distanceToEmptyKm)
-        let fullRange = telemetry.filter { ($0.fuelBars ?? 0) == MockRideSimulator.fuelBarCount }.compactMap(\.distanceToEmptyKm)
-        #expect(!lowRange.isEmpty && !fullRange.isEmpty)
-        #expect((lowRange.max() ?? 0) < (fullRange.min() ?? 0))
     }
 
     @Test func occasionalNoSpeedReadingHoldsTheLastSpeed() {
@@ -212,11 +230,12 @@ private func connectionChanges(in history: [BikeStatus]) -> [BikeConnectionState
         }
     }
 
-    @Test func occasionalWarningCode() {
-        let codes = seeds.flatMap { simulate(seed: $0, minutes: 15).compactMap(\.telemetry?.warningCode) }
-        #expect(codes.contains(0))
-        #expect(codes.contains { $0 != 0 })
-        #expect(codes.filter { $0 != 0 }.count < codes.count / 4)
+    @Test func warningByteAlternates() {
+        for session in connectedSessions(in: simulate(seed: 3, minutes: 15)) {
+            for (previous, next) in zip(session, session.dropFirst()) {
+                #expect(previous.warningCode != next.warningCode)
+            }
+        }
     }
 }
 
@@ -224,29 +243,52 @@ private func connectionChanges(in history: [BikeStatus]) -> [BikeConnectionState
     private func reading(speed: Int, missing: Bool = false, gear: Int = 3) -> MockClusterReading {
         MockClusterReading(
             speedKmh: speed, speedMissing: missing, rpm: 6_150, gear: gear, odometerTenthsKm: 123_456,
-            fuelBars: 5, distanceToEmptyKm: 190, topSpeedKmh: 104, averageSpeedKmh: 37, warningCode: 2
+            fuelBars: 5, topSpeedKmh: 104, averageSpeedKmh: 37, warningCode: 2
         )
     }
 
-    @Test func encodesTheDocumentedRecords() {
-        let bytes = MockN112Encoder.records(for: reading(speed: 42))
+    @Test func snapshotCarriesTheOneTimeRecords() {
         var parser = N112StreamParser()
-        let events = parser.consume(bytes)
-        #expect(events == [
-            .record(.speed(N112Speed(raw: 42, unit: .kilometres))),
-            .record(.rpm(6_150)),
-            .record(.gear(3)),
+        #expect(parser.consume(MockN112Encoder.snapshot(for: reading(speed: 42))) == [
+            .record(.raw(tag: .tlTr, bytes: [0x54, 0x00])),
             .record(.odometer(N112Odometer(raw: 123_456, unit: .kilometres))),
             .record(.fuel(rawBars: 5)),
-            .record(.distanceToEmpty(190)),
-            .record(.topSpeed(kilometresPerHour: 104)),
-            .record(.averageSpeed(N112Speed(raw: 37, unit: .kilometres))),
+            .record(.raw(tag: .serviceReminder, bytes: [0x44, 0x00, 0x00])),
+            .record(.raw(tag: .serviceDue, bytes: [0x53, 0x00])),
             .record(.warning(2)),
+            .record(.topSpeed(kilometresPerHour: 104, ignoredByte: 0)),
         ])
     }
 
+    @Test func updateCarriesSpeedRPMWarningAndHeartbeat() {
+        var parser = N112StreamParser()
+        #expect(parser.consume(MockN112Encoder.update(for: reading(speed: 0), sendsGear: false)) == [
+            .record(.speed(N112Speed(raw: 0, unit: .kilometres))),
+            .record(.rpm(6_150)),
+            .record(.warning(2)),
+            .record(.raw(tag: .heartbeat, bytes: [0x56, 0x02])),
+        ])
+    }
+
+    @Test func updateLeadsWithAverageWhileMovingAndGearOnChange() {
+        var parser = N112StreamParser()
+        let events = parser.consume(MockN112Encoder.update(for: reading(speed: 42), sendsGear: true))
+        #expect(Array(events.prefix(2)) == [
+            .record(.averageSpeed(N112Speed(raw: 37, unit: .kilometres))),
+            .record(.gear(3)),
+        ])
+    }
+
+    @Test func neverEncodesDistanceToEmpty() {
+        let bytes = MockN112Encoder.snapshot(for: reading(speed: 42)) + MockN112Encoder.update(for: reading(speed: 42), sendsGear: true)
+        var parser = N112StreamParser()
+        #expect(!parser.consume(bytes).contains { if case .record(.distanceToEmpty) = $0 { true } else { false } })
+    }
+
     @Test func missingSpeedIsTheNoReadingSentinel() {
-        #expect(MockN112Encoder.records(for: reading(speed: 42, missing: true))[1] == N112Speed.noReading)
+        var parser = N112StreamParser()
+        let events = parser.consume(MockN112Encoder.update(for: reading(speed: 42, missing: true), sendsGear: false))
+        #expect(events.contains(.record(.speed(N112Speed(raw: N112Speed.noReading, unit: .kilometres)))))
     }
 
     @Test(arguments: Array<UInt64>(1...40))
@@ -254,8 +296,8 @@ private func connectionChanges(in history: [BikeStatus]) -> [BikeConnectionState
         var pipeline = MockN112Pipeline(seed: seed)
         let telemetry = pipeline.decode(reading(speed: 42))
         #expect(telemetry == BikeTelemetry(
-            speedKmh: 42, rpm: 6_150, gear: .engaged(3), odometerKm: 12_345.6, fuelBars: 5,
-            distanceToEmptyKm: 190, topSpeedKmh: 104, averageSpeedKmh: 37, warningCode: 2
+            speedKmh: 42, rpm: 6_150, gear: nil, odometerKm: 12_345.6, fuelBars: 5,
+            topSpeedKmh: 104, averageSpeedKmh: 37, warningCode: 2
         ))
     }
 
@@ -266,9 +308,24 @@ private func connectionChanges(in history: [BikeStatus]) -> [BikeConnectionState
         #expect(pipeline.decode(reading(speed: 61))?.speedKmh == 61)
     }
 
-    @Test func neutralGearDecodesAsNeutral() {
+    @Test func gearIsUnknownUntilItChangesThenDecodes() {
         var pipeline = MockN112Pipeline(seed: 1)
+        #expect(pipeline.decode(reading(speed: 0, gear: 0))?.gear == nil)
+        #expect(pipeline.decode(reading(speed: 0, gear: 0))?.gear == nil)
+        #expect(pipeline.decode(reading(speed: 0, gear: 1))?.gear == .engaged(1))
+        #expect(pipeline.decode(reading(speed: 0, gear: 1))?.gear == .engaged(1))
         #expect(pipeline.decode(reading(speed: 0, gear: 0))?.gear == .neutral)
+    }
+
+    @Test func snapshotIsSentOncePerConnection() {
+        var pipeline = MockN112Pipeline(seed: 1)
+        _ = pipeline.decode(reading(speed: 0))
+        #expect(pipeline.lastChunks.flatMap { $0 }.first == N112Tag.tlTr.rawValue)
+        _ = pipeline.decode(reading(speed: 0))
+        #expect(pipeline.lastChunks.flatMap { $0 }.first == N112Tag.speed.rawValue)
+        pipeline.reset()
+        _ = pipeline.decode(reading(speed: 0))
+        #expect(pipeline.lastChunks.flatMap { $0 }.first == N112Tag.tlTr.rawValue)
     }
 
     @Test func resetForgetsTheLastSpeed() {

@@ -147,11 +147,13 @@ private let expectedMixed: [N112ParseEvent] = [
         #expect(odometer.kilometres(rawUnitsPerKilometre: 1) == 123_456)
     }
 
-    @Test func odometerMilesFlag() throws {
-        guard case .odometer(let odometer) = try #require(record([0x4F, 0x00, 0x03, 0xE8, 1])) else { Issue.record(); return }
-        #expect(odometer.unit == .miles)
-        #expect(abs(try #require(odometer.kilometres()) - 160.934) < 0.01)
-        #expect(abs(try #require(odometer.kilometres(rawUnitsPerKilometre: 1)) - 1_609.34) < 0.1)
+    @Test func odometerOnlyConvertsTheKilometreFlag() throws {
+        for flag: UInt8 in [1, 2, 0xFF] {
+            guard case .odometer(let odometer) = try #require(record([0x4F, 0x00, 0x03, 0xE8, flag])) else { Issue.record(); return }
+            #expect(odometer.raw == 1_000)
+            #expect(odometer.unit.flag == flag)
+            #expect(odometer.kilometres() == nil)
+        }
     }
 
     @Test func odometerUsesAllThreeBytes() throws {
@@ -167,7 +169,8 @@ private let expectedMixed: [N112ParseEvent] = [
 
     @Test func distanceToEmptyTopAndAverageSpeed() {
         #expect(record([0x43, 0x01, 0x2C]) == .distanceToEmpty(300))
-        #expect(record([0x49, 118, 0]) == .topSpeed(kilometresPerHour: 118))
+        #expect(record([0x49, 118, 0]) == .topSpeed(kilometresPerHour: 118, ignoredByte: 0))
+        #expect(record([0x49, 118, 7]) == .topSpeed(kilometresPerHour: 118, ignoredByte: 7))
         #expect(record([0x5A, 37, 0]) == .averageSpeed(N112Speed(raw: 37, unit: .kilometres)))
     }
 

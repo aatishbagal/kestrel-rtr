@@ -25,7 +25,6 @@ import Testing
         let value = store.value(for: .real)
         #expect(value?.odometerKm == 1240)
         #expect(value?.fuelBars == 6)
-        #expect(value?.distanceToEmptyKm == 180)
         #expect(value?.topSpeedKmh == 92)
         #expect(value?.averageSpeedKmh == nil)
         #expect(value?.age(at: start.addingTimeInterval(3_610)) == 3_600)
@@ -43,6 +42,28 @@ import Testing
         let reloaded = LastKnownBikeStore(defaults: defaults, key: "lastKnown").value(for: .mock)
         #expect(reloaded?.fuelBars == 2)
         #expect(reloaded?.seenAt == start.addingTimeInterval(5))
+    }
+
+    @Test func keepsTheOdometerTenthAndShowsOneDecimal() throws {
+        let (store, defaults) = makeStore()
+        let odometer = Double(98_765) / N112Odometer.rawUnitsPerKilometre
+        store.record(BikeStatus(connection: .connected, telemetry: BikeTelemetry(speedKmh: 0, rpm: 0, gear: nil, odometerKm: odometer)), from: .real)
+        store.record(.disconnected, from: .real)
+        let reloaded = try #require(LastKnownBikeStore(defaults: defaults, key: "lastKnown").value(for: .real)?.odometerKm)
+        #expect(reloaded == 9_876.5)
+        let decimal = Locale.current.decimalSeparator ?? "."
+        #expect(BikeStatusBox.odometerText(reloaded).hasSuffix("\(decimal)5"))
+        #expect(BikeStatusBox.odometerText(reloaded) == 9_876.5.formatted(.number.precision(.fractionLength(1))))
+        #expect(BikeStatusBox.odometerText(nil) == "—")
+    }
+
+    @Test func dropsTheStoredRangeFromEarlierVersions() throws {
+        let (_, defaults) = makeStore()
+        let old = #"{"real":{"odometerKm":1234.5,"fuelBars":4,"distanceToEmptyKm":120,"seenAt":0}}"#
+        defaults.set(Data(old.utf8), forKey: "lastKnown")
+        let value = try #require(LastKnownBikeStore(defaults: defaults, key: "lastKnown").value(for: .real))
+        #expect(value.fuelBars == 4)
+        #expect(value.odometerKm == 1234.5)
     }
 
     @Test func ignoresTelemetryWithNoClusterValues() {
@@ -63,6 +84,18 @@ import Testing
         #expect(entry?.packet == nil)
         #expect(entry?.origin == .realBike)
         #expect(entry?.isSynthetic == false)
+    }
+
+    @Test func maskedEntriesExportWithXXForTheUniqueIDBytes() {
+        let capture = PacketCapture(bikeService: MockBikeService(status: .disconnected))
+        let masked: [UInt8] = [0x57, 0xF0, 0x55, 0, 0, 0, 0, 0, 0, 0, 0]
+        capture.record(BikeTrafficEntry(direction: .received, bytes: masked, note: "5501 notification", origin: .realBike, maskedOffsets: Set(3...10)))
+        #expect(capture.entries.last?.maskedOffsets == Set(3...10))
+        for redacts in [true, false] {
+            let entry = CaptureExport(entries: capture.entries, redactsIdentifiers: redacts).document.entries.last
+            #expect(entry?.hex == "57 F0 55 XX XX XX XX XX XX XX XX")
+            #expect(entry?.redacted == false)
+        }
     }
 
     @Test func exportMarksRealEntriesAndRedactsIdentifiers() throws {
