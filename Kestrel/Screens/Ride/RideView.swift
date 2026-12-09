@@ -1,4 +1,5 @@
 import BikeKit
+import RideActivity
 import SwiftUI
 
 struct RideView: View {
@@ -172,11 +173,6 @@ extension RideRecordingService.ActiveRide {
     }
 
     static func formattedDistance(_ metres: Double) -> String {
-        let measurement = Measurement(value: metres, unit: UnitLength.meters)
-        if metres < 1000 {
-            return measurement.formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
-        }
-        return measurement.converted(to: .kilometers)
-            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1))))
+        RideActivityFormatting.rideDistance(metres)
     }
 }

@@ -1,4 +1,6 @@
 import BikeKit
+import NavKit
+import RideActivity
 import SwiftData
 import SwiftUI
 
@@ -11,13 +13,34 @@ struct RootTabView: View {
     let places: ParkedLocationService
     let rideDeletion: RideDeletion
     let packetCapture: PacketCapture
+    let navigation: NavigationServices
+    let recentDestinations: RecentDestinations
 
     @State private var selection = Destination.home
+    @State private var placeSearch: PlaceSearchModel
     @State private var isShortRidePromptDeferred = false
+    @State private var openedRideID: UUID?
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
     @Environment(\.scenePhase) private var scenePhase
+
+    init(
+        rideSession: RideRecordingService,
+        places: ParkedLocationService,
+        rideDeletion: RideDeletion,
+        packetCapture: PacketCapture,
+        navigation: NavigationServices,
+        recentDestinations: RecentDestinations
+    ) {
+        self.rideSession = rideSession
+        self.places = places
+        self.rideDeletion = rideDeletion
+        self.packetCapture = packetCapture
+        self.navigation = navigation
+        self.recentDestinations = recentDestinations
+        _placeSearch = State(initialValue: PlaceSearchModel(service: navigation.placeSearch))
+    }
 
     private var isShortRidePromptPresented: Binding<Bool> {
         Binding {
@@ -29,24 +52,38 @@ struct RootTabView: View {
         }
     }
 
-    var body: some View {
-        @Bindable var rideSession = rideSession
-
+    private var tabs: some View {
         TabView(selection: $selection) {
             Tab("Home", systemImage: "house", value: .home) {
                 HomeView(session: rideSession) { selection = $0 }
             }
             Tab("Rides", systemImage: "road.lanes", value: .rides) {
-                RidesView()
+                RidesView(openedRideID: $openedRideID)
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
                 SettingsView(session: rideSession, packetCapture: packetCapture)
             }
             Tab("Navigate", systemImage: "arrow.triangle.turn.up.right.diamond", value: .navigate, role: .search) {
-                PlacesView(places: places)
+                NavigateView(
+                    places: places,
+                    services: navigation,
+                    recents: recentDestinations,
+                    search: placeSearch
+                )
             }
         }
+    }
+
+    var body: some View {
+        @Bindable var rideSession = rideSession
+
+        tabs
         .tabBarMinimizeBehavior(.onScrollDown)
+        .onOpenURL { url in
+            guard let id = RideActivityLink.rideID(from: url) else { return }
+            selection = .rides
+            openedRideID = id
+        }
         .sensoryFeedback(trigger: rideSession.activeRide?.id) { old, new in
             guard isHapticsEnabled else { return nil }
             if old == nil, new != nil, rideSession.activeRide?.kind == .sortie { return .start }
@@ -189,8 +226,16 @@ private extension View {
     let locationProvider = CoreLocationProvider()
     let session = RideRecordingService(bikeService: bikeService, locationProvider: locationProvider, modelContext: modelContext)
     let places = ParkedLocationService(bikeService: bikeService, locationProvider: locationProvider, geocoder: MapKitPlaceGeocoder(), modelContext: modelContext)
-    RootTabView(rideSession: session, places: places, rideDeletion: RideDeletion(modelContext: modelContext), packetCapture: PacketCapture(bikeService: bikeService))
-        .preferredColorScheme(.dark)
+    RootTabView(
+        rideSession: session,
+        places: places,
+        rideDeletion: RideDeletion(modelContext: modelContext),
+        packetCapture: PacketCapture(bikeService: bikeService),
+        navigation: .fake(.route),
+        recentDestinations: RecentDestinations(defaults: UserDefaults(suiteName: "preview.navigate") ?? .standard)
+    )
+    .environment(NavigationSession())
+    .preferredColorScheme(.dark)
         .task {
             bikeService.start()
             async let recording: Void = session.run()

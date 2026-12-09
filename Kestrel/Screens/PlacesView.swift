@@ -1,11 +1,17 @@
 import BikeKit
 import MapKit
+import NavKit
 import SwiftData
 import SwiftUI
 
-// Places sits in the Navigate tab until the Navigate search it belongs with arrives in milestone 5.
+// The map layer of the Navigate tab: saved places, the destination and its route.
 struct PlacesView: View {
     let places: ParkedLocationService
+    @Binding var cameraPosition: MapCameraPosition
+    var destination: NavigationDestination?
+    var route: Route?
+    let go: (Place) -> Void
+    let chooseMapPoint: (GeoCoordinate) -> Void
 
     static let focusDistance: CLLocationDistance = 800
     static let minimumOverviewMetres: CLLocationDistance = 2000
@@ -17,7 +23,6 @@ struct PlacesView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var width: CGFloat = 370
-    @State private var cameraPosition = MapCameraPosition.userLocation(fallback: .automatic)
     @State private var isListPresented = false
     @State private var droppedPinID: UUID?
     @State private var isLongPressing = false
@@ -31,14 +36,28 @@ struct PlacesView: View {
                     Marker(place.name, systemImage: place.mapSymbolName, coordinate: place.coordinate)
                         .tint(Color.bone)
                 }
+                if let route {
+                    MapPolyline(coordinates: route.coordinates.map(\.locationCoordinate))
+                        .stroke(Color.bone, lineWidth: 6)
+                }
+                if let destination, allPlaces.matching(destination) == nil {
+                    Marker(destination.name, systemImage: "mappin", coordinate: destination.coordinate.locationCoordinate)
+                        .tint(Color.bone)
+                }
             }
             .mapStyle(.standard(elevation: .realistic))
             .mapControls {}
-            .onAppear(perform: showAllPlaces)
+            .onAppear {
+                if destination == nil {
+                    showAllPlaces()
+                }
+            }
             .simultaneousGesture(dropPinGesture(proxy))
         }
         .safeAreaInset(edge: .bottom) {
-            placeCards
+            if destination == nil {
+                placeCards
+            }
         }
         .overlay(alignment: .topTrailing) {
             mapButtons
@@ -51,7 +70,10 @@ struct PlacesView: View {
             isHapticsEnabled ? .impact(weight: .light) : nil
         }
         .sheet(isPresented: $isListPresented) {
-            PlacesListSheet(places: places, pinned: allPlaces.pinned, droppedPinID: $droppedPinID)
+            PlacesListSheet(places: places, pinned: allPlaces.pinned, droppedPinID: $droppedPinID) { place in
+                isListPresented = false
+                go(place)
+            }
                 .presentationDetents([.medium, .large])
         }
     }
@@ -59,29 +81,17 @@ struct PlacesView: View {
     private var mapButtons: some View {
         GlassEffectContainer {
             VStack(spacing: BentoGrid.spacing) {
-                mapButton("Show my location", systemImage: cameraPosition.followsUserLocation ? "location.fill" : "location") {
+                MapButton("Show my location", systemImage: cameraPosition.followsUserLocation ? "location.fill" : "location") {
                     withAnimation(reduceMotion ? nil : .smooth) {
                         cameraPosition = .userLocation(fallback: cameraPosition)
                     }
                 }
-                mapButton("Pinned places", systemImage: "list.bullet") {
+                MapButton("Pinned places", systemImage: "list.bullet") {
                     isListPresented = true
                 }
             }
         }
         .padding(16)
-    }
-
-    private func mapButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.kestrelLabelEmphasized)
-                .contentTransition(.symbolEffect(.replace))
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .controlSize(.large)
-        .accessibilityLabel(title)
     }
 
     private var placeCards: some View {
@@ -101,8 +111,9 @@ struct PlacesView: View {
                         PlaceCard(systemImage: place.symbolName, title: place.name) {
                             focus(on: place)
                         } action: {
-                            // Starts turn-by-turn navigation once the navigation engine arrives in milestone 5.
-                            Button {} label: {
+                            Button {
+                                go(place)
+                            } label: {
                                 Chip {
                                     Text("Go")
                                         .font(.kestrelLabelEmphasized)
@@ -110,6 +121,7 @@ struct PlacesView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityLabel("Go to \(place.name)")
+                            .accessibilityHint("Shows the route")
                         }
                         .frame(width: grid.unit, height: grid.unit)
                     }
@@ -186,11 +198,7 @@ struct PlacesView: View {
             .onEnded { value in
                 isLongPressing = false
                 guard case .second(true, let drag?) = value, let coordinate = proxy.convert(drag.location, from: .local) else { return }
-                Task {
-                    if let place = await places.pin(latitude: coordinate.latitude, longitude: coordinate.longitude) {
-                        droppedPinID = place.id
-                    }
-                }
+                chooseMapPoint(GeoCoordinate(coordinate))
             }
     }
 }
@@ -242,6 +250,7 @@ private struct PlacesListSheet: View {
     let places: ParkedLocationService
     let pinned: [Place]
     @Binding var droppedPinID: UUID?
+    let go: (Place) -> Void
 
     @Environment(\.modelContext) private var modelContext
 
@@ -262,13 +271,13 @@ private struct PlacesListSheet: View {
                 ContentUnavailableView(
                     "No pinned places",
                     systemImage: "mappin",
-                    description: Text("Pin where you are, or long-press the map to drop a pin.")
+                    description: Text("Pin where you are, or long-press the map and pin the point from its route.")
                 )
                 .foregroundStyle(Color.bone, Color.boneSecondary)
                 .kestrelListRow()
             } else {
                 ForEach(pinned) { place in
-                    PlaceRow(place: place)
+                    PlaceRow(place: place) { go(place) }
                         .kestrelListRow()
                         .swipeActions {
                             Button(role: .destructive) {
@@ -362,23 +371,35 @@ private struct PlacesListSheet: View {
 
 #Preview("Places", traits: .seededData) {
     @Previewable @Environment(\.modelContext) var modelContext
-    PlacesView(places: ParkedLocationService(
-        bikeService: MockBikeService(status: .disconnected),
-        locationProvider: CoreLocationProvider(),
-        geocoder: MapKitPlaceGeocoder(),
-        modelContext: modelContext
-    ))
+    @Previewable @State var cameraPosition = MapCameraPosition.userLocation(fallback: .automatic)
+    PlacesView(
+        places: ParkedLocationService(
+            bikeService: MockBikeService(status: .disconnected),
+            locationProvider: CoreLocationProvider(),
+            geocoder: MapKitPlaceGeocoder(),
+            modelContext: modelContext
+        ),
+        cameraPosition: $cameraPosition,
+        go: { _ in },
+        chooseMapPoint: { _ in }
+    )
     .preferredColorScheme(.dark)
 }
 
 #Preview("Empty") {
+    @Previewable @State var cameraPosition = MapCameraPosition.userLocation(fallback: .automatic)
     let container = try! ModelContainer.kestrelInMemory()
-    PlacesView(places: ParkedLocationService(
-        bikeService: MockBikeService(status: .disconnected),
-        locationProvider: CoreLocationProvider(),
-        geocoder: MapKitPlaceGeocoder(),
-        modelContext: container.mainContext
-    ))
+    PlacesView(
+        places: ParkedLocationService(
+            bikeService: MockBikeService(status: .disconnected),
+            locationProvider: CoreLocationProvider(),
+            geocoder: MapKitPlaceGeocoder(),
+            modelContext: container.mainContext
+        ),
+        cameraPosition: $cameraPosition,
+        go: { _ in },
+        chooseMapPoint: { _ in }
+    )
     .modelContainer(container)
     .preferredColorScheme(.dark)
 }

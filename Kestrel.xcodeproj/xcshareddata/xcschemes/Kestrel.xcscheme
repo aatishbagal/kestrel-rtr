@@ -70,6 +70,16 @@
                ReferencedContainer = "container:Packages/NavKit">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "RideActivityTests"
+               BuildableName = "RideActivityTests"
+               BlueprintName = "RideActivityTests"
+               ReferencedContainer = "container:Packages/RideActivity">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

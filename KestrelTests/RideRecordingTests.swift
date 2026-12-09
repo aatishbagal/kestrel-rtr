@@ -333,6 +333,37 @@ private final class Harness {
         #expect(try harness.savedRides().count == 1)
     }
 
+    @Test func reportsRideStartsAndEndsForTheLiveActivity() throws {
+        let harness = try Harness()
+        var events: [String] = []
+        harness.service.onRideEvent = { event in
+            switch event {
+            case .started(let ride): events.append("started \(ride.kind.rawValue)")
+            case .ended(let ride, let outcome): events.append("ended \(ride.kind.rawValue) \(outcome)")
+            }
+        }
+        harness.service.startSortie(at: harness.now)
+        harness.service.startSortie(at: harness.now)
+        harness.ride(seconds: 20, gpsKmh: 30, bikeKmh: 30)
+        harness.service.endRide(saving: true, at: harness.now)
+        harness.service.startSortie(at: harness.now)
+        harness.service.endRide(saving: false, at: harness.now)
+        harness.ride(seconds: 40, gpsKmh: 12, bikeKmh: 12, metresPerSecond: 1)
+        harness.ride(seconds: 125, gpsKmh: 0, connected: false)
+
+        #expect(events == ["started sortie", "ended sortie saved", "started sortie", "ended sortie discarded", "started auto", "ended auto awaitingDecision"])
+    }
+
+    @Test func tracksTheTopSpeedSoFar() throws {
+        let harness = try Harness()
+        harness.service.startSortie(at: harness.now)
+        #expect(harness.service.activeRide?.topSpeed == nil)
+        harness.ride(seconds: 5, gpsKmh: 40, bikeKmh: 40)
+        harness.ride(seconds: 5, gpsKmh: 70, bikeKmh: 72)
+        harness.ride(seconds: 5, gpsKmh: 20, bikeKmh: 20)
+        #expect(harness.service.activeRide?.topSpeed == 72)
+    }
+
     @Test func aDiscardedShortRideCanBeRestored() throws {
         let harness = try Harness()
         harness.ride(seconds: 40, gpsKmh: 12, bikeKmh: 12, metresPerSecond: 1)

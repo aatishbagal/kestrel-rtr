@@ -1,4 +1,5 @@
 import BikeKit
+import NavKit
 import SwiftUI
 
 struct DeveloperView: View {
@@ -21,6 +22,10 @@ struct DeveloperView: View {
     @State private var section = Section.log
     @State private var isConfirmingClear = false
     @State private var redactsIdentifiers = true
+    @State private var isSimulatorPresented = false
+    @State private var isLiveActivityPresented = false
+
+    @Environment(LiveActivityController.self) private var liveActivity: LiveActivityController?
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
     @AppStorage(SettingsKeys.bikeSource) private var source = BikeSource.mock
@@ -38,6 +43,12 @@ struct DeveloperView: View {
                 .kestrelListRow()
             if let bikeService {
                 RealBikeSection(bike: bikeService.real)
+            }
+            simulatorRow
+                .kestrelListRow()
+            if liveActivity != nil {
+                liveActivityRow
+                    .kestrelListRow()
             }
             Picker("Section", selection: $section) {
                 ForEach(Section.allCases) { section in
@@ -94,6 +105,14 @@ struct DeveloperView: View {
         } message: {
             Text("Export the capture first to keep it.")
         }
+        .navigationDestination(isPresented: $isSimulatorPresented) {
+            NavigationSimulatorView()
+        }
+        .navigationDestination(isPresented: $isLiveActivityPresented) {
+            if let liveActivity {
+                LiveActivityTestView(controller: liveActivity)
+            }
+        }
         .onAppear(perform: capture.start)
         .onDisappear {
             bikeService?.real.disconnect()
@@ -117,6 +136,34 @@ struct DeveloperView: View {
                 .foregroundStyle(Color.boneSecondary)
                 .kestrelListRow(top: 12)
         }
+    }
+
+    private var simulatorRow: some View {
+        screenRow("Navigation simulator") {
+            isSimulatorPresented = true
+        }
+    }
+
+    private var liveActivityRow: some View {
+        screenRow("Live Activity") {
+            isLiveActivityPresented = true
+        }
+    }
+
+    // A NavigationLink row would get the List's own disclosure chevron on top of the box's chevron.
+    private func screenRow(_ title: String, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            SettingsRow(title) {
+                Image(systemName: "chevron.right")
+                    .font(.kestrelMeta.weight(.semibold))
+                    .foregroundStyle(Color.boneTertiary)
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .font(.kestrelLabel)
+        .kestrelBox()
     }
 
     private var bikeBox: some View {
@@ -153,6 +200,7 @@ struct DeveloperView: View {
     NavigationStack {
         DeveloperView(capture: PacketCapture(bikeService: bikeService))
     }
+    .environment(NavigationSession())
     .preferredColorScheme(.dark)
     .task {
         bikeService.start()

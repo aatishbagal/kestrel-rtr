@@ -271,6 +271,16 @@ Settings > More > **Developer tools** (the Developer row above it opens the deve
 
 **Export capture** in the toolbar shares the log as a JSON file (timestamp, direction, hex, note).
 
+**Navigation simulator** (a row under the mock bike box) replays a route as a moving rider through the guidance engine, with no GPS or network:
+
+- **Route:** one of four synthetic fixtures (one right turn; sharp left and U-turn; roundabout; short step then long) or the last Navigate preview.
+- **Ride:** speed, start offset, playback 1x to 8x, GPS noise, reported accuracy, whether the rider follows reroutes, and the fake reroute provider's behaviour (route, offline, throttled, slow). **Start ride**, then **Stop ride** and **Pause**.
+- **Deviation:** **Leave route** drifts the rider 60, 120 or 250 m to the left or right of the route; **Return to route** drifts back.
+- **Guidance state:** the engine's live values (status, distance along and remaining, remaining time, arrival, step, next and following maneuver with type, arrow and instruction, distance off route, speed, reroute failures).
+- **Events:** the guidance events with millisecond timestamps, newest first, and below them the engine constants in use.
+
+Launch with `-KestrelNavigationSimulate YES` to make Navigate's **Go** ride the route with the same simulated rider.
+
 ### 3.11 Navigate: search
 
 Full-screen Apple Map (dark), user location dot. A system glass bottom sheet: search field "Where to?", round shortcuts for **Home**, **Work** and **Add**, then **Recents** rows (e.g. Balaji Nagar, Pune · 10.3 km). Pinned places appear as suggestions.

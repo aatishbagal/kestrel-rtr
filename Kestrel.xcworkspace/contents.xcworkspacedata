@@ -13,4 +13,7 @@
    <FileRef
       location = "group:Packages/NavKit">
    </FileRef>
+   <FileRef
+      location = "group:Packages/RideActivity">
+   </FileRef>
 </Workspace>
