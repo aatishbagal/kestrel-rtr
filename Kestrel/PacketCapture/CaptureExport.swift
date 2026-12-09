@@ -33,6 +33,7 @@ nonisolated struct CaptureExport: Transferable {
                 let characteristic: String
                 let sent: Bool
                 let outcome: String
+                let openingSequence: Bool
             }
 
             struct Window: Codable, Equatable {
@@ -68,6 +69,57 @@ nonisolated struct CaptureExport: Transferable {
                 let batteryIndicatorOnCluster: BikeTrialAnswer
             }
 
+            struct OpeningSequence: Codable, Equatable {
+                struct Send: Codable, Equatable {
+                    let record: String
+                    let hex: String
+                    let time: Date
+                    let secondsSinceNotify: Double
+                    let sent: Bool
+                }
+
+                struct Sighting: Codable, Equatable {
+                    let seen: BikeTrialAnswer
+                    let timing: OpeningSequenceTiming
+                }
+
+                struct OwnerNotes: Codable, Equatable {
+                    let connectionMessageOnCluster: Sighting
+                    let greetingOnCluster: Sighting
+                    let greetingWithoutM: BikeTrialAnswer
+                    let bluetoothIconOnCluster: Sighting
+                    let batteryIndicatorOnCluster: Sighting
+                }
+
+                let trigger: OpeningSequenceTrigger
+                let gapMilliseconds: Int
+                let phoneStatusRepeatGapMilliseconds: Int
+                let delayAfterNotifyMilliseconds: Int
+                let result: String
+                let sends: [Send]
+                let ownerNotes: OwnerNotes
+            }
+
+            struct StreamHealth: Codable, Equatable {
+                struct RateSample: Codable, Equatable {
+                    let time: Date
+                    let recordsPerSecond: Double
+                }
+
+                struct Stall: Codable, Equatable {
+                    let silentSince: Date
+                    let noticedAt: Date
+                    let endedAt: Date?
+                }
+
+                let startSentAt: Date
+                let firstRecordAt: Date?
+                let secondsFromStartToFirstRecord: Double?
+                let records: Int
+                let recordsPerSecondOverLast5Seconds: [RateSample]
+                let stalls: [Stall]
+            }
+
             let session: Int
             let source: PacketCapture.Origin
             let startedAt: Date
@@ -82,6 +134,9 @@ nonisolated struct CaptureExport: Transferable {
             let ownerNotes: [OwnerNote]
             let stoppedBecause: String?
             let disconnectReason: String?
+            let runOpeningSequenceAfterConnecting: Bool
+            let openingSequence: OpeningSequence?
+            let streamHealth: StreamHealth?
         }
 
         // True only when every entry came from the mock.
@@ -159,7 +214,15 @@ nonisolated struct CaptureExport: Transferable {
             connectedSeconds: (session.connectedSeconds(at: exportedAt) * 1000).rounded() / 1000,
             networkClassSent: session.networkClassesSent.map(\.rawValue),
             writes: session.writes.map {
-                .init(step: $0.step.code, hex: Packet.hex($0.bytes), time: $0.date, characteristic: $0.characteristic, sent: $0.accepted, outcome: $0.outcome)
+                .init(
+                    step: $0.step.code,
+                    hex: Packet.hex($0.bytes),
+                    time: $0.date,
+                    characteristic: $0.characteristic,
+                    sent: $0.accepted,
+                    outcome: $0.outcome,
+                    openingSequence: $0.origin == .openingSequence
+                )
             },
             windows: session.windows.map {
                 .init(window: $0.id, afterStep: $0.step.code, openedAt: $0.startedAt, closedAt: $0.closedAt, cutShort: $0.endedEarly)
@@ -179,7 +242,7 @@ nonisolated struct CaptureExport: Transferable {
                     updatedAt: field.updatedAt
                 )
             },
-            ownerNotes: session.stepsSent.sorted().map { step in
+            ownerNotes: session.manualStepsSent.sorted().map { step in
                 let observation = session.observations[step] ?? BikeTrialObservation()
                 return .init(
                     step: step.code,
@@ -191,8 +254,61 @@ nonisolated struct CaptureExport: Transferable {
                 )
             },
             stoppedBecause: session.haltReason,
-            disconnectReason: session.disconnectReason
+            disconnectReason: session.disconnectReason,
+            runOpeningSequenceAfterConnecting: session.runsOpeningSequenceAfterConnecting,
+            openingSequence: session.openingSequence.map { exported($0, in: session) },
+            streamHealth: session.streamHealth.map(exported)
         )
+    }
+
+    private func exported(_ run: OpeningSequenceRun, in session: BikeWriteTrialSession) -> Document.WriteTrialSession.OpeningSequence {
+        var repeats: [BikeWriteStep: Int] = [:]
+        let sends = session.writes.filter { $0.origin == .openingSequence }.map { write in
+            repeats[write.step, default: 0] += 1
+            return Document.WriteTrialSession.OpeningSequence.Send(
+                record: OpeningSequenceProgress.label(write.step, repeat: repeats[write.step] ?? 1),
+                hex: Packet.hex(write.bytes),
+                time: write.date,
+                secondsSinceNotify: Self.roundedSeconds(write.date.timeIntervalSince(session.startedAt)),
+                sent: write.accepted
+            )
+        }
+        let notes = run.observation
+        return .init(
+            trigger: run.trigger,
+            gapMilliseconds: Self.milliseconds(run.gap),
+            phoneStatusRepeatGapMilliseconds: Self.milliseconds(run.repeatGap),
+            delayAfterNotifyMilliseconds: Self.milliseconds(OpeningSequence.delayAfterNotify),
+            result: run.progress.text,
+            sends: sends,
+            ownerNotes: .init(
+                connectionMessageOnCluster: .init(notes.connectionMessage),
+                greetingOnCluster: .init(notes.greeting),
+                greetingWithoutM: notes.greetingWithoutM,
+                bluetoothIconOnCluster: .init(notes.bluetoothIcon),
+                batteryIndicatorOnCluster: .init(notes.batteryIndicator)
+            )
+        )
+    }
+
+    private func exported(_ health: BikeStreamHealth) -> Document.WriteTrialSession.StreamHealth {
+        .init(
+            startSentAt: health.startSentAt,
+            firstRecordAt: health.firstRecordAt,
+            secondsFromStartToFirstRecord: health.secondsToFirstRecord.map(Self.roundedSeconds),
+            records: health.recordCount,
+            recordsPerSecondOverLast5Seconds: health.rateSamples.map { .init(time: $0.date, recordsPerSecond: ($0.recordsPerSecond * 10).rounded() / 10) },
+            stalls: health.stalls.map { .init(silentSince: $0.silentSince, noticedAt: $0.noticedAt, endedAt: $0.endedAt) }
+        )
+    }
+
+    private static func roundedSeconds(_ seconds: TimeInterval) -> Double {
+        (seconds * 1000).rounded() / 1000
+    }
+
+    private static func milliseconds(_ duration: Duration) -> Int {
+        let parts = duration.components
+        return Int(parts.seconds * 1000 + parts.attoseconds / 1_000_000_000_000_000)
     }
 
     func data() throws -> Data {
@@ -227,4 +343,10 @@ nonisolated struct CaptureExport: Transferable {
         }
         return decoder
     }()
+}
+
+nonisolated extension CaptureExport.Document.WriteTrialSession.OpeningSequence.Sighting {
+    init(_ sighting: OpeningSequenceSighting) {
+        self.init(seen: sighting.answer, timing: sighting.timing)
+    }
 }

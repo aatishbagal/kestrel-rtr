@@ -30,14 +30,23 @@ private final class RecordingTransport: BikeTransport {
 @Suite struct WriteTrialExportTests {
     private let bike = UUID()
 
-    private func connectedService(transport: RecordingTransport, window: Duration) -> BLEBikeService {
+    private func connectedService(
+        transport: RecordingTransport,
+        window: Duration,
+        phoneStatusGap: Duration = .milliseconds(5),
+        clock: BikeClock = .system,
+        runsOpeningSequence: Bool = false
+    ) -> BLEBikeService {
         let suite = "WriteTrialExportTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.set(runsOpeningSequence, forKey: OpeningSequenceSettings.standard.runsAfterConnectingKey)
         let service = BLEBikeService(
             transport: transport,
-            defaults: UserDefaults(suiteName: suite)!,
+            defaults: defaults,
             rememberedPeripheralKey: "bike",
             listeningWindow: window,
-            phoneStatusGap: .milliseconds(5)
+            phoneStatusGap: phoneStatusGap,
+            clock: clock
         )
         service.start()
         service.scan()
@@ -141,12 +150,85 @@ private final class RecordingTransport: BikeTransport {
         #expect(WriteTrialBlock.confirmationMessage(for: phone) == "Characteristic 00005502-D102-11E1-9B23-000240198212, write without response.\n\n58 00 04 00 00 03\nSent 3 times, 200 ms apart.")
     }
 
+    @Test func exportCarriesTheOpeningSequenceStreamHealthAndNotes() async throws {
+        let clock = SteppingClock()
+        let transport = RecordingTransport()
+        let service = connectedService(transport: transport, window: .seconds(10), phoneStatusGap: .milliseconds(200), clock: clock.bikeClock, runsOpeningSequence: true)
+        await waitUntil { service.openingSequenceProgress == .finished }
+        #expect(transport.written.map { Packet.hex($0.1) } == [
+            "56 4B 65 73 74 72 65 6C 24", "58 00 04 00 00 00", "58 00 04 00 00 00", "58 00 04 00 00 00", "57 11",
+            Packet.hex(try #require(BikeClockTime(clock.now)?.bytes)),
+        ])
+        clock.now = clock.now.addingTimeInterval(0.097)
+        transport.onEvent?(.valueUpdated(bike, BLEBikeService.notifyCharacteristic, .success([0x41, 0x2A, 0x00, 0x52, 0x06, 0xD6])))
+        let session = try #require(service.openSession)
+        service.setOpeningSequenceObservation(
+            OpeningSequenceObservation(
+                connectionMessage: .init(answer: .yes, timing: .withStart),
+                greeting: .init(answer: .yes, timing: .afterStart),
+                greetingWithoutM: .yes,
+                bluetoothIcon: .init(answer: .no),
+                batteryIndicator: .init(answer: .yes, timing: .beforeStart)
+            ),
+            inSession: session.id
+        )
+        service.disconnect()
+
+        let export = CaptureExport(entries: [], source: .real, trialSessions: service.trialSessions)
+        let document = try CaptureExport.decoder.decode(CaptureExport.Document.self, from: export.data())
+        let written = try #require(document.writeTrial.first)
+        #expect(written.runOpeningSequenceAfterConnecting)
+        #expect(written.writes.count == 6)
+        #expect(written.writes.allSatisfy { $0.openingSequence && $0.sent && $0.characteristic == BikeWritePolicy.characteristic.characteristic })
+        #expect(written.ownerNotes.isEmpty)
+        #expect(written.networkClassSent == [0])
+
+        let sequence = try #require(written.openingSequence)
+        #expect(sequence.trigger == .automatic)
+        #expect(sequence.gapMilliseconds == 250)
+        #expect(sequence.phoneStatusRepeatGapMilliseconds == 200)
+        #expect(sequence.delayAfterNotifyMilliseconds == 500)
+        #expect(sequence.result == "Finished")
+        #expect(sequence.sends.map(\.record) == ["V", "X 1 of 3", "X 2 of 3", "X 3 of 3", "START", "H"])
+        #expect(sequence.sends.map(\.secondsSinceNotify) == [0.5, 0.75, 0.95, 1.15, 1.4, 1.65])
+        #expect(sequence.sends.map(\.hex).first == "56 4B 65 73 74 72 65 6C 24")
+        #expect(sequence.ownerNotes.connectionMessageOnCluster == .init(seen: .yes, timing: .withStart))
+        #expect(sequence.ownerNotes.greetingOnCluster == .init(seen: .yes, timing: .afterStart))
+        #expect(sequence.ownerNotes.greetingWithoutM == .yes)
+        #expect(sequence.ownerNotes.bluetoothIconOnCluster == .init(seen: .no, timing: .unknown))
+        #expect(sequence.ownerNotes.batteryIndicatorOnCluster == .init(seen: .yes, timing: .beforeStart))
+
+        let health = try #require(written.streamHealth)
+        #expect(health.secondsFromStartToFirstRecord == 0.347)
+        #expect(health.records == 2)
+        #expect(health.stalls.isEmpty)
+        #expect(!transport.written.contains { $0.1.first == 0x4D })
+    }
+
+    @Test func sequenceConfirmationListsEveryRecordAndTheCharacteristic() throws {
+        let date = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 19, minute: 37)))
+        let plan = try #require(OpeningSequencePlan(gapMilliseconds: 250, at: date))
+        #expect(OpeningSequenceBlock.confirmationMessage(for: plan, repeatGapMilliseconds: 200) == """
+        Characteristic 00005502-D102-11E1-9B23-000240198212, write without response.
+
+        V  56 4B 65 73 74 72 65 6C 24
+        X  58 00 04 00 00 00, 3 times, 200 ms apart
+        START  57 11
+        H  48 07 25 01, for 19:37
+
+        250 ms between records. M is not sent.
+        """)
+    }
+
     @Test func mockSourceNeverExposesAWrite() {
         let selector = KestrelBikeService(mock: MockBikeService(status: .disconnected), real: BLEBikeService(transport: RecordingTransport(), rememberedPeripheralKey: "bike"), source: .mock)
         selector.start()
         #expect(!selector.real.isWriteTrialAvailable)
         #expect(selector.real.plan(.deviceName, networkClass: .zero) == nil)
         #expect(throws: BikeWriteError.realSourceNotActive) { try selector.real.write(.deviceName) }
+        #expect(!selector.real.canRunOpeningSequence)
+        #expect(selector.real.openingSequencePlan() == nil)
+        #expect(selector.real.openingSequenceProgress == .notRun)
         selector.stop()
     }
 
@@ -155,5 +237,23 @@ private final class RecordingTransport: BikeTransport {
         #expect(document.writeTrial.isEmpty)
         #expect(document.synthetic)
         #expect(document.source == .mock)
+    }
+}
+
+// Every sleep under a second returns at once and moves the clock on by its length. Longer sleeps, such as
+// the stream health check, wait until cancelled, so the export sees no stall or rate samples.
+@MainActor
+private final class SteppingClock {
+    var now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 19, minute: 37, second: 10))!
+
+    var bikeClock: BikeClock {
+        BikeClock(now: { self.now }, sleep: { duration in
+            guard duration < .seconds(1) else {
+                try await Task.sleep(for: .seconds(3600))
+                return
+            }
+            self.now = self.now.addingTimeInterval(Double(duration.components.attoseconds) / 1e18 + Double(duration.components.seconds))
+            await Task.yield()
+        })
     }
 }
