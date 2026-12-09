@@ -1,6 +1,6 @@
 # Bike protocol: the 5500 / N112 family
 
-Working notes for the protocol Kestrel expects the Apache RTR 200 4V cluster to speak. Nothing here has been checked against the owner's bike yet: there are no recordings. Every value is a working hypothesis until a capture or a bike trial confirms it.
+Working notes for the protocol the Apache RTR 200 4V cluster speaks. The first on-bike trial (Kestrel 0.12.1, build 16) settled part of it; the section "On-bike findings" below lists what that capture showed and how sure each item is. Everything else is still a working hypothesis until a capture or a bike trial confirms it.
 
 How to read the tables:
 
@@ -11,6 +11,76 @@ How to read the tables:
 The official app does not hardcode the N112 service and characteristic UUIDs; it loads them from server-provided settings. The app's code therefore proves the record format, but not on its own that this bike uses it. The link to the owner's bike is our scan, which matches the 5500 layout used by two community drivers. The owner expects the RTR 160 4V and RTR 200 4V clusters to behave almost identically; that is plausible but unverified.
 
 The 20-byte `5B ... FF` frames with a checksum, modelled by `Packet` and `ClusterMessages` in BikeProtocol and used by the Developer screen, belong to a different protocol family and are not described here.
+
+## On-bike findings
+
+From the first successful write trial: one connection, the five trial steps sent by hand about 13 s apart, then about 80 s of stream with the engine started, first gear, a short roll and neutral. Confidence labels:
+
+- **Fact**: shown directly by the captured bytes or timestamps.
+- **Confirmed**: matches what the owner read on the cluster, or what the owner did on the bike.
+- **Plausible**: consistent with the docs and with how the bike behaved, but not read off the cluster.
+- **Hypothesis**: an inference the capture does not prove.
+- **Unknown**: not settled.
+
+No identifier, name or reading from the owner's bike is recorded here.
+
+### Record table
+
+Every byte received split cleanly into the tags and lengths below (Fact). Lengths include the tag byte.
+
+| Tag | Name | Length | Layout and scale | Rate seen | Confidence |
+| --- | --- | --- | --- | --- | --- |
+| `41` | speed | 3 | byte 1 km/h; byte 2 unit flag, always 0 (km) | every 300 ms, with `52` | plausible |
+| `52` | rpm | 3 | bytes 1-2 big-endian, 1:1 | every 300 ms, with `41` | plausible |
+| `50` | gear | 2 | byte 1; 0 = neutral | only when the gear changes | confirmed |
+| `4F` | odometer | 5 | bytes 1-3 big-endian, tenths of a km; byte 4 unit flag, always 0 (km) | once, in the snapshot after start | confirmed |
+| `46` | fuel | 2 | byte 1 = bars on the gauge, no offset; 1 to 8, 8 = full | once, in the snapshot | confirmed for full |
+| `49` | top speed | 3 | byte 1 km/h; byte 2 always 0 | once, in the snapshot | confirmed |
+| `5A` | average speed | 3 | byte 1 km/h; byte 2 unit flag, always 0. A per-ride figure | about every 1.1 s, only while moving | confirmed |
+| `43` | distance to empty | 3 | bytes 1-2 big-endian | never | confirmed absent: the bike neither shows nor calculates range |
+| `45` | warning | 2 | byte 1 raw; alternates `00` and `02` about 4 times a second, engine on or off | about every 260 ms | unknown |
+| `56` | heartbeat | 2 | `56 02` only. Not the outbound `V` record, though both use 0x56 | about 10 times a second | plausible |
+| `54` | TL/TR | 2 | byte 1 raw | once, in the snapshot | unknown |
+| `44` | service reminder | 3 | bytes 1-2 raw | once, in the snapshot | unknown |
+| `53` | service due | 2 | byte 1 raw | once, in the snapshot | unknown |
+| `51` | best 0-60 | 3 | byte 1 raw (tenths of a second per the official app); byte 2 raw | once, just after the snapshot | unknown |
+| `57` | cluster event | 2 | byte 1 raw; two values seen within 0.25 s of start | twice, then never | unknown |
+| `55` | unique ID | 9 | 8 identifying bytes. Kestrel masks them before logging or exporting | once, just after the snapshot | unknown |
+| `42`, `59`, `4C`, `4A`, `4B` | location, handlebar button, lean, text J, text K | as in Inbound records | | never seen | unknown |
+
+- The fuel gauge shows 1 bar at its lowest and blinks that bar when fuel is very low (owner report). The raw values below full, and while the bar blinks, have not been captured. Kestrel treats 0 or anything above 8 as unknown and logs it as an anomaly.
+- Kestrel converts the odometer only when its unit flag is 0. Any other flag is kept raw, because no other flag has been seen.
+- The speed no-reading value `FF` was never seen; stationary speed is `00` (Fact).
+- No record was split across notifications in the capture (Fact). Kestrel's buffering of split records is tested with synthetic splits only.
+
+### Stream shape
+
+- Fact: one notification every 75 ms (median). Every fourth carries `41` and `52`; the others carry `56`, often led by `45`, and occasionally by `5A` or `50`.
+- Fact: right after start, one notification carries a snapshot (`54`, `4F`, `46`, `44`, `53`, `45`, `49`), and the next carries `51`, `55`, `57` and 5 bytes the capture could not identify (see Open questions).
+- Fact: gear and average speed arrive only when they change, so gear can stay unknown for a long time after start. Kestrel publishes telemetry as soon as speed and RPM arrive and shows the gear as unknown until a gear record comes.
+
+### Opening sequence facts
+
+- Fact: nothing arrived on 5501 before `57 11` (START), including the 26.8 s after `V` and the 13.2 s after `X`.
+- Fact: START triggered the stream: the first notification came 97 ms after it.
+- Fact: `V`, `X` (network class 0), `H` and `M` produced no change in the stream.
+- Fact: Kestrel sent no keep-alive, and the bike sent none either. The link stayed up for 116 s, 54 s of it after the last write.
+- Fact: no idle pattern was seen before START. The community `0F 5B 04` idle loop did not appear on this bike.
+- Owner report: a connection message, a greeting with a stored rider name, a Bluetooth icon and a battery indicator appeared on the cluster, at "the second or third step" (X or START) from memory. Which step caused each is not recorded.
+- Hypothesis: the greeting shows a name stored in the cluster from an earlier pairing; no received record carries text.
+
+### Open questions
+
+| Question | How to settle it |
+| --- | --- |
+| Which step makes the connection message, greeting, Bluetooth icon and battery indicator appear | per-step owner notes in the next write trial |
+| What the 5 unidentified bytes after start are, and whether `55` is really 9 bytes | a capture with only the `55` bytes masked, not the whole notification |
+| The raw fuel value at each bar below full, and while the last bar blinks | the snapshot after start on later connections, over a tank |
+| What the warning byte means | whether any lamp blinks about twice a second while connected |
+| Whether the link or the stream ever stops without a keep-alive | stay connected 10 minutes or more with no writes |
+| Whether `5A`, `50` and `4F` ever repeat during a ride, and speed above walking pace | a ride capture |
+| What starts a new ride for the average speed | owner observation |
+| Whether the cluster takes the `H` time and the `M` rider name | owner observation |
 
 ## Link
 
@@ -37,8 +107,8 @@ Sent on 5502 after notifications are enabled on 5501. The app waits about 100 ms
 | 2. Phone status, three times | `X` record (see Outbound) | official app code | unverified on the RTR 200 4V |
 | 3. Start | `57 11` | official app code | unverified on the RTR 200 4V |
 | 4. Time, rider name | `H`, `H`, `M`, `H`, `M` | official app code | unverified on the RTR 200 4V |
-| Cluster is silent until start | the bike sends nothing useful before `57 11`. **[community only]** | community hardware claim | unverified on the RTR 200 4V |
-| Idle loop before start | the cluster repeats a short `0F 5B 04` pattern before start. **[community only]** | community code claim | unverified on the RTR 200 4V |
+| Cluster is silent until start | the bike sends nothing before `57 11` | community hardware claim; first on-bike trial | confirmed on the RTR 200 4V (Fact) |
+| Idle loop before start | the cluster repeats a short `0F 5B 04` pattern before start. **[community only]** | community code claim | not seen on the RTR 200 4V: it sent nothing at all before start |
 
 ## Periodic writes
 
@@ -132,11 +202,11 @@ Differences between the app's parser and Kestrel's:
 | Miles to kilometres | divide by 0.621371. The app truncates to whole numbers; Kestrel keeps fractions | official app code | unverified on the RTR 200 4V |
 | RPM | bytes 1 and 2, big-endian. The app reads them as signed, which only matters above 32767 | official app code; community code claim agrees | unverified on the RTR 200 4V |
 | Gear | byte 1, unsigned. 0 is neutral, otherwise the gear number | official app code; community code claim agrees | unverified on the RTR 200 4V |
-| Odometer | bytes 1 to 3, big-endian, in tenths. Byte 4 is the unit: 0 km, 1 miles | official app code; community code claim agrees | unverified on the RTR 200 4V |
-| Fuel | byte 1, raw bars. FF means no reading. The app raises a low-fuel alert below 2. One community driver saw 09 on a full tank and reads bars as value minus 1, with 8 bars. **[community only for the scale]** | official app code; community hardware claim | unverified on the RTR 200 4V |
-| Distance to empty | bytes 1 and 2, big-endian. No unit flag; assumed km | official app code | unverified on the RTR 200 4V |
-| Top speed | byte 1, unsigned, km/h. Byte 2 is not read by the app | official app code | unverified on the RTR 200 4V |
-| Average speed | byte 1, unsigned. Byte 2 is the unit, as for speed | official app code | unverified on the RTR 200 4V |
+| Odometer | bytes 1 to 3, big-endian, in tenths of a km. Byte 4 is the unit flag: 0 km. The app reads 1 as miles; Kestrel leaves any flag other than 0 unconverted | official app code; community code claim agrees; first on-bike trial | confirmed on the RTR 200 4V for flag 0 |
+| Fuel | byte 1 is the bar count on the gauge, no offset: 1 to 8, 8 = full. The community "value minus 1" reading with 9 for full does not fit this bike. Kestrel shows 0, FF or anything above 8 as unknown | official app code; first on-bike trial | confirmed for a full tank; lower values not yet captured |
+| Distance to empty | bytes 1 and 2, big-endian. No unit flag; assumed km. The RTR 200 4V never sends it | official app code; first on-bike trial | confirmed absent on the RTR 200 4V |
+| Top speed | byte 1, unsigned, km/h. Byte 2 is not read by the app | official app code; first on-bike trial | confirmed on the RTR 200 4V |
+| Average speed | byte 1, unsigned. Byte 2 is the unit, as for speed. A per-ride figure | official app code; first on-bike trial | confirmed on the RTR 200 4V |
 | Warning byte | raw, meaning unconfirmed | official app code | unverified on the RTR 200 4V |
 | Handlebar button | raw | official app code | unverified on the RTR 200 4V |
 
@@ -144,9 +214,8 @@ Differences between the app's parser and Kestrel's:
 
 | Item | Working value | Evidence | Status |
 | --- | --- | --- | --- |
-| App behaviour (Kestrel default) | raw value divided by 10 gives km, or miles when the unit flag is 1. `N112Odometer.rawUnitsPerKilometre` is 10 | official app code; community code claim agrees | unverified on the RTR 200 4V |
-| Whole-kilometre reading (alternative) | raw value is whole km. Changing that one constant to 1 switches Kestrel to it. **[community only]** | community code claim | unverified on the RTR 200 4V |
-| How to settle it | compare the decoded value with the odometer on the cluster's display | n/a | open |
+| Tenths of a km (Kestrel) | raw value divided by 10 gives km, shown with one decimal as the cluster does. `N112Odometer.rawUnitsPerKilometre` is 10 | official app code; community code claim agrees; first on-bike trial | confirmed on the RTR 200 4V: the decoded value matched the cluster to the tenth |
+| Whole-kilometre reading (alternative) | raw value is whole km. **[community only]** | community code claim | ruled out on the RTR 200 4V |
 
 ## Do not touch
 

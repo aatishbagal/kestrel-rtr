@@ -154,18 +154,18 @@ The starting hypothesis is that the RTR uses the same TVS protocol family docume
 
 | Item | Jupiter value | RTR status |
 | --- | --- | --- |
-| Service UUID | `5456534D-5647-5341-5342-454E544F5251` (ASCII "TVSMVGSASBENTORQ") | To check in nRF Connect |
-| Write characteristic | `00005352-0000-1000-8000-00805f9b34fb` | To check |
-| Notify characteristic | `00005354-0000-1000-8000-00805f9b34fb` | To check |
-| Handshake | Bike sends `9A F2` + 16 random bytes; app replies `9A F1` with AES-128-CTR-derived bytes (key in the Jupiter report) | To check; reply format is vaguely documented |
-| Framing | Start `0x5B`, data ID, payload, checksum, end `0xFF` (20 bytes) | To check |
-| Checksum | 255 − (sum of bytes 0–17 mod 256) | To check |
+| Service UUID | `5456534D-5647-5341-5342-454E544F5251` (ASCII "TVSMVGSASBENTORQ") | Not used: the RTR exposes service 5500 (the N112 family, see `docs/PROTOCOL.md`) |
+| Write characteristic | `00005352-0000-1000-8000-00805f9b34fb` | Not used: the RTR takes writes on 5502 |
+| Notify characteristic | `00005354-0000-1000-8000-00805f9b34fb` | Not used: the RTR notifies on 5501 |
+| Handshake | Bike sends `9A F2` + 16 random bytes; app replies `9A F1` with AES-128-CTR-derived bytes (key in the Jupiter report) | None seen: the RTR sent nothing before START and no challenge at any point |
+| Framing | Start `0x5B`, data ID, payload, checksum, end `0xFF` (20 bytes) | Not used: RTR records are a tag byte and fixed-length fields, with no start or end byte |
+| Checksum | 255 − (sum of bytes 0–17 mod 256) | None in the RTR's records |
 | Phone status (`0x4A`) | Signal/battery bars, temperature, time, network type (byte 11, `0x04` = 4G), date | To check |
 | Navigation (`0x5A 0x4E`) | Distance to turn, ETA, remaining distance, pictogram ID, text rows | To check |
 | Text (`0x4F`, `0x4C`, `0x63`) | Up to 17 characters per row | To check |
-| Telemetry (`0x10`, `0x11`, `0x19`) | Odometer, fuel bars, service, economy, distance to empty | To check |
+| Telemetry (`0x10`, `0x11`, `0x19`) | Odometer, fuel bars, service, economy, distance to empty | The RTR sends odometer, fuel bars and service records as N112 records; it never sends distance to empty |
 
-The Jupiter report is partly AI-written and ships no source code. Treat it as leads; our own captures are the source of truth. Until captures exist, the official app's screens are the only source for which data the RTR provides; Jupiter-only fields (fuel, distance to empty, economy) are not assumed. Anything extra found in captures is a bonus.
+The Jupiter report is partly AI-written and ships no source code. Treat it as leads; our own captures are the source of truth. The first on-bike capture shows the RTR does send fuel bars (1 to 8) and service records, but never distance to empty, which it neither shows nor calculates (see `docs/PROTOCOL.md`). Anything extra found in captures is a bonus.
 
 **Verification order:**
 
