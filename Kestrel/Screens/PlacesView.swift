@@ -81,29 +81,17 @@ struct PlacesView: View {
     private var mapButtons: some View {
         GlassEffectContainer {
             VStack(spacing: BentoGrid.spacing) {
-                mapButton("Show my location", systemImage: cameraPosition.followsUserLocation ? "location.fill" : "location") {
+                MapButton("Show my location", systemImage: cameraPosition.followsUserLocation ? "location.fill" : "location") {
                     withAnimation(reduceMotion ? nil : .smooth) {
                         cameraPosition = .userLocation(fallback: cameraPosition)
                     }
                 }
-                mapButton("Pinned places", systemImage: "list.bullet") {
+                MapButton("Pinned places", systemImage: "list.bullet") {
                     isListPresented = true
                 }
             }
         }
         .padding(16)
-    }
-
-    private func mapButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.kestrelLabelEmphasized)
-                .contentTransition(.symbolEffect(.replace))
-        }
-        .buttonStyle(.glass)
-        .buttonBorderShape(.circle)
-        .controlSize(.large)
-        .accessibilityLabel(title)
     }
 
     private var placeCards: some View {

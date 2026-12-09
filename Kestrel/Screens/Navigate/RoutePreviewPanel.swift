@@ -161,14 +161,24 @@ private struct RouteSummary: View {
     var body: some View {
         TimelineView(.everyMinute) { context in
             HStack(spacing: 10) {
-                tile("Travel", value: route.formattedTravelTime)
-                tile("Arrive", value: route.arrivalDate(departingAt: context.date).formatted(date: .omitted, time: .shortened))
-                tile("Distance", value: route.formattedDistance)
+                SummaryTile("Travel", value: route.formattedTravelTime)
+                SummaryTile("Arrive", value: route.arrivalDate(departingAt: context.date).formatted(date: .omitted, time: .shortened))
+                SummaryTile("Distance", value: route.formattedDistance)
             }
         }
     }
+}
 
-    private func tile(_ title: String, value: String) -> some View {
+struct SummaryTile: View {
+    let title: String
+    let value: String
+
+    init(_ title: String, value: String) {
+        self.title = title
+        self.value = value
+    }
+
+    var body: some View {
         Chip {
             VStack(alignment: .leading, spacing: 2) {
                 Text(value)
