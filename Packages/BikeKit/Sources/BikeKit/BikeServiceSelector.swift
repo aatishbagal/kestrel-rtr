@@ -61,7 +61,11 @@ public final class BikeServiceSelector<Mock: BikeTrafficLogging, Real: BikeTraff
         isRunning = false
         forwarding?.cancel()
         forwarding = nil
-        current.stop()
+        if let real = current as? BLEBikeService, let cause = real.stopEndingConnection() {
+            trafficBroadcaster.send(BikeTrafficEntry(direction: .event, note: cause.note, origin: .realBike))
+        } else {
+            current.stop()
+        }
     }
 
     public func select(_ newSource: BikeSource) {

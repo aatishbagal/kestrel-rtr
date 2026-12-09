@@ -97,7 +97,7 @@ private final class RecordingTransport: BikeTransport {
         #expect(written.ownerNotes.first?.step == "V")
         #expect(written.ownerNotes.first?.bluetoothIconOnCluster == .yes)
         #expect(written.ownerNotes.first?.telemetryStarted == .no)
-        #expect(written.disconnectReason == "the bike went silent or ignition was turned off (CBError 6)")
+        #expect(written.disconnectReason == "Disconnected by the bike: CBError 6, timed out (the bike went silent or ignition was turned off)")
 
         let json = String(decoding: try export.data(), as: UTF8.self)
         #expect(!json.contains("A1 B2 C3"))

@@ -324,7 +324,7 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
         #expect(harness.transport.commands.last == .cancelConnection(bikeID))
         let session = harness.service.trialSessions.last
         #expect(session?.windows.first?.endedEarly == true)
-        #expect(session?.disconnectReason == "Disconnected on request")
+        #expect(session?.disconnectReason == "Disconnected by you: Stop")
         #expect(session?.isOpen == false)
     }
 
@@ -342,8 +342,8 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
         #expect(harness.transport.commands.count == commandsBeforeDrop)
         #expect(!harness.service.isWriteTrialAvailable)
         #expect(BikeWriteStep.allCases.allSatisfy { !harness.service.canSend($0, networkClass: .three) })
-        #expect(harness.service.failure?.contains("the bike went silent or ignition was turned off (CBError 6)") == true)
-        #expect(harness.service.trialSessions.last?.disconnectReason == "the bike went silent or ignition was turned off (CBError 6)")
+        #expect(harness.service.failure?.contains("CBError 6, timed out (the bike went silent or ignition was turned off)") == true)
+        #expect(harness.service.trialSessions.last?.disconnectReason == "Disconnected by the bike: CBError 6, timed out (the bike went silent or ignition was turned off)")
         #expect(throws: BikeWriteError.notConnected) { try harness.service.write(.phoneStatus(.zero)) }
     }
 
@@ -382,9 +382,9 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
     @Test func unexpectedDisconnectNoteHasASingleFullStop() async {
         let harness = Harness()
         harness.connect()
-        harness.transport.send(.disconnected(bikeID, BikeTransportError(message: "CBErrorDomain 7: The specified device has disconnected from us.")))
-        let entry = await harness.waitForTraffic { $0.note.hasPrefix("Unexpected disconnect") }
-        #expect(entry?.note == "Unexpected disconnect: CBErrorDomain 7: The specified device has disconnected from us. Not reconnecting.")
+        harness.transport.send(.disconnected(bikeID, BikeTransportError(message: "CBErrorDomain 7: The specified device has disconnected from us.", cbErrorCode: 7)))
+        let entry = await harness.waitForTraffic { $0.note.hasPrefix("Disconnected by") }
+        #expect(entry?.note == "Disconnected by the bike: CBError 7, the bike ended the connection. Not reconnecting.")
         #expect(harness.service.failure?.contains("..") == false)
     }
 
@@ -392,8 +392,8 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
         let harness = Harness()
         harness.connect()
         harness.transport.send(.disconnected(bikeID, BikeTransportError(message: "CBErrorDomain 6: The connection has timed out unexpectedly.", isConnectionTimeout: true)))
-        let entry = await harness.waitForTraffic { $0.note.hasPrefix("Unexpected disconnect") }
-        #expect(entry?.note == "Unexpected disconnect: the bike went silent or ignition was turned off (CBError 6). Not reconnecting.")
+        let entry = await harness.waitForTraffic { $0.note.hasPrefix("Disconnected by") }
+        #expect(entry?.note == "Disconnected by the bike: CBError 6, timed out (the bike went silent or ignition was turned off). Not reconnecting.")
         #expect(entry?.note.contains("..") == false)
         #expect(BLEBikeService.withoutFinalPeriod("timed out unexpectedly..") == "timed out unexpectedly")
     }

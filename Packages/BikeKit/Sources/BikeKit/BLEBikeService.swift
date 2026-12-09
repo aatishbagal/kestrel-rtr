@@ -63,6 +63,7 @@ public final class BLEBikeService: BikeTrafficLogging {
     public private(set) var connectedName: String?
     public private(set) var gattTable: [BikeGATTService] = []
     public private(set) var failure: String?
+    public private(set) var lastDisconnectCause: BikeDisconnectCause?
     public private(set) var infoReadings: [InfoReading] = []
     public private(set) var isReadingInfo = false
     public private(set) var hasReadInfo = false
@@ -138,14 +139,19 @@ public final class BLEBikeService: BikeTrafficLogging {
     }
 
     public func stop() {
-        guard isActive else { return }
+        stopEndingConnection()
+    }
+
+    // Returns the cause when stopping ended a connection, so the selector can log it after it stops forwarding.
+    @discardableResult
+    func stopEndingConnection() -> BikeDisconnectCause? {
+        guard isActive else { return nil }
         isActive = false
         stopScan()
-        if let peripheral, phase != .idle {
-            log(.event, "Disconnecting: source switched away from the real bike")
-            transport.cancelConnection(peripheral)
-        }
-        resetConnection(reason: "Source switched away from the real bike")
+        guard phase != .idle else { return nil }
+        let cause = BikeDisconnectCause.sourceSwitched(to: .mock)
+        end(cause)
+        return cause
     }
 
     public func scan() {
@@ -193,10 +199,13 @@ public final class BLEBikeService: BikeTrafficLogging {
     }
 
     public func disconnect() {
-        guard let peripheral, phase != .idle else { return }
-        log(.event, "Disconnecting on request")
-        transport.cancelConnection(peripheral)
-        resetConnection(reason: "Disconnected on request")
+        end(.disconnectButton)
+    }
+
+    // Screen and app lifecycle lines for the log. They never change the connection.
+    public func logLifecycle(_ note: String) {
+        guard isActive else { return }
+        log(.event, "Lifecycle: \(note)")
     }
 
     // The only way to write to the bike. Refuses, writes nothing and stops the write trial unless the
@@ -300,7 +309,7 @@ public final class BLEBikeService: BikeTrafficLogging {
                 stopScan()
                 if phase != .idle {
                     failure = "Bluetooth turned \(Self.describe(state).lowercased())."
-                    resetConnection(reason: "Bluetooth turned \(Self.describe(state).lowercased())")
+                    end(.bluetoothUnavailable(state))
                 }
             }
 
@@ -322,10 +331,9 @@ public final class BLEBikeService: BikeTrafficLogging {
 
         case .disconnected(let id, let error):
             guard id == peripheral, phase != .idle else { return }
-            let reason = Self.disconnectReason(error)
-            failure = "The bike disconnected unexpectedly: \(reason). Kestrel did not reconnect."
-            log(.event, "Unexpected disconnect: \(reason). Not reconnecting.")
-            resetConnection(reason: reason)
+            let cause = BikeDisconnectCause.linkLost(error)
+            failure = "The bike disconnected unexpectedly: \(cause.detail). Kestrel did not reconnect."
+            end(cause)
 
         case .discoveredGATT(let id, let result):
             guard id == peripheral, phase == .discovering else { return }
@@ -443,26 +451,46 @@ public final class BLEBikeService: BikeTrafficLogging {
     }
 
     private func abort(_ message: String) {
-        if let peripheral {
-            transport.cancelConnection(peripheral)
-        }
-        fail(message)
+        failure = message
+        end(.setupFailed(message))
     }
 
     private func fail(_ message: String) {
         failure = message
-        let clause = Self.withoutFinalPeriod(message)
-        log(.event, "\(clause). Not retrying.")
-        resetConnection(reason: clause)
+        guard phase != .idle else {
+            log(.event, "\(Self.withoutFinalPeriod(message)). Not retrying.")
+            return
+        }
+        end(.connectFailed(message))
     }
 
-    private func resetConnection(reason: String) {
+    // The single way a connection ends: cancels the link when Kestrel ends it, logs who ended it and why,
+    // and resets. Nothing here reconnects.
+    func end(_ cause: BikeDisconnectCause) {
+        guard phase != .idle else { return }
+        if cause.cancelsLink, let peripheral {
+            transport.cancelConnection(peripheral)
+        }
+        log(.event, Self.logNote(for: cause))
+        resetConnection(cause)
+    }
+
+    private static func logNote(for cause: BikeDisconnectCause) -> String {
+        switch cause {
+        case .linkLost: "\(cause.note). Not reconnecting."
+        case .setupFailed, .connectFailed: "\(cause.note). Not retrying."
+        case .disconnectButton, .writeTrialStop, .sourceSwitched, .bluetoothUnavailable: cause.note
+        }
+    }
+
+    private func resetConnection(_ cause: BikeDisconnectCause) {
+        lastDisconnectCause = cause
         trialTask?.cancel()
         trialTask = nil
         sendingStep = nil
         closeListeningWindow(early: true)
         updateOpenSession {
-            $0.disconnectReason = reason
+            $0.disconnectReason = cause.note
             $0.endedAt = .now
         }
         connectTimer?.cancel()
@@ -498,16 +526,7 @@ public final class BLEBikeService: BikeTrafficLogging {
         trafficBroadcaster.send(BikeTrafficEntry(direction: direction, bytes: bytes, note: note, origin: .realBike, isIdentifying: isIdentifying))
     }
 
-    // CBError 6 after the bike goes silent is how ignition off shows up on this cluster.
-    public static func disconnectReason(_ error: BikeTransportError?) -> String {
-        guard let error else { return "no reason given" }
-        if error.isConnectionTimeout {
-            return "the bike went silent or ignition was turned off (CBError 6)"
-        }
-        return withoutFinalPeriod(error.message)
-    }
-
-    public static func withoutFinalPeriod(_ text: String) -> String {
+    nonisolated public static func withoutFinalPeriod(_ text: String) -> String {
         var trimmed = Substring(text)
         while let last = trimmed.last, last == "." || last.isWhitespace {
             trimmed = trimmed.dropLast()
@@ -521,7 +540,7 @@ public final class BLEBikeService: BikeTrafficLogging {
         return String(decoding: trimmed, as: UTF8.self)
     }
 
-    public static func describe(_ state: BikeRadioState) -> String {
+    nonisolated public static func describe(_ state: BikeRadioState) -> String {
         switch state {
         case .unknown: "Starting"
         case .resetting: "Resetting"

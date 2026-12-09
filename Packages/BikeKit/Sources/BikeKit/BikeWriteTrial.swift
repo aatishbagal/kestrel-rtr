@@ -137,7 +137,7 @@ extension BLEBikeService {
         trialTask?.cancel()
         trialTask = nil
         log(.event, "Write trial stopped by the owner")
-        disconnect()
+        end(.writeTrialStop)
     }
 
     public func setObservation(_ observation: BikeTrialObservation, for step: BikeWriteStep, inSession id: Int) {

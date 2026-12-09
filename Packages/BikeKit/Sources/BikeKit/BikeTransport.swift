@@ -94,11 +94,13 @@ public struct BikeTransportError: Error, Hashable, Sendable {
     public let requiresPairing: Bool
     // CBError 6: the link timed out, which on this bike means it went silent or the ignition was turned off.
     public let isConnectionTimeout: Bool
+    public let cbErrorCode: Int?
 
-    public init(message: String, requiresPairing: Bool = false, isConnectionTimeout: Bool = false) {
+    public init(message: String, requiresPairing: Bool = false, isConnectionTimeout: Bool = false, cbErrorCode: Int? = nil) {
         self.message = message
         self.requiresPairing = requiresPairing
         self.isConnectionTimeout = isConnectionTimeout
+        self.cbErrorCode = cbErrorCode
     }
 }
 

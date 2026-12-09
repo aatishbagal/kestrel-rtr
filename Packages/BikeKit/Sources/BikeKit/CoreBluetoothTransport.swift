@@ -109,7 +109,8 @@ public final class CoreBluetoothTransport: NSObject, BikeTransport {
         return BikeTransportError(
             message: "\(nsError.domain) \(nsError.code): \(nsError.localizedDescription)",
             requiresPairing: requiresPairing,
-            isConnectionTimeout: isConnectionTimeout
+            isConnectionTimeout: isConnectionTimeout,
+            cbErrorCode: nsError.domain == CBErrorDomain ? nsError.code : nil
         )
     }
 
