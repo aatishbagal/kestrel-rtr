@@ -21,7 +21,7 @@ struct RealBikeSection: View {
             .sensoryFeedback(trigger: source) { _, _ in
                 isHapticsEnabled ? .selection : nil
             }
-            Text("This build listens, and writes to the bike only through the write trial below: the approved records, to 5502, one confirmed step at a time.")
+            Text("This build listens, and writes to the bike only through the opening sequence and the write trial below: the approved records, to 5502, without response.")
                 .font(.kestrelSecondaryLabel)
                 .foregroundStyle(Color.boneSecondary)
                 .padding(.bottom, 8)
@@ -32,6 +32,8 @@ struct RealBikeSection: View {
         .kestrelListRow()
 
         if source == .real {
+            OpeningSequenceBlock(bike: bike)
+                .kestrelListRow()
             if !bike.advertisements.isEmpty, bike.phase == .idle {
                 foundBikes
                     .kestrelListRow()
@@ -42,6 +44,10 @@ struct RealBikeSection: View {
             }
             if bike.hasReadInfo {
                 infoReadings
+                    .kestrelListRow()
+            }
+            if let session = bike.trialSessions.last, let health = session.streamHealth {
+                StreamHealthBlock(session: session, health: health)
                     .kestrelListRow()
             }
             if bike.isWriteTrialAvailable {

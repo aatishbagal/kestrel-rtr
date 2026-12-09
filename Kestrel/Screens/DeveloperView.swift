@@ -192,7 +192,7 @@ struct DeveloperView: View {
             }
             Text(source == .mock
                 ? "Synthetic. Received entries are N112 records built by the mock and cut into notification-sized chunks, sent packets only reach this log, and every byte layout is an unverified guess."
-                : "Real. Received entries are what the bike sent on 5501 and the read-only reads, exactly as received. Sent entries are the write trial's records to 5502.")
+                : "Real. Received entries are what the bike sent on 5501 and the read-only reads, exactly as received. Sent entries are the opening sequence's and the write trial's records to 5502.")
                 .font(.kestrelSecondaryLabel)
                 .foregroundStyle(Color.boneSecondary)
                 .padding(.bottom, 8)

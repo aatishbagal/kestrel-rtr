@@ -10,7 +10,14 @@ extension KestrelBikeService {
     static func make(source: BikeSource) -> KestrelBikeService {
         KestrelBikeService(
             mock: MockBikeService(),
-            real: BLEBikeService(transport: CoreBluetoothTransport(), rememberedPeripheralKey: SettingsKeys.realBikePeripheral),
+            real: BLEBikeService(
+                transport: CoreBluetoothTransport(),
+                rememberedPeripheralKey: SettingsKeys.realBikePeripheral,
+                openingSequenceSettings: OpeningSequenceSettings(
+                    runsAfterConnectingKey: SettingsKeys.runsOpeningSequence,
+                    gapKey: SettingsKeys.openingSequenceGap
+                )
+            ),
             source: source
         )
     }

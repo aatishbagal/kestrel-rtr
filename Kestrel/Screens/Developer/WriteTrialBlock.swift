@@ -49,6 +49,9 @@ struct WriteTrialBlock: View {
             if let reason = bike.openSession?.haltReason {
                 note(reason)
             }
+            if bike.isOpeningSequenceActive {
+                note("The steps are unavailable while the opening sequence runs.")
+            }
             ForEach(BikeWriteStep.allCases) { step in
                 stepRow(step)
             }
@@ -99,8 +102,8 @@ struct WriteTrialBlock: View {
     }
 }
 
-// The owner's notes for each step sent in the latest session, kept after a disconnect so they can be
-// ticked once the bike is parked, and exported with the capture.
+// The owner's notes for each step sent by hand in the latest session, and once for its opening sequence,
+// kept after a disconnect so they can be ticked once the bike is parked, and exported with the capture.
 struct WriteTrialResults: View {
     let bike: BLEBikeService
     let session: BikeWriteTrialSession
@@ -113,7 +116,10 @@ struct WriteTrialResults: View {
                 .font(.kestrelSecondaryLabel)
                 .foregroundStyle(Color.boneSecondary)
                 .padding(.vertical, 6)
-            ForEach(session.stepsSent.sorted()) { step in
+            if let run = session.openingSequence, session.writes.contains(where: { $0.origin == .openingSequence && $0.accepted }) {
+                sequenceNotes(run.observation)
+            }
+            ForEach(session.manualStepsSent.sorted()) { step in
                 Text("After \(step.code)")
                     .font(.kestrelSecondaryLabel)
                     .foregroundStyle(Color.boneSecondary)
@@ -124,6 +130,56 @@ struct WriteTrialResults: View {
                 answerRow("Greeting on cluster", step: step, answer: \.greeting)
                 answerRow("Battery indicator on cluster", step: step, answer: \.batteryIndicator)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func sequenceNotes(_ observation: OpeningSequenceObservation) -> some View {
+        Text("During the opening sequence")
+            .font(.kestrelSecondaryLabel)
+            .foregroundStyle(Color.boneSecondary)
+            .padding(.top, 6)
+        sightingRows("Connection message on cluster", observation: observation, sighting: \.connectionMessage)
+        sightingRows("Greeting on cluster", observation: observation, sighting: \.greeting)
+        if observation.greeting.answer == .yes {
+            picker("Greeting appeared without M", selection: sequenceBinding(\.greetingWithoutM), options: BikeTrialAnswer.allCases) { $0.title }
+        }
+        sightingRows("Bluetooth icon on cluster", observation: observation, sighting: \.bluetoothIcon)
+        sightingRows("Battery indicator on cluster", observation: observation, sighting: \.batteryIndicator)
+    }
+
+    @ViewBuilder
+    private func sightingRows(_ title: String, observation: OpeningSequenceObservation, sighting: WritableKeyPath<OpeningSequenceObservation, OpeningSequenceSighting>) -> some View {
+        picker(title, selection: sequenceBinding(sighting.appending(path: \.answer)), options: BikeTrialAnswer.allCases) { $0.title }
+        if observation[keyPath: sighting].answer == .yes {
+            picker("When", selection: sequenceBinding(sighting.appending(path: \.timing)), options: OpeningSequenceTiming.allCases) { $0.title }
+        }
+    }
+
+    private func sequenceBinding<Value>(_ path: WritableKeyPath<OpeningSequenceObservation, Value>) -> Binding<Value> {
+        Binding {
+            (session.openingSequence?.observation ?? OpeningSequenceObservation())[keyPath: path]
+        } set: { newValue in
+            var observation = session.openingSequence?.observation ?? OpeningSequenceObservation()
+            observation[keyPath: path] = newValue
+            bike.setOpeningSequenceObservation(observation, inSession: session.id)
+        }
+    }
+
+    private func picker<Value: Hashable>(_ title: String, selection: Binding<Value>, options: [Value], label: @escaping (Value) -> String) -> some View {
+        HStack {
+            Text(title)
+                .accessibilityHidden(true)
+            Spacer(minLength: 8)
+            Picker(title, selection: selection) {
+                ForEach(options, id: \.self) { option in
+                    Text(label(option)).tag(option)
+                }
+            }
+        }
+        .settingsRowHeight()
+        .sensoryFeedback(trigger: selection.wrappedValue) { _, _ in
+            isHapticsEnabled ? .selection : nil
         }
     }
 

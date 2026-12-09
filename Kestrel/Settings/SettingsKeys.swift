@@ -9,6 +9,8 @@ enum SettingsKeys {
     static let haptics = "settings.general.haptics"
     static let appearance = "settings.general.appearance"
     static let bikeSource = "settings.developer.bikeSource"
+    static let runsOpeningSequence = "settings.developer.openingSequence.runAfterConnecting"
+    static let openingSequenceGap = "settings.developer.openingSequence.gapMilliseconds"
     static let realBikePeripheral = "bike.real.peripheralIdentifier"
     static let lastKnownBike = "bike.lastKnown"
 }
