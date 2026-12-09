@@ -13,11 +13,17 @@ struct SettingsView: View {
     @AppStorage(SettingsKeys.avoidsHighways) private var avoidsHighways = false
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
+    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
+    @AppStorage(SettingsKeys.bikePaired) private var isBikePaired = false
+    @AppStorage(SettingsKeys.connectsAutomatically) private var connectsAutomatically = true
+
+    @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
 
     @State private var isConfirmingForget = false
+    @State private var isPairing = false
     @State private var isDeveloperCardPresented = false
 
-    // The paired bike's name comes from the setup flow in milestone 4.
+    // The bike's name and photo are not part of pairing yet.
     private let bikeName = "RTR 200 4V"
 
     var body: some View {
@@ -47,28 +53,68 @@ struct SettingsView: View {
     }
 
     private var bike: some View {
-        SettingsGroup("Bike") {
-            SettingsRow(bikeName) {
-                Text(connectionText)
-                    .foregroundStyle(session.status.connection == .connected ? Color.bone : Color.boneSecondary)
+        let text = BikeConnectionText.settings(connection?.state, isStalled: connection?.isStreamStalled ?? false)
+        return SettingsGroup("My bike") {
+            SettingsRow(isBikePaired ? bikeName : "No bike paired") {
+                Text(text.status)
+                    .foregroundStyle(text.isActive ? Color.bone : Color.boneSecondary)
             }
-            // The photo picker with background removal arrives with the setup flow in milestone 4.
+            if let note = text.note, bikeSource == .real {
+                Text(note)
+                    .font(.kestrelSecondaryLabel)
+                    .foregroundStyle(Color.boneSecondary)
+                    .padding(.vertical, 6)
+            }
+            // The photo picker with background removal arrives with the bike setup flow.
             SettingsRow("Bike photo") {
                 Text("Default")
             }
-            // Pairing arrives with real Bluetooth in milestone 4.
-            ActionRow("Re-pair") {}
-                .disabled(true)
-            ActionRow("Forget bike") {
-                isConfirmingForget = true
-            }
-            .confirmationDialog("Forget \(bikeName)?", isPresented: $isConfirmingForget, titleVisibility: .visible) {
-                Button("Forget bike", role: .destructive) {
-                    // No bike is really paired until milestone 4, so there is nothing to forget yet.
+            if isBikePaired {
+                SettingsToggle("Connect automatically", isOn: $connectsAutomatically)
+                    .onChange(of: connectsAutomatically) {
+                        connection?.connectsAutomaticallyChanged()
+                    }
+                if case .failed = connection?.state {
+                    ActionRow("Retry") {
+                        connection?.retry()
+                    }
                 }
-            } message: {
-                Text("Kestrel stops connecting to this bike until you pair it again.")
+                if connection?.state == .pausedByOwner {
+                    ActionRow("Reconnect") {
+                        connection?.resume()
+                    }
+                }
             }
+            ActionRow(isBikePaired ? "Re-pair" : "Pair bike") {
+                isPairing = true
+            }
+            .disabled(connection == nil)
+            SettingsToggle("Use demo data", isOn: usesDemoData)
+            if isBikePaired {
+                ActionRow("Forget bike") {
+                    isConfirmingForget = true
+                }
+                .confirmationDialog("Forget \(bikeName)?", isPresented: $isConfirmingForget, titleVisibility: .visible) {
+                    Button("Forget bike", role: .destructive) {
+                        connection?.forget()
+                    }
+                } message: {
+                    Text("Kestrel stops connecting to this bike until you pair it again, and switches to demo data.")
+                }
+            }
+        }
+        .sheet(isPresented: $isPairing, onDismiss: { connection?.endPairing() }) {
+            if let connection {
+                BikePairingSheet(manager: connection)
+            }
+        }
+    }
+
+    private var usesDemoData: Binding<Bool> {
+        Binding {
+            bikeSource == .mock
+        } set: { isOn in
+            bikeSource = isOn ? .mock : .real
         }
     }
 
@@ -128,14 +174,6 @@ struct SettingsView: View {
             NavigationRow("Developer tools") {
                 DeveloperView(capture: packetCapture)
             }
-        }
-    }
-
-    private var connectionText: String {
-        switch session.status.connection {
-        case .disconnected: "Disconnected"
-        case .connecting: "Connecting"
-        case .connected: "Connected"
         }
     }
 }

@@ -14,6 +14,7 @@ struct HomeParkedContent: View {
     @Query private var rides: [Ride]
     @Environment(RideDeletion.self) private var deletion: RideDeletion?
     @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
+    @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
     @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
     @Query(sort: [SortDescriptor(\Place.sortOrder), SortDescriptor(\Place.createdAt)]) private var places: [Place]
 
@@ -30,8 +31,13 @@ struct HomeParkedContent: View {
     }
 
     private var bikeBox: some View {
-        BikeStatusBox(status: bikeStatus, lastKnown: lastKnownBike?.value(for: bikeSource))
-            .frame(height: grid.span(2))
+        BikeStatusBox(
+            status: bikeStatus,
+            lastKnown: lastKnownBike?.value(for: bikeSource),
+            connection: connection?.state,
+            isStalled: connection?.isStreamStalled ?? false
+        )
+        .frame(height: grid.span(2))
     }
 
     private var lifetime: some View {

@@ -11,7 +11,7 @@ extension KestrelBikeService {
         KestrelBikeService(
             mock: MockBikeService(),
             real: BLEBikeService(
-                transport: CoreBluetoothTransport(),
+                transport: CoreBluetoothTransport(restorationIdentifier: CoreBluetoothTransport.restorationIdentifier),
                 rememberedPeripheralKey: SettingsKeys.realBikePeripheral,
                 openingSequenceSettings: OpeningSequenceSettings(
                     runsAfterConnectingKey: SettingsKeys.runsOpeningSequence,
@@ -23,10 +23,31 @@ extension KestrelBikeService {
     }
 }
 
+extension BikeConnectionManager {
+    static func make(for bikeService: KestrelBikeService) -> BikeConnectionManager {
+        let manager = BikeConnectionManager(
+            service: bikeService.real,
+            source: bikeService.source,
+            settings: BikeConnectionSettings(
+                pairedKey: SettingsKeys.bikePaired,
+                connectsAutomaticallyKey: SettingsKeys.connectsAutomatically,
+                sequenceRanOnLinkKey: SettingsKeys.openingSequenceRanOnLink
+            )
+        )
+        manager.onSelectSource = { [weak bikeService, weak manager] source in
+            UserDefaults.standard.set(source.rawValue, forKey: SettingsKeys.bikeSource)
+            bikeService?.select(source)
+            manager?.sourceChanged(to: source)
+        }
+        return manager
+    }
+}
+
 @main
 struct KestrelApp: App {
     @State private var bikeService: KestrelBikeService
-    @State private var lastKnownBike = LastKnownBikeStore()
+    @State private var connectionManager: BikeConnectionManager
+    @State private var lastKnownBike: LastKnownBikeStore
     @State private var rideRecording: RideRecordingService
     @State private var parkedLocation: ParkedLocationService
     @State private var rideDeletion: RideDeletion
@@ -58,7 +79,11 @@ struct KestrelApp: App {
         let liveActivity = LiveActivityController(host: SystemActivityHost())
         liveActivity.connect(ride: rideRecording, navigation: navigationSession)
         RideActivityRegistry.shared.handler = liveActivity
+        let connectionManager = BikeConnectionManager.make(for: bikeService)
+        let lastKnownBike = LastKnownBikeStore()
         _bikeService = State(initialValue: bikeService)
+        _connectionManager = State(initialValue: connectionManager)
+        _lastKnownBike = State(initialValue: lastKnownBike)
         _rideRecording = State(initialValue: rideRecording)
         _navigationSession = State(initialValue: navigationSession)
         _liveActivity = State(initialValue: liveActivity)
@@ -68,13 +93,25 @@ struct KestrelApp: App {
             mock: bikeService.mock,
             isMockActive: { bikeService.source == .mock }
         ))
-        _parkedLocation = State(initialValue: ParkedLocationService(
+        let parkedLocation = ParkedLocationService(
             bikeService: bikeService,
             locationProvider: locationProvider,
             geocoder: MapKitPlaceGeocoder(),
             modelContext: modelContainer.mainContext
-        ))
+        )
+        _parkedLocation = State(initialValue: parkedLocation)
         navigationServices = .forLaunch(locationProvider: locationProvider)
+        // Started here rather than from a view, so that a background relaunch by iOS for the bike (which may
+        // not connect a scene) still restores the Bluetooth state and runs every consumer.
+        Task {
+            bikeService.start()
+            connectionManager.start()
+            async let recording: Void = rideRecording.run()
+            async let parking: Void = parkedLocation.run()
+            async let activity: Void = liveActivity.run(ride: rideRecording, navigation: navigationSession)
+            async let lastKnown: Void = Self.follow(bikeService, into: lastKnownBike)
+            _ = await (recording, parking, activity, lastKnown)
+        }
     }
 
     var body: some Scene {
@@ -91,17 +128,11 @@ struct KestrelApp: App {
             .environment(liveActivity)
             .environment(lastKnownBike)
             .environment(bikeService)
+            .environment(connectionManager)
             .preferredColorScheme(appearance.colorScheme)
-                .task {
-                    bikeService.start()
-                    async let recording: Void = rideRecording.run()
-                    async let parking: Void = parkedLocation.run()
-                    async let activity: Void = liveActivity.run(ride: rideRecording, navigation: navigationSession)
-                    async let lastKnown: Void = followLastKnownBike()
-                    _ = await (recording, parking, activity, lastKnown)
-                }
                 .onChange(of: bikeSource) { _, source in
                     bikeService.select(source)
+                    connectionManager.sourceChanged(to: source)
                 }
                 .onChange(of: scenePhase) { _, phase in
                     bikeService.real.logLifecycle(Self.lifecycleNote(for: phase))
@@ -125,7 +156,7 @@ struct KestrelApp: App {
         }
     }
 
-    private func followLastKnownBike() async {
+    private static func follow(_ bikeService: KestrelBikeService, into lastKnownBike: LastKnownBikeStore) async {
         for await status in bikeService.statusUpdates() {
             lastKnownBike.record(status, from: bikeService.source)
         }

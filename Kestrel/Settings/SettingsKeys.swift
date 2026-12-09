@@ -12,6 +12,9 @@ enum SettingsKeys {
     static let runsOpeningSequence = "settings.developer.openingSequence.runAfterConnecting"
     static let openingSequenceGap = "settings.developer.openingSequence.gapMilliseconds"
     static let realBikePeripheral = "bike.real.peripheralIdentifier"
+    static let bikePaired = "bike.real.paired"
+    static let connectsAutomatically = "bike.real.connectAutomatically"
+    static let openingSequenceRanOnLink = "bike.real.openingSequenceRanOnLink"
     static let lastKnownBike = "bike.lastKnown"
 }
 

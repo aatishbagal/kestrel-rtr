@@ -33,6 +33,7 @@ struct DeveloperView: View {
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
     @AppStorage(SettingsKeys.bikeSource) private var source = BikeSource.mock
     @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
+    @Environment(BikeConnectionManager.self) private var connectionManager: BikeConnectionManager?
 
     var body: some View {
         List {
@@ -141,7 +142,9 @@ struct DeveloperView: View {
             entries: capture.entries,
             redactsIdentifiers: redactsIdentifiers,
             source: source,
-            trialSessions: bikeService?.real.trialSessions ?? []
+            trialSessions: bikeService?.real.trialSessions ?? [],
+            connectionHistory: connectionManager?.history ?? [],
+            connectionTimings: connectionManager?.timings ?? []
         )
     }
 

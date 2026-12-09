@@ -8,6 +8,10 @@ struct HomeView: View {
 
     @State private var width: CGFloat = 370
 
+    @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
+    @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
+    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
+
     @ScaledMetric(relativeTo: .largeTitle) private var markHeight: CGFloat = 28
 
     var body: some View {
@@ -49,18 +53,20 @@ struct HomeView: View {
                 .textCase(.uppercase)
                 .foregroundStyle(Color.bone)
             Spacer()
-            Text(connectionText)
+            Text(connectionText.title)
                 .font(.kestrelSecondaryLabel)
-                .foregroundStyle(session.status.connection == .connected ? Color.bone : Color.boneSecondary)
+                .foregroundStyle(connectionText.isActive ? Color.bone : Color.boneSecondary)
         }
     }
 
-    private var connectionText: String {
-        switch session.status.connection {
-        case .disconnected: "Disconnected"
-        case .connecting: "Connecting"
-        case .connected: "Connected"
-        }
+    private var connectionText: BikeConnectionText.Home {
+        BikeConnectionText.home(
+            connection?.state,
+            status: session.status,
+            lastKnown: lastKnownBike?.value(for: bikeSource),
+            isStalled: connection?.isStreamStalled ?? false,
+            now: .now
+        )
     }
 }
 

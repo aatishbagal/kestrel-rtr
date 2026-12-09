@@ -139,6 +139,37 @@ nonisolated struct CaptureExport: Transferable {
             let streamHealth: StreamHealth?
         }
 
+        struct ConnectionManager: Codable, Equatable {
+            struct StateChange: Codable, Equatable {
+                let time: Date
+                let state: String
+                let cause: String
+            }
+
+            struct Connection: Codable, Equatable {
+                let connection: Int
+                let kind: BikeConnectionManager.ConnectionTiming.Kind
+                let requestedAt: Date
+                let linkedAt: Date?
+                let discoveredAt: Date?
+                let notifyAt: Date?
+                let startSentAt: Date?
+                let firstRecordAt: Date?
+                let endedAt: Date?
+                let secondsRequestToLink: Double?
+                let secondsLinkToDiscovery: Double?
+                let secondsDiscoveryToNotify: Double?
+                let secondsStartToFirstRecord: Double?
+                let endedBecause: String?
+            }
+
+            let notifyTimeoutSeconds: Double
+            let noDataTimeoutSeconds: Double
+            let minimumReconnectDelaySeconds: Double
+            let states: [StateChange]
+            let connections: [Connection]
+        }
+
         // True only when every entry came from the mock.
         let synthetic: Bool
         let containsRealBikeData: Bool
@@ -148,6 +179,7 @@ nonisolated struct CaptureExport: Transferable {
         let source: PacketCapture.Origin
         let entries: [Entry]
         let writeTrial: [WriteTrialSession]
+        let connectionManager: ConnectionManager?
     }
 
     let entries: [PacketCapture.Entry]
@@ -155,6 +187,8 @@ nonisolated struct CaptureExport: Transferable {
     var exportedAt = Date.now
     var source = BikeSource.mock
     var trialSessions: [BikeWriteTrialSession] = []
+    var connectionHistory: [BikeConnectionManager.StateChange] = []
+    var connectionTimings: [BikeConnectionManager.ConnectionTiming] = []
     var app = Document.App(
         version: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown",
         build: Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "unknown"
@@ -201,8 +235,43 @@ nonisolated struct CaptureExport: Transferable {
                     note: entry.note
                 )
             },
-            writeTrial: trialSessions.map(exported)
+            writeTrial: trialSessions.map(exported),
+            connectionManager: exportedConnectionManager
         )
+    }
+
+    // States and timings carry no identifiers: causes are the same notes the traffic log shows.
+    private var exportedConnectionManager: Document.ConnectionManager? {
+        guard !connectionHistory.isEmpty || !connectionTimings.isEmpty else { return nil }
+        return .init(
+            notifyTimeoutSeconds: Double(Self.milliseconds(BikeConnectionManager.notifyTimeout)) / 1000,
+            noDataTimeoutSeconds: Double(Self.milliseconds(BikeConnectionManager.noDataTimeout)) / 1000,
+            minimumReconnectDelaySeconds: Double(Self.milliseconds(BikeConnectionManager.minimumReconnectDelay)) / 1000,
+            states: connectionHistory.map { .init(time: $0.date, state: $0.state.summary, cause: $0.cause) },
+            connections: connectionTimings.map { timing in
+                .init(
+                    connection: timing.id,
+                    kind: timing.kind,
+                    requestedAt: timing.requestedAt,
+                    linkedAt: timing.linkedAt,
+                    discoveredAt: timing.discoveredAt,
+                    notifyAt: timing.notifyAt,
+                    startSentAt: timing.startSentAt,
+                    firstRecordAt: timing.firstRecordAt,
+                    endedAt: timing.endedAt,
+                    secondsRequestToLink: Self.seconds(from: timing.requestedAt, to: timing.linkedAt),
+                    secondsLinkToDiscovery: Self.seconds(from: timing.linkedAt, to: timing.discoveredAt),
+                    secondsDiscoveryToNotify: Self.seconds(from: timing.discoveredAt, to: timing.notifyAt),
+                    secondsStartToFirstRecord: Self.seconds(from: timing.startSentAt, to: timing.firstRecordAt),
+                    endedBecause: timing.endNote
+                )
+            }
+        )
+    }
+
+    private static func seconds(from start: Date?, to end: Date?) -> Double? {
+        guard let start, let end else { return nil }
+        return roundedSeconds(end.timeIntervalSince(start))
     }
 
     private func exported(_ session: BikeWriteTrialSession) -> Document.WriteTrialSession {

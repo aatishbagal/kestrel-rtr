@@ -100,6 +100,9 @@ struct RealBikeSection: View {
         if let failure = bike.failure {
             note(failure)
         }
+        if bike.connectionMode == .automatic {
+            note("This connection belongs to Connect automatically. Disconnect or Stop pauses it until you press Reconnect in Settings.")
+        }
         if bike.isScanning {
             ActionRow("Stop scan", action: bike.stopScan)
         } else {
@@ -239,12 +242,18 @@ struct RealBikeSection: View {
 
     private var connectionText: String {
         let name = bike.connectedName.map { " · \($0)" } ?? ""
+        let mode = switch bike.connectionMode {
+        case .automatic: " · automatic"
+        case .pairing: " · pairing"
+        case .manual, nil: ""
+        }
         return switch bike.phase {
         case .idle: bike.isScanning ? "Scanning" : "Disconnected"
-        case .connecting: "Connecting\(name)"
-        case .discovering: "Discovering\(name)"
-        case .enablingNotifications: "Enabling notify\(name)"
-        case .connected: "Listening\(name)"
+        case .waitingForBike: "Waiting for the bike\(mode)"
+        case .connecting: "Connecting\(name)\(mode)"
+        case .discovering: "Discovering\(name)\(mode)"
+        case .enablingNotifications: "Enabling notify\(name)\(mode)"
+        case .connected: "Listening\(name)\(mode)"
         }
     }
 }
