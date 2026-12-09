@@ -7,29 +7,39 @@ struct MockClusterReading: Hashable {
     var gear: Int
     var odometerTenthsKm: Int
     var fuelBars: Int
-    var distanceToEmptyKm: Int
     var topSpeedKmh: Int
     var averageSpeedKmh: Int
     var warningCode: Int
 }
 
-// Mock-only: turns a simulated reading into N112 records, so the mock goes through the same parser the
-// Bluetooth service will use. It follows the documented layouts, not a capture of the bike.
+// Mock-only: turns a simulated reading into N112 records shaped like the first on-bike capture, so the
+// mock goes through the same parser as the real bike. One snapshot follows start; after that each
+// notification carries speed and RPM, the warning byte and a heartbeat, with gear only when it changes
+// and the average speed only while moving. It never sends distance to empty.
 enum MockN112Encoder {
-    static func records(for reading: MockClusterReading) -> [UInt8] {
-        let speed = reading.speedMissing ? N112Speed.noReading : byte(reading.speedKmh)
+    static let heartbeat: [UInt8] = [N112Tag.heartbeat.rawValue, 0x02]
+
+    static func snapshot(for reading: MockClusterReading) -> [UInt8] {
         let odometer = min(max(reading.odometerTenthsKm, 0), 0xFF_FFFF)
-        let rpm = min(max(reading.rpm, 0), 0xFFFF)
-        let range = min(max(reading.distanceToEmptyKm, 0), 0xFFFF)
-        return [N112Tag.speed.rawValue, speed, kilometres]
-            + [N112Tag.rpm.rawValue, UInt8(rpm >> 8), UInt8(rpm & 0xFF)]
-            + [N112Tag.gear.rawValue, byte(reading.gear)]
+        return [N112Tag.tlTr.rawValue, 0]
             + [N112Tag.odometer.rawValue, UInt8(odometer >> 16), UInt8((odometer >> 8) & 0xFF), UInt8(odometer & 0xFF), kilometres]
             + [N112Tag.fuel.rawValue, byte(reading.fuelBars)]
-            + [N112Tag.distanceToEmpty.rawValue, UInt8(range >> 8), UInt8(range & 0xFF)]
-            + [N112Tag.topSpeed.rawValue, byte(reading.topSpeedKmh), kilometres]
-            + [N112Tag.averageSpeed.rawValue, byte(reading.averageSpeedKmh), kilometres]
+            + [N112Tag.serviceReminder.rawValue, 0, 0]
+            + [N112Tag.serviceDue.rawValue, 0]
             + [N112Tag.warning.rawValue, byte(reading.warningCode)]
+            + [N112Tag.topSpeed.rawValue, byte(reading.topSpeedKmh), 0]
+    }
+
+    static func update(for reading: MockClusterReading, sendsGear: Bool) -> [UInt8] {
+        let speed = reading.speedMissing ? N112Speed.noReading : byte(reading.speedKmh)
+        let rpm = min(max(reading.rpm, 0), 0xFFFF)
+        let average = reading.speedKmh > 0 ? [N112Tag.averageSpeed.rawValue, byte(reading.averageSpeedKmh), kilometres] : []
+        let gear = sendsGear ? [N112Tag.gear.rawValue, byte(reading.gear)] : []
+        return average + gear
+            + [N112Tag.speed.rawValue, speed, kilometres]
+            + [N112Tag.rpm.rawValue, UInt8(rpm >> 8), UInt8(rpm & 0xFF)]
+            + [N112Tag.warning.rawValue, byte(reading.warningCode)]
+            + heartbeat
     }
 
     private static let kilometres = N112DistanceUnit.kilometres.flag
@@ -47,6 +57,8 @@ struct MockN112Pipeline {
     private var rng: SeededGenerator
     private var parser = N112StreamParser()
     private var accumulator = N112TelemetryAccumulator()
+    private var hasSentSnapshot = false
+    private var gearAtLastUpdate: Int?
     private(set) var lastChunks: [[UInt8]] = []
 
     init(seed: UInt64) {
@@ -56,11 +68,18 @@ struct MockN112Pipeline {
     mutating func reset() {
         parser.reset()
         accumulator = N112TelemetryAccumulator()
+        hasSentSnapshot = false
+        gearAtLastUpdate = nil
         lastChunks = []
     }
 
+    // The gear the bike was in at start stays unknown until the first change.
     mutating func decode(_ reading: MockClusterReading) -> BikeTelemetry? {
-        var bytes = MockN112Encoder.records(for: reading)[...]
+        let snapshot = hasSentSnapshot ? [] : MockN112Encoder.snapshot(for: reading)
+        let sendsGear = gearAtLastUpdate.map { $0 != reading.gear } ?? false
+        hasSentSnapshot = true
+        gearAtLastUpdate = reading.gear
+        var bytes = (snapshot + MockN112Encoder.update(for: reading, sendsGear: sendsGear))[...]
         lastChunks = []
         while !bytes.isEmpty {
             let length = min(Int.random(in: 1...Self.maxChunkLength, using: &rng), bytes.count)

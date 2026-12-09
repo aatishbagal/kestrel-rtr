@@ -39,6 +39,7 @@ struct RideView: View {
                             Text("\(Text(tile.value)) \(Text(tile.unit).font(.kestrelMeta).foregroundStyle(Color.boneSecondary))")
                                 .contentTransition(.numericText())
                         }
+                        .accessibilityLabel(tile.spoken)
                     }
                 }
                 .frame(height: grid.half)
@@ -127,10 +128,12 @@ struct RideView: View {
     private var clusterTiles: [ClusterTile] {
         guard let telemetry else { return [] }
         return [
-            // A count of cluster fuel bars; the number of bars in a full tank is unconfirmed.
-            telemetry.fuelBars.map { ClusterTile(id: "fuel", title: "Fuel", value: $0.formatted(), unit: "bars") },
-            telemetry.distanceToEmptyKm.map { ClusterTile(id: "range", title: "Range", value: $0.formatted(), unit: "km") },
-            telemetry.odometerKm.map { ClusterTile(id: "odometer", title: "Odo", value: $0.formatted(.number.precision(.fractionLength(0))), unit: "km") },
+            telemetry.fuelBars.map {
+                ClusterTile(id: "fuel", title: "Fuel", value: BikeStatusBox.fuelText($0), unit: "bars", spoken: BikeStatusBox.fuelSpoken($0))
+            },
+            telemetry.odometerKm.map {
+                ClusterTile(id: "odometer", title: "Odo", value: BikeStatusBox.odometerText($0), unit: "km", spoken: "Odometer, \(BikeStatusBox.odometerText($0)) kilometres")
+            },
         ].compactMap { $0 }
     }
 
@@ -165,6 +168,7 @@ private struct ClusterTile: Identifiable {
     let title: String
     let value: String
     let unit: String
+    let spoken: String
 }
 
 extension RideRecordingService.ActiveRide {

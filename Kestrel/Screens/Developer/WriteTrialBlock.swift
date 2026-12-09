@@ -120,6 +120,9 @@ struct WriteTrialResults: View {
                     .padding(.top, 6)
                 answerRow("Bluetooth icon on cluster", step: step, answer: \.bluetoothIcon)
                 answerRow("Telemetry started", step: step, answer: \.telemetryStarted)
+                answerRow("Connection message on cluster", step: step, answer: \.connectionMessage)
+                answerRow("Greeting on cluster", step: step, answer: \.greeting)
+                answerRow("Battery indicator on cluster", step: step, answer: \.batteryIndicator)
             }
         }
     }

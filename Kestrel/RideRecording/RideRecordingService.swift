@@ -289,8 +289,8 @@ final class RideRecordingService {
             horizontalAccuracy: fix?.horizontalAccuracy,
             bikeSpeed: telemetry.map { Double($0.speedKmh) },
             rpm: telemetry?.rpm,
-            gear: telemetry.map { telemetry in
-                switch telemetry.gear {
+            gear: telemetry?.gear.map { gear in
+                switch gear {
                 case .neutral: 0
                 case .engaged(let number): number
                 }

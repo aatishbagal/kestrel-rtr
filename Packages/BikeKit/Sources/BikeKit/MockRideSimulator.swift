@@ -4,12 +4,14 @@ struct MockRideSimulator {
     static let maxSpeedKmh = 125.0
     static let kmhPerThousandRPM: [Double] = [4.5, 6.8, 9.4, 11.2, 13.4]
     static let tankLitres = 12.0
-    static let fuelBarCount = 8
+    static let fuelBarCount = BikeTelemetry.fuelBarCount
     static let lowFuelBars = 2
     static let kmPerLitre = 38.0
     static let idleLitresPerHour = 0.25
     static let odometerStartRangeKm = 800.0...42_000.0
-    static let warningCodes = 1...3
+    static let topSpeedStartRangeKmh = 60...118
+    // The warning byte alternates between these on every notification, as captured.
+    static let warningCodes = (0, 2)
 
     private struct RideStyle {
         var idleRPM: Double
@@ -69,9 +71,8 @@ struct MockRideSimulator {
     private var fuelLitres: Double
     private var rideDistanceKm = 0.0
     private var rideMovingSeconds = 0.0
-    private var rideTopSpeedKmh = 0
+    private var topSpeedKmh: Int
     private var speedMissingRemaining = 0.0
-    private var warningRemaining = 0.0
     private var warningCode = 0
 
     init(seed: UInt64) {
@@ -80,6 +81,7 @@ struct MockRideSimulator {
         clusterRNG = SeededGenerator(seed: seed ^ 0x4E31_3132_4D4F_434B)
         pipeline = MockN112Pipeline(seed: seed ^ 0x4348_554E_4B53_0000)
         odometerKm = Double.random(in: Self.odometerStartRangeKm, using: &clusterRNG)
+        topSpeedKmh = Int.random(in: Self.topSpeedStartRangeKmh, using: &clusterRNG)
         fuelLitres = 0
         fuelLitres = startingFuelLitres()
         restart()
@@ -258,10 +260,8 @@ struct MockRideSimulator {
     private mutating func startIgnitionCycle() {
         rideDistanceKm = 0
         rideMovingSeconds = 0
-        rideTopSpeedKmh = 0
         speedMissingRemaining = 0
-        warningRemaining = 0
-        warningCode = 0
+        warningCode = Self.warningCodes.0
         if clusterChance(0.25) {
             fuelLitres = max(fuelLitres, Double.random(in: 6...Self.tankLitres, using: &clusterRNG))
         }
@@ -279,7 +279,7 @@ struct MockRideSimulator {
         if speed >= 1 {
             rideDistanceKm += distance
             rideMovingSeconds += seconds
-            rideTopSpeedKmh = max(rideTopSpeedKmh, Int(speed.rounded()))
+            topSpeedKmh = max(topSpeedKmh, Int(speed.rounded()))
         }
         if isEngineRunning {
             fuelLitres -= distance / Self.kmPerLitre + Self.idleLitresPerHour * seconds / 3600
@@ -291,16 +291,7 @@ struct MockRideSimulator {
             speedMissingRemaining = Double.random(in: 0.5...1.5, using: &clusterRNG)
         }
 
-        if warningRemaining > seconds {
-            warningRemaining -= seconds
-        } else {
-            warningRemaining = 0
-            warningCode = 0
-            if isEngineRunning, clusterChance(0.004 * seconds) {
-                warningCode = Int.random(in: Self.warningCodes, using: &clusterRNG)
-                warningRemaining = Double.random(in: 5...20, using: &clusterRNG)
-            }
-        }
+        warningCode = warningCode == Self.warningCodes.0 ? Self.warningCodes.1 : Self.warningCodes.0
     }
 
     var clusterReading: MockClusterReading {
@@ -312,9 +303,8 @@ struct MockRideSimulator {
             rpm: rpm,
             gear: gear,
             odometerTenthsKm: Int(odometerKm * 10),
-            fuelBars: min(fuelBars, Self.fuelBarCount),
-            distanceToEmptyKm: Int(fuelLitres * Self.kmPerLitre),
-            topSpeedKmh: rideTopSpeedKmh,
+            fuelBars: min(max(fuelBars, 1), Self.fuelBarCount),
+            topSpeedKmh: topSpeedKmh,
             averageSpeedKmh: Int(averageSpeed.rounded()),
             warningCode: warningCode
         )

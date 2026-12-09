@@ -5,7 +5,8 @@ import Foundation
 import UniformTypeIdentifiers
 
 // The traffic log and the write trial sessions as a JSON file, written only when the share sheet asks for
-// it. Bytes that may identify the bike are left out unless the developer turns redaction off.
+// it. Bytes that may identify the bike are left out unless the developer turns redaction off. Unique ID
+// bytes are masked as XX before they reach the log, so they never appear, whatever the setting.
 nonisolated struct CaptureExport: Transferable {
     struct Document: Codable, Equatable {
         struct Entry: Codable, Equatable {
@@ -62,12 +63,16 @@ nonisolated struct CaptureExport: Transferable {
                 let step: String
                 let bluetoothIconOnCluster: BikeTrialAnswer
                 let telemetryStarted: BikeTrialAnswer
+                let connectionMessageOnCluster: BikeTrialAnswer
+                let greetingOnCluster: BikeTrialAnswer
+                let batteryIndicatorOnCluster: BikeTrialAnswer
             }
 
             let session: Int
             let source: PacketCapture.Origin
             let startedAt: Date
             let endedAt: Date?
+            let connectedSeconds: Double
             let networkClassSent: [UInt8]
             let writes: [Write]
             let windows: [Window]
@@ -135,7 +140,7 @@ nonisolated struct CaptureExport: Transferable {
                     direction: entry.direction,
                     source: entry.origin,
                     synthetic: entry.isSynthetic,
-                    hex: redacted ? nil : entry.bytes.map { Packet.hex($0) },
+                    hex: redacted ? nil : entry.bytes.map { BikeIdentifierMask.hex($0, masking: entry.maskedOffsets) },
                     byteCount: entry.bytes?.count,
                     redacted: redacted,
                     note: entry.note
@@ -151,6 +156,7 @@ nonisolated struct CaptureExport: Transferable {
             source: .realBike,
             startedAt: session.startedAt,
             endedAt: session.endedAt,
+            connectedSeconds: (session.connectedSeconds(at: exportedAt) * 1000).rounded() / 1000,
             networkClassSent: session.networkClassesSent.map(\.rawValue),
             writes: session.writes.map {
                 .init(step: $0.step.code, hex: Packet.hex($0.bytes), time: $0.date, characteristic: $0.characteristic, sent: $0.accepted, outcome: $0.outcome)
@@ -160,22 +166,29 @@ nonisolated struct CaptureExport: Transferable {
             },
             received: session.received.map { chunk in
                 let redacted = redactsIdentifiers && chunk.isIdentifying
-                return .init(hex: redacted ? nil : Packet.hex(chunk.bytes), byteCount: chunk.bytes.count, time: chunk.receivedAt, window: chunk.window, redacted: redacted)
+                return .init(hex: redacted ? nil : chunk.maskedHex, byteCount: chunk.bytes.count, time: chunk.receivedAt, window: chunk.window, redacted: redacted)
             },
             receivedDroppedOverLimit: session.droppedChunks,
             decodedFields: session.decoded.values.sorted { $0.tag.rawValue < $1.tag.rawValue }.map { field in
                 let redacted = redactsIdentifiers && field.isIdentifying
                 return .init(
                     tag: N112Record.tagHex(field.tag),
-                    value: redacted ? "Unique ID (hidden)" : field.value,
-                    rawHex: redacted ? nil : Packet.hex(field.bytes),
+                    value: field.value,
+                    rawHex: redacted ? nil : field.maskedHex,
                     redacted: redacted,
                     updatedAt: field.updatedAt
                 )
             },
             ownerNotes: session.stepsSent.sorted().map { step in
                 let observation = session.observations[step] ?? BikeTrialObservation()
-                return .init(step: step.code, bluetoothIconOnCluster: observation.bluetoothIcon, telemetryStarted: observation.telemetryStarted)
+                return .init(
+                    step: step.code,
+                    bluetoothIconOnCluster: observation.bluetoothIcon,
+                    telemetryStarted: observation.telemetryStarted,
+                    connectionMessageOnCluster: observation.connectionMessage,
+                    greetingOnCluster: observation.greeting,
+                    batteryIndicatorOnCluster: observation.batteryIndicator
+                )
             },
             stoppedBecause: session.haltReason,
             disconnectReason: session.disconnectReason

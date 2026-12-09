@@ -1,7 +1,8 @@
 import BikeProtocol
 
-// Folds decoded N112 records into the latest BikeTelemetry. Telemetry exists once speed, RPM and gear
-// have each arrived; every other field stays nil until its record arrives.
+// Folds decoded N112 records into the latest BikeTelemetry. Telemetry exists once speed and RPM have
+// arrived. Gear and the values the bike sends once or rarely stay as last sent until a new record
+// replaces them; a new accumulator starts each connection.
 struct N112TelemetryAccumulator {
     private var speedKmh: Double?
     private var rpm: Int?
@@ -26,12 +27,12 @@ struct N112TelemetryAccumulator {
         case .gear(let value):
             gear = value
         case .odometer(let odometer):
-            odometerKm = odometer.kilometres() ?? odometerKm
+            odometerKm = odometer.kilometres()
         case .fuel(let rawBars):
-            fuelBars = rawBars.map(Int.init)
+            fuelBars = Self.fuelBars(rawBars)
         case .distanceToEmpty(let km):
             distanceToEmptyKm = km
-        case .topSpeed(let kmh):
+        case .topSpeed(let kmh, _):
             topSpeedKmh = kmh
         case .averageSpeed(let speed):
             averageSpeedKmh = speed.kilometresPerHour.map { Int($0.rounded()) } ?? averageSpeedKmh
@@ -42,12 +43,17 @@ struct N112TelemetryAccumulator {
         }
     }
 
+    // Nil for anything outside the gauge's 1 to 8 bars, including the no-reading value.
+    static func fuelBars(_ raw: UInt8?) -> Int? {
+        raw.map(Int.init).flatMap { BikeTelemetry.fuelBarRange.contains($0) ? $0 : nil }
+    }
+
     var telemetry: BikeTelemetry? {
-        guard let speedKmh, let rpm, let gear else { return nil }
+        guard let speedKmh, let rpm else { return nil }
         return BikeTelemetry(
             speedKmh: Int(speedKmh.rounded()),
             rpm: rpm,
-            gear: gear == N112Record.neutralGear ? .neutral : .engaged(gear),
+            gear: gear.map { $0 == N112Record.neutralGear ? .neutral : .engaged($0) },
             odometerKm: odometerKm,
             fuelBars: fuelBars,
             distanceToEmptyKm: distanceToEmptyKm,

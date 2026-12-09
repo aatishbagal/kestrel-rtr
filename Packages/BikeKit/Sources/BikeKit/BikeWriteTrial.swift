@@ -21,10 +21,22 @@ public enum BikeTrialAnswer: String, CaseIterable, Hashable, Sendable, Identifia
 public struct BikeTrialObservation: Hashable, Sendable, Codable {
     public var bluetoothIcon = BikeTrialAnswer.unknown
     public var telemetryStarted = BikeTrialAnswer.unknown
+    public var connectionMessage = BikeTrialAnswer.unknown
+    public var greeting = BikeTrialAnswer.unknown
+    public var batteryIndicator = BikeTrialAnswer.unknown
 
-    public init(bluetoothIcon: BikeTrialAnswer = .unknown, telemetryStarted: BikeTrialAnswer = .unknown) {
+    public init(
+        bluetoothIcon: BikeTrialAnswer = .unknown,
+        telemetryStarted: BikeTrialAnswer = .unknown,
+        connectionMessage: BikeTrialAnswer = .unknown,
+        greeting: BikeTrialAnswer = .unknown,
+        batteryIndicator: BikeTrialAnswer = .unknown
+    ) {
         self.bluetoothIcon = bluetoothIcon
         self.telemetryStarted = telemetryStarted
+        self.connectionMessage = connectionMessage
+        self.greeting = greeting
+        self.batteryIndicator = batteryIndicator
     }
 }
 
@@ -52,6 +64,10 @@ public struct BikeTrialChunk: Hashable, Sendable {
     // The listening window the chunk arrived in, or nil outside every window.
     public let window: Int?
     public let isIdentifying: Bool
+    // Offsets of unique ID bytes, zeroed in bytes before the chunk was stored.
+    public var maskedOffsets: Set<Int> = []
+
+    public var maskedHex: String { BikeIdentifierMask.hex(bytes, masking: maskedOffsets) }
 }
 
 // One connection from notify confirmed to disconnect. Step order and network class use reset with each.
@@ -77,6 +93,11 @@ public struct BikeWriteTrialSession: Hashable, Sendable, Identifiable {
 
     public var isOpen: Bool {
         endedAt == nil
+    }
+
+    // From notify on 5501 confirmed to the disconnect, or to now while still connected.
+    public func connectedSeconds(at now: Date = .now) -> TimeInterval {
+        max((endedAt ?? now).timeIntervalSince(startedAt), 0)
     }
 
     mutating func record(_ chunk: BikeTrialChunk) {

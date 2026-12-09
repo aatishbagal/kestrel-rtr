@@ -5,23 +5,20 @@ import Observation
 // The last values the bike reported, kept on this device only so Home can show them while parked.
 nonisolated struct LastKnownBike: Codable, Hashable, Sendable {
     var odometerKm: Double?
-    // A count of the cluster's fuel bars. How many bars a full tank shows is unconfirmed, so this is
-    // never presented as a percentage or as litres.
+    // Bars on the cluster's fuel gauge, 1 to BikeTelemetry.fuelBarCount.
     var fuelBars: Int?
-    var distanceToEmptyKm: Int?
     var topSpeedKmh: Int?
     var averageSpeedKmh: Int?
     var seenAt: Date
 
     var hasValues: Bool {
-        odometerKm != nil || fuelBars != nil || distanceToEmptyKm != nil || topSpeedKmh != nil || averageSpeedKmh != nil
+        odometerKm != nil || fuelBars != nil || topSpeedKmh != nil || averageSpeedKmh != nil
     }
 
     func merging(_ telemetry: BikeTelemetry, at date: Date) -> LastKnownBike {
         LastKnownBike(
             odometerKm: telemetry.odometerKm ?? odometerKm,
             fuelBars: telemetry.fuelBars ?? fuelBars,
-            distanceToEmptyKm: telemetry.distanceToEmptyKm ?? distanceToEmptyKm,
             topSpeedKmh: telemetry.topSpeedKmh ?? topSpeedKmh,
             averageSpeedKmh: telemetry.averageSpeedKmh ?? averageSpeedKmh,
             seenAt: date

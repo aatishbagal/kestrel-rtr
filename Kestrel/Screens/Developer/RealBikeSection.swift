@@ -70,6 +70,17 @@ struct RealBikeSection: View {
             Text(connectionText)
                 .foregroundStyle(bike.phase == .connected ? Color.bone : Color.boneSecondary)
         }
+        if let session = bike.trialSessions.last {
+            SettingsRow(session.isOpen ? "Connected for" : "Last connection") {
+                if session.isOpen {
+                    Text(timerInterval: session.startedAt...Date.distantFuture, countsDown: false)
+                        .monospacedDigit()
+                } else {
+                    Text(Duration.seconds(session.connectedSeconds()).formatted(.time(pattern: .minuteSecond)))
+                        .monospacedDigit()
+                }
+            }
+        }
         if let cause = bike.lastDisconnectCause {
             note("Last disconnect: \(cause.note)")
         }
@@ -173,7 +184,7 @@ struct RealBikeSection: View {
             ForEach(bike.fields.values.sorted { $0.tag.rawValue < $1.tag.rawValue }) { field in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(field.isIdentifying ? "Unique ID (hidden)" : field.value)
+                        Text(field.value)
                         Spacer(minLength: 8)
                         Text(field.updatedAt, format: PacketLogRow.timeFormat)
                             .font(.kestrelMeta)

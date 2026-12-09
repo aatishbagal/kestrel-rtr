@@ -5,17 +5,13 @@ import SwiftUI
 struct BikeStatusBox: View {
     struct Values: Equatable {
         var odometerKm: Double?
-        // A count of the cluster's fuel bars. The number of bars in a full tank is unconfirmed, so it is
-        // shown as bars, never as a percentage or litres.
         var fuelBars: Int?
-        var distanceToEmptyKm: Int?
         var topSpeedKmh: Int?
         var averageSpeedKmh: Int?
 
         init(_ telemetry: BikeTelemetry?) {
             odometerKm = telemetry?.odometerKm
             fuelBars = telemetry?.fuelBars
-            distanceToEmptyKm = telemetry?.distanceToEmptyKm
             topSpeedKmh = telemetry?.topSpeedKmh
             averageSpeedKmh = telemetry?.averageSpeedKmh
         }
@@ -23,7 +19,6 @@ struct BikeStatusBox: View {
         init(_ lastKnown: LastKnownBike?) {
             odometerKm = lastKnown?.odometerKm
             fuelBars = lastKnown?.fuelBars
-            distanceToEmptyKm = lastKnown?.distanceToEmptyKm
             topSpeedKmh = lastKnown?.topSpeedKmh
             averageSpeedKmh = lastKnown?.averageSpeedKmh
         }
@@ -49,10 +44,9 @@ struct BikeStatusBox: View {
                 odometer
                 Spacer(minLength: 12)
                 HStack(alignment: .top, spacing: BentoGrid.spacing) {
-                    reading(Self.text(values.fuelBars), title: "Fuel bars")
-                    reading(Self.text(values.distanceToEmptyKm), title: "Range km")
-                    reading(Self.text(values.topSpeedKmh), title: "Top km/h")
-                    reading(Self.text(values.averageSpeedKmh), title: "Avg km/h")
+                    reading(Self.fuelText(values.fuelBars), title: "Fuel bars", spoken: Self.fuelSpoken(values.fuelBars))
+                    reading(Self.text(values.topSpeedKmh), title: "Top km/h", spoken: Self.speedSpoken("Bike's top speed", values.topSpeedKmh))
+                    reading(Self.text(values.averageSpeedKmh), title: "Ride avg km/h", spoken: Self.speedSpoken("Bike's average speed for the ride", values.averageSpeedKmh))
                 }
             }
             .frame(maxHeight: .infinity, alignment: .topLeading)
@@ -73,7 +67,7 @@ struct BikeStatusBox: View {
     private var odometer: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(values.odometerKm.map { $0.formatted(.number.precision(.fractionLength(0))) } ?? "—")
+                Text(Self.odometerText(values.odometerKm))
                     .font(.kestrelBoxNumber(size: 44))
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
@@ -87,9 +81,10 @@ struct BikeStatusBox: View {
                 .foregroundStyle(Color.boneSecondary)
         }
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(values.odometerKm.map { "Odometer, \(Self.odometerText($0)) kilometres" } ?? "Odometer, unknown")
     }
 
-    private func reading(_ value: String, title: String) -> some View {
+    private func reading(_ value: String, title: String, spoken: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
                 .font(.kestrelTileNumber(size: 20))
@@ -104,6 +99,7 @@ struct BikeStatusBox: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
+        .accessibilityLabel(spoken)
     }
 
     private func detailText(now: Date) -> String {
@@ -121,6 +117,22 @@ struct BikeStatusBox: View {
         value.map { $0.formatted() } ?? "—"
     }
 
+    static func odometerText(_ km: Double?) -> String {
+        km.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "—"
+    }
+
+    static func fuelText(_ bars: Int?) -> String {
+        bars.map { "\($0)/\(BikeTelemetry.fuelBarCount)" } ?? "—"
+    }
+
+    static func fuelSpoken(_ bars: Int?) -> String {
+        bars.map { "Fuel, \($0) of \(BikeTelemetry.fuelBarCount) bars" } ?? "Fuel, unknown"
+    }
+
+    static func speedSpoken(_ title: String, _ kmh: Int?) -> String {
+        kmh.map { "\(title), \($0) kilometres per hour" } ?? "\(title), unknown"
+    }
+
     static func connectionText(_ connection: BikeConnectionState) -> String {
         switch connection {
         case .disconnected: "Disconnected"
@@ -131,9 +143,9 @@ struct BikeStatusBox: View {
 }
 
 #Preview {
-    let full = BikeTelemetry(speedKmh: 42, rpm: 5200, gear: .engaged(3), odometerKm: 12_345.6, fuelBars: 5, distanceToEmptyKm: 212, topSpeedKmh: 98, averageSpeedKmh: 41)
-    let partial = BikeTelemetry(speedKmh: 0, rpm: 1400, gear: .neutral, odometerKm: 12_345.6)
-    let parked = LastKnownBike(odometerKm: 12_340, fuelBars: 2, distanceToEmptyKm: 48, topSpeedKmh: 104, averageSpeedKmh: 37, seenAt: .now.addingTimeInterval(-7_200))
+    let full = BikeTelemetry(speedKmh: 42, rpm: 5200, gear: .engaged(3), odometerKm: 12_345.6, fuelBars: 5, topSpeedKmh: 98, averageSpeedKmh: 41)
+    let partial = BikeTelemetry(speedKmh: 0, rpm: 1400, gear: nil, odometerKm: 12_345.6)
+    let parked = LastKnownBike(odometerKm: 12_340.2, fuelBars: 2, topSpeedKmh: 104, averageSpeedKmh: 37, seenAt: .now.addingTimeInterval(-7_200))
     ScrollView {
         VStack(spacing: 12) {
             BikeStatusBox(status: BikeStatus(connection: .connected, telemetry: full), lastKnown: nil)

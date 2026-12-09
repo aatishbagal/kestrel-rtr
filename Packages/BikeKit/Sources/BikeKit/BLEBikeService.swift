@@ -27,12 +27,15 @@ public final class BLEBikeService: BikeTrafficLogging {
 
     public struct FieldReading: Hashable, Sendable, Identifiable {
         public let tag: N112Tag
+        // The record as received, with unique ID bytes zeroed at maskedOffsets.
         public let bytes: [UInt8]
         public let value: String
         public let updatedAt: Date
+        public var maskedOffsets: Set<Int> = []
 
         public var id: N112Tag { tag }
         public var isIdentifying: Bool { tag == .uniqueID }
+        public var maskedHex: String { BikeIdentifierMask.hex(bytes, masking: maskedOffsets) }
     }
 
     public struct UnparsedRun: Hashable, Sendable, Identifiable {
@@ -399,13 +402,15 @@ public final class BLEBikeService: BikeTrafficLogging {
     }
 
     private func receive(_ chunk: [UInt8]) {
+        let maskedOffsets = Set(parser.uniqueIDOffsets(in: chunk))
+        let masked = BikeIdentifierMask.masked(chunk, at: maskedOffsets)
         let events = parser.consume(chunk)
-        let completesUniqueID = events.contains { if case .record(.raw(tag: .uniqueID, bytes: _)) = $0 { true } else { false } }
         let now = Date.now
         let window = activeWindow
         let windowNote = window.map { ", window \($0.id) after \($0.step.code)" } ?? ""
-        log(.received, "5501 notification, \(chunk.count) bytes\(windowNote)", bytes: chunk, isIdentifying: completesUniqueID)
-        updateOpenSession { $0.record(BikeTrialChunk(bytes: chunk, receivedAt: now, window: window?.id, isIdentifying: completesUniqueID)) }
+        let maskNote = maskedOffsets.isEmpty ? "" : ", unique ID bytes masked"
+        log(.received, "5501 notification, \(chunk.count) bytes\(windowNote)\(maskNote)", bytes: masked, maskedOffsets: maskedOffsets)
+        updateOpenSession { $0.record(BikeTrialChunk(bytes: masked, receivedAt: now, window: window?.id, isIdentifying: false, maskedOffsets: maskedOffsets)) }
         for event in events {
             accumulator.apply(event)
             switch event {
@@ -417,11 +422,18 @@ public final class BLEBikeService: BikeTrafficLogging {
                 }
                 log(.event, "Unparsed bytes, \(bytes.count)", bytes: bytes)
             case .record(let record):
-                let reading = FieldReading(tag: record.tag, bytes: record.bytes, value: record.summary, updatedAt: now)
+                let recordMask: Set<Int> = record.tag == .uniqueID ? Set(1...N112Tag.uniqueIDPayloadLength) : []
+                let bytes = BikeIdentifierMask.masked(record.bytes, at: recordMask)
+                let reading = FieldReading(tag: record.tag, bytes: bytes, value: record.summary, updatedAt: now, maskedOffsets: recordMask)
                 fields[record.tag] = reading
                 updateOpenSession { $0.decoded[record.tag] = reading }
-                if case .raw(let tag, let bytes) = record {
-                    log(.event, "Raw record \(N112Record.tagHex(tag))", bytes: bytes, isIdentifying: tag == .uniqueID)
+                switch record {
+                case .raw(let tag, _):
+                    log(.event, "Raw record \(N112Record.tagHex(tag))", bytes: bytes, maskedOffsets: recordMask)
+                case .fuel(let raw) where N112TelemetryAccumulator.fuelBars(raw) == nil:
+                    log(.event, "Fuel anomaly: raw value outside 1 to \(BikeTelemetry.fuelBarCount) bars, shown as unknown", bytes: bytes)
+                default:
+                    break
                 }
             }
         }
@@ -500,6 +512,7 @@ public final class BLEBikeService: BikeTrafficLogging {
         pendingInfoReads = []
         isReadingInfo = false
         parser.reset()
+        accumulator = N112TelemetryAccumulator()
         publish(.disconnected)
     }
 
@@ -522,8 +535,8 @@ public final class BLEBikeService: BikeTrafficLogging {
         }
     }
 
-    func log(_ direction: BikeTrafficEntry.Direction, _ note: String, bytes: [UInt8]? = nil, isIdentifying: Bool = false) {
-        trafficBroadcaster.send(BikeTrafficEntry(direction: direction, bytes: bytes, note: note, origin: .realBike, isIdentifying: isIdentifying))
+    func log(_ direction: BikeTrafficEntry.Direction, _ note: String, bytes: [UInt8]? = nil, isIdentifying: Bool = false, maskedOffsets: Set<Int> = []) {
+        trafficBroadcaster.send(BikeTrafficEntry(direction: direction, bytes: bytes, note: note, origin: .realBike, isIdentifying: isIdentifying, maskedOffsets: maskedOffsets))
     }
 
     nonisolated public static func withoutFinalPeriod(_ text: String) -> String {
@@ -578,7 +591,7 @@ extension N112Record {
         case .gear(let value): [tag.rawValue, UInt8(value & 0xFF)]
         case .odometer(let odometer): [tag.rawValue, UInt8((odometer.raw >> 16) & 0xFF), UInt8((odometer.raw >> 8) & 0xFF), UInt8(odometer.raw & 0xFF), odometer.unit.flag]
         case .fuel(let bars): [tag.rawValue, bars ?? Self.fuelNoReading]
-        case .topSpeed(let kmh): [tag.rawValue, UInt8(kmh & 0xFF)]
+        case .topSpeed(let kmh, let ignored): [tag.rawValue, UInt8(kmh & 0xFF), ignored]
         case .warning(let code), .handlebarButton(let code): [tag.rawValue, code]
         case .raw(_, let bytes): bytes
         }
@@ -589,14 +602,34 @@ extension N112Record {
         case .speed(let speed): speed.kilometresPerHour.map { "Speed \(Int($0.rounded())) km/h" } ?? "Speed: no reading"
         case .rpm(let value): "RPM \(value)"
         case .gear(let value): value == Self.neutralGear ? "Gear N" : "Gear \(value)"
-        case .odometer(let odometer): odometer.kilometres().map { "Odometer \($0.formatted(.number.precision(.fractionLength(1)))) km" } ?? "Odometer: unknown unit"
-        case .fuel(let bars): bars.map { "Fuel \($0) bars" } ?? "Fuel: no reading"
+        case .odometer(let odometer):
+            odometer.kilometres().map { "Odometer \($0.formatted(.number.precision(.fractionLength(1)))) km" }
+                ?? "Odometer raw \(odometer.raw), unit flag \(odometer.unit.flag): not converted (unconfirmed unit)"
+        case .fuel(let bars):
+            N112TelemetryAccumulator.fuelBars(bars).map { "Fuel \($0) of \(BikeTelemetry.fuelBarCount) bars" } ?? "Fuel: unknown (outside 1 to \(BikeTelemetry.fuelBarCount) bars)"
         case .distanceToEmpty(let km): "Distance to empty \(km) km"
-        case .topSpeed(let kmh): "Top speed \(kmh) km/h"
-        case .averageSpeed(let speed): speed.kilometresPerHour.map { "Average speed \(Int($0.rounded())) km/h" } ?? "Average speed: no reading"
-        case .warning(let code): "Warning code \(code) (meaning unconfirmed)"
-        case .handlebarButton(let code): "Handlebar button \(code) (meaning unconfirmed)"
-        case .raw(let tag, _): "\(tag) (not decoded)"
+        case .topSpeed(let kmh, _): "Top speed \(kmh) km/h"
+        case .averageSpeed(let speed): speed.kilometresPerHour.map { "Average speed this ride \(Int($0.rounded())) km/h" } ?? "Average speed: no reading"
+        case .warning: "Warning byte (unconfirmed)"
+        case .handlebarButton: "Handlebar button (unconfirmed)"
+        case .raw(let tag, _): Self.rawLabel(tag)
+        }
+    }
+
+    static func rawLabel(_ tag: N112Tag) -> String {
+        switch tag {
+        case .uniqueID: "Unique ID, hidden"
+        case .heartbeat: "Heartbeat (unconfirmed)"
+        case .bestZeroToSixty: "Best 0-60 (unconfirmed)"
+        case .serviceReminder: "Service reminder (unconfirmed)"
+        case .serviceDue: "Service due (unconfirmed)"
+        case .tlTr: "TL/TR (unconfirmed)"
+        case .clusterEvent: "Cluster event (unconfirmed)"
+        case .locationTag: "Location tag (unconfirmed)"
+        case .lean: "Lean (unconfirmed)"
+        case .textJ: "Text J (unconfirmed)"
+        case .textK: "Text K (unconfirmed)"
+        default: "\(tag) (unconfirmed)"
         }
     }
 

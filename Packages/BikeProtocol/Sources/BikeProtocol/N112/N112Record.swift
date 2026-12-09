@@ -1,5 +1,5 @@
-// N112 (service 5500) inbound records. Tags, lengths and decoding follow the official app's N112 parser
-// and are unverified on the RTR 200 4V. See docs/PROTOCOL.md.
+// N112 (service 5500) inbound records. Tags and lengths follow the official app's N112 parser and match
+// the first on-bike capture. Which fields are confirmed on the RTR 200 4V is listed in docs/PROTOCOL.md.
 public enum N112Tag: UInt8, CaseIterable, Hashable, Sendable {
     case speed = 0x41
     case tlTr = 0x54
@@ -23,6 +23,8 @@ public enum N112Tag: UInt8, CaseIterable, Hashable, Sendable {
     case distanceToEmpty = 0x43
     // Community claim only: a heartbeat the official parser does not handle.
     case heartbeat = 0x56
+
+    public static let uniqueIDPayloadLength = N112Tag.uniqueID.recordLength - 1
 
     public var recordLength: Int {
         switch self {
@@ -86,8 +88,8 @@ public struct N112Speed: Hashable, Sendable {
 }
 
 public struct N112Odometer: Hashable, Sendable {
-    // The official app reads the raw value as tenths of the displayed unit. One community driver reads
-    // whole kilometres instead. Unconfirmed on this bike until compared with the cluster's odometer.
+    // Tenths of a kilometre, confirmed against the cluster. Only unit flag 0 (km) has been seen, so any
+    // other flag stays unconverted.
     public static let rawUnitsPerKilometre = 10.0
 
     public let raw: UInt32
@@ -99,7 +101,7 @@ public struct N112Odometer: Hashable, Sendable {
     }
 
     public func kilometres(rawUnitsPerKilometre scale: Double = Self.rawUnitsPerKilometre) -> Double? {
-        unit.toKilometres(Double(raw) / scale)
+        unit == .kilometres ? Double(raw) / scale : nil
     }
 }
 
@@ -110,7 +112,7 @@ public enum N112Record: Hashable, Sendable {
     case odometer(N112Odometer)
     case fuel(rawBars: UInt8?)
     case distanceToEmpty(Int)
-    case topSpeed(kilometresPerHour: Int)
+    case topSpeed(kilometresPerHour: Int, ignoredByte: UInt8)
     case averageSpeed(N112Speed)
     case warning(UInt8)
     case handlebarButton(UInt8)
@@ -129,7 +131,7 @@ public enum N112Record: Hashable, Sendable {
         case .odometer: .odometer(N112Odometer(raw: UInt32(b[1]) << 16 | UInt32(b[2]) << 8 | UInt32(b[3]), unit: N112DistanceUnit(flag: b[4])))
         case .fuel: .fuel(rawBars: b[1] == Self.fuelNoReading ? nil : b[1])
         case .distanceToEmpty: .distanceToEmpty(Int(b[1]) << 8 | Int(b[2]))
-        case .topSpeed: .topSpeed(kilometresPerHour: Int(b[1]))
+        case .topSpeed: .topSpeed(kilometresPerHour: Int(b[1]), ignoredByte: b[2])
         case .averageSpeed: .averageSpeed(N112Speed(raw: b[1], unit: N112DistanceUnit(flag: b[2])))
         case .warning: .warning(b[1])
         case .handlebarButton: .handlebarButton(b[1])

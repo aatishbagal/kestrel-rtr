@@ -4,9 +4,14 @@ public enum BikeGear: Hashable, Sendable {
 }
 
 public struct BikeTelemetry: Hashable, Sendable {
+    // The cluster's fuel gauge: 1 bar at its lowest, 8 when full.
+    public static let fuelBarCount = 8
+    public static let fuelBarRange = 1...fuelBarCount
+
     public var speedKmh: Int
     public var rpm: Int
-    public var gear: BikeGear
+    // Nil until the bike reports a gear, which it does only when the gear changes.
+    public var gear: BikeGear?
     public var odometerKm: Double?
     public var fuelBars: Int?
     public var distanceToEmptyKm: Int?
@@ -17,7 +22,7 @@ public struct BikeTelemetry: Hashable, Sendable {
     public init(
         speedKmh: Int,
         rpm: Int,
-        gear: BikeGear,
+        gear: BikeGear?,
         odometerKm: Double? = nil,
         fuelBars: Int? = nil,
         distanceToEmptyKm: Int? = nil,
