@@ -31,6 +31,22 @@ public struct N112StreamParser: Sendable {
         return events
     }
 
+    // Offsets in chunk that hold unique ID payload bytes, including the part of a record that started in an
+    // earlier chunk or continues in the next one. Call it before consume(_:) with the same chunk.
+    public func uniqueIDOffsets(in chunk: [UInt8]) -> [Int] {
+        let stream = buffer + chunk
+        var offsets: [Int] = []
+        var start = 0
+        while start < stream.count, let tag = N112Tag(rawValue: stream[start]) {
+            if tag == .uniqueID {
+                let payload = (start + 1)..<min(start + tag.recordLength, stream.count)
+                offsets += payload.filter { $0 >= buffer.count }.map { $0 - buffer.count }
+            }
+            start += tag.recordLength
+        }
+        return offsets
+    }
+
     public mutating func reset() {
         buffer.removeAll()
     }

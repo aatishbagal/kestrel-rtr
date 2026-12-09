@@ -17,16 +17,19 @@ public struct BikeTrafficEntry: Hashable, Sendable {
     public let bytes: [UInt8]?
     public let note: String
     public let origin: Origin
-    // Bytes that may identify the bike (serial number, unique ID record). Shown and exported masked by default.
+    // Bytes that may identify the bike (serial number). Shown and exported masked by default.
     public let isIdentifying: Bool
+    // Offsets of unique ID bytes, zeroed before the entry was made, so their true values never reach the log.
+    public let maskedOffsets: Set<Int>
 
-    public init(date: Date = .now, direction: Direction, bytes: [UInt8]? = nil, note: String, origin: Origin, isIdentifying: Bool = false) {
+    public init(date: Date = .now, direction: Direction, bytes: [UInt8]? = nil, note: String, origin: Origin, isIdentifying: Bool = false, maskedOffsets: Set<Int> = []) {
         self.date = date
         self.direction = direction
         self.bytes = bytes
         self.note = note
         self.origin = origin
         self.isIdentifying = isIdentifying
+        self.maskedOffsets = maskedOffsets
     }
 }
 
@@ -98,5 +101,18 @@ public enum BikeIdentifierMask {
 
     public static func maskedText(_ text: String) -> String {
         String(text.map { $0.isLetter || $0.isNumber ? maskCharacter : $0 })
+    }
+
+    public static let maskedByteHex = "XX"
+
+    public static func masked(_ bytes: [UInt8], at offsets: Set<Int>) -> [UInt8] {
+        bytes.enumerated().map { offsets.contains($0.offset) ? 0 : $0.element }
+    }
+
+    // Space-separated hex, with "XX" for each masked byte.
+    public static func hex(_ bytes: some Collection<UInt8>, masking offsets: Set<Int>, startingAt first: Int = 0) -> String {
+        bytes.enumerated()
+            .map { offsets.contains(first + $0.offset) ? maskedByteHex : String(format: "%02X", $0.element) }
+            .joined(separator: " ")
     }
 }

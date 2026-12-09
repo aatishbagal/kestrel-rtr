@@ -30,6 +30,7 @@ final class PacketCapture {
         let note: String
         var origin = Origin.mock
         var isIdentifying = false
+        var maskedOffsets: Set<Int> = []
 
         var bytes: [UInt8]? {
             packet?.bytes ?? rawBytes
@@ -201,7 +202,8 @@ final class PacketCapture {
             rawBytes: entry.bytes,
             note: entry.note,
             origin: entry.origin == .mock ? .mock : .realBike,
-            isIdentifying: entry.isIdentifying
+            isIdentifying: entry.isIdentifying,
+            maskedOffsets: entry.maskedOffsets
         ))
     }
 

@@ -61,7 +61,7 @@ struct PacketLogRow: View {
                         .font(.kestrelMeta)
                         .foregroundStyle(Color.boneSecondary)
                 } else {
-                    HexDump(bytes: bytes)
+                    HexDump(bytes: bytes, maskedOffsets: entry.maskedOffsets)
                 }
             }
         }
@@ -86,11 +86,13 @@ struct PacketLogRow: View {
     }
 }
 
-// Ten bytes per line so a 20-byte packet or notification fits the row on every phone width.
+// Ten bytes per line so a 20-byte packet or notification fits the row on every phone width. Masked
+// unique ID bytes show as XX.
 struct HexDump: View {
     static let bytesPerLine = 10
 
     let bytes: [UInt8]
+    var maskedOffsets: Set<Int> = []
 
     var body: some View {
         Text(lines)
@@ -100,7 +102,7 @@ struct HexDump: View {
 
     private var lines: String {
         stride(from: 0, to: bytes.count, by: Self.bytesPerLine)
-            .map { Packet.hex(bytes[$0..<min($0 + Self.bytesPerLine, bytes.count)]) }
+            .map { BikeIdentifierMask.hex(bytes[$0..<min($0 + Self.bytesPerLine, bytes.count)], masking: maskedOffsets, startingAt: $0) }
             .joined(separator: "\n")
     }
 }
