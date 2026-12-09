@@ -70,6 +70,9 @@ struct RealBikeSection: View {
             Text(connectionText)
                 .foregroundStyle(bike.phase == .connected ? Color.bone : Color.boneSecondary)
         }
+        if let cause = bike.lastDisconnectCause {
+            note("Last disconnect: \(cause.note)")
+        }
         if bike.radioState == .unsupported {
             note("Bluetooth unavailable. This device has no Bluetooth radio Kestrel can use, such as the Simulator.")
         } else if bike.radioState == .unauthorized {
