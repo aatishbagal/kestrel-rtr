@@ -333,7 +333,7 @@ Prompt 3.5: the already approved write-trial records, sent by Kestrel on its own
 | 6 | H | `48`, 12-hour hour, minute, PM flag, from the phone clock | the gap |
 
 - The gap is 250 ms by default and can be set from 100 to 1000 ms in the Developer screen.
-- It runs at most once per connection. A failed or refused write, a link drop, Disconnect, Stop or a source switch stops it, and nothing more is sent. Nothing is retried, and Kestrel does not reconnect.
+- It runs at most once per connection. A failed or refused write, a link drop, Disconnect, Stop or a source switch stops it, and nothing more is sent. Nothing is retried. On a manual Developer connection Kestrel does not reconnect; automatic connections are described under Connection manager.
 - M is not part of it. The cluster greeted the rider with a stored name that Kestrel never sent, and whether M changes that name is not known.
 - Which of these records the stream, the connection message, the Bluetooth icon and the battery indicator strictly need is not yet known. On the first trial, data started only after START.
 - After START, the Developer screen shows the time to the first record, records per second over the last 5 s, and a stall notice after 3 s without a record. A stall is only noted: nothing is resent.
@@ -366,6 +366,61 @@ Date, bike state (ignition, engine), iOS version and gap used:
 | Records per second | |
 | Stalls | |
 | How the link ended at ignition off | |
+
+## Connection manager (Kestrel, automatic)
+
+Prompt 4.1: once a bike is paired, `BikeConnectionManager` (BikeKit) connects to it on its own. Everything it does goes through `BLEBikeService` and the same guarded write to 5502; there is no second central manager and no second write path.
+
+**Pairing.** Settings, My bike, Pair bike. Bluetooth permission is asked for only here. The scan has no service filter and keeps names starting with TVS (shown masked). The owner picks one; Kestrel connects, enables notify on 5501 and sends the opening sequence once, so the cluster reacts. Only when the sequence has gone out is the peripheral identifier stored, on this phone only (UserDefaults, never synced or exported), and the source set to Real bike. Re-pairing replaces it. Two TVS-named devices can be in range, so the bike is always found by its stored identifier, never by name.
+
+**States**, exposed as one value: unpaired, demo data, connect automatically off, Bluetooth off, Bluetooth not allowed, Bluetooth unavailable, waiting for the bike, linking (pairing only: iOS reports nothing between a pending request and the link), discovering, enabling notify, starting the stream, connected with no data, live, bike off, failed (reason and step), paused by the owner.
+
+**The single pending request.** When the bike is paired, Connect automatically is on, the source is Real bike and Bluetooth is on, Kestrel asks iOS for the remembered peripheral and calls connect with no timeout. iOS completes it when the bike appears. There is never more than one outstanding, and Kestrel never scans for it.
+
+- On the link: discover services, then enable notify on 5501 within 20 s (the first connection after a launch took up to 10.5 s on the bike), then the opening sequence, once per connection, whatever the Developer toggle says. The Developer toggle still governs manual Developer connections only.
+- Live when the first record arrives. No record within 5 s of START shows "connected, no data"; nothing is resent.
+- A stall (3 s without a record) is shown in the status text only.
+
+**Ignition off.** When the link ends after notify was confirmed, the state is bike off and the last-known values are kept. A CBError 6 timeout is treated as the expected ignition-off ending, not an error; any other cause takes the same path and shows its own wording. Consumers see one disconnect per ignition cycle: while the request is pending the published status stays disconnected. The pending request is issued again only after the disconnect and no sooner than 5 s after it.
+
+**Stops, no retries.** A connect that iOS refuses or fails, a failed discovery, a failed or late notify, a link that ends before notify is confirmed, and a refused sequence write each stop the manager with the reason and the step. It does nothing more until the owner presses Retry in Settings or turns Connect automatically off and on. A sequence write failure also ends the link.
+
+**Owner control.** Disconnect or Stop in the Developer screen pauses automatic connecting until the owner presses Reconnect in Settings or turns Connect automatically off and on. Switching to demo data, turning Connect automatically off, forgetting the bike and starting a pairing each cancel the pending request or end the link, with their own wording in the log.
+
+**Background and restoration.** Kestrel declares the `bluetooth-central` background mode (no other mode was added) and gives its central manager a restoration identifier, created at launch whenever the source is Real bike. When iOS relaunches Kestrel for the bike:
+
+- a restored connected link is treated as unverified: services are discovered and notify enabled again, and the opening sequence is sent only if it did not already run on that link (a device-local flag set when the sequence starts and cleared on every disconnect);
+- a restored pending request is kept as the one request;
+- with no link, the request is issued again;
+- anything restored that is not the paired bike, or while automatic connecting is not active, is cancelled.
+
+Bluetooth never starts location updates. Ride recording, the parked spot and the Live Activity keep their own triggers on the connection state.
+
+**Logged and exported.** Every state change with its cause, each request issued or cancelled, restoration events and the sequence start go into the real bike's traffic log. The capture export has a `connectionManager` section with the state history and, per connection, the request, link, discovery, notify, START and first record times. No identifiers appear in either.
+
+**Not yet proven on the bike:** that ignition off ends the link with CBError 6 after the stream stops (the two CBError 6 endings captured so far were before START, with the ignition state unknown); how long iOS takes to complete the pending request after the ignition comes on; whether iOS relaunches Kestrel for the bike after it was suspended or ended by the system (a force-quit cancels the request); whether a restored link still streams; whether the link holds for 10 minutes or more without a keep-alive; and the battery cost of a pending request.
+
+The owner fills these tables in after field testing.
+
+Date, iOS version, phone state (foreground, background, locked):
+
+| Check | Result |
+| --- | --- |
+| Pairing: the cluster reacted to the bike picked | |
+| Home matches the cluster (odometer, fuel) | |
+| Ignition off: how the link ended (exact cause text) | |
+| Ignition off: parked spot set once | |
+| Ignition on, app in the foreground: reconnected, seconds to live | |
+| Ignition on, app in the background or locked: reconnected, seconds to live | |
+| After a force-quit: did iOS relaunch Kestrel | |
+| Connected 10 minutes or more: did the link or the stream stop | |
+| Bluetooth off and on: reconnected | |
+
+| Connection | Request to link (s) | Link to discovery (s) | Discovery to notify (s) | START to first record (s) | How it ended |
+| --- | --- | --- | --- | --- | --- |
+| 1 | | | | | |
+| 2 | | | | | |
+| 3 | | | | | |
 
 ## Community references
 
