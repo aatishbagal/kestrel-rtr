@@ -87,7 +87,8 @@ public struct BikeWriteTrialSession: Hashable, Sendable, Identifiable {
     public internal(set) var observations: [BikeWriteStep: BikeTrialObservation] = [:]
     public internal(set) var haltReason: String?
     public internal(set) var disconnectReason: String?
-    // The Developer toggle's state when notify was confirmed.
+    // Whether the opening sequence was due when notify was confirmed: the Developer toggle for a manual
+    // connection; always for an automatic or pairing one, unless it already ran on a restored link.
     public internal(set) var runsOpeningSequenceAfterConnecting = false
     public internal(set) var openingSequence: OpeningSequenceRun?
     public internal(set) var streamHealth: BikeStreamHealth?

@@ -104,8 +104,27 @@ public struct BikeTransportError: Error, Hashable, Sendable {
     }
 }
 
+// A peripheral iOS handed back when it relaunched Kestrel for Bluetooth, in the state iOS had it in.
+public struct BikeRestoredPeripheral: Hashable, Sendable {
+    public enum LinkState: Hashable, Sendable {
+        case disconnected
+        case connecting
+        case connected
+        case disconnecting
+    }
+
+    public let id: UUID
+    public let state: LinkState
+
+    public init(id: UUID, state: LinkState) {
+        self.id = id
+        self.state = state
+    }
+}
+
 public enum BikeTransportEvent: Hashable, Sendable {
     case radioStateChanged(BikeRadioState)
+    case restored([BikeRestoredPeripheral])
     case discovered(BikeAdvertisement)
     case connected(UUID)
     case failedToConnect(UUID, BikeTransportError?)

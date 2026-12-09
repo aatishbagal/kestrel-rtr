@@ -2,23 +2,30 @@ import CoreBluetooth
 import Foundation
 
 // A thin CoreBluetooth wrapper behind BikeTransport. The central manager runs on the main queue and is
-// created on activate(), so the Bluetooth permission prompt only appears once the real bike is selected.
+// created on activate(), so the Bluetooth permission prompt only appears once the real bike is selected or
+// pairing starts. With a restoration identifier, iOS can relaunch Kestrel for the bike and hand back the
+// peripherals it kept; the app must then activate at launch with the same identifier.
 @MainActor
 public final class CoreBluetoothTransport: NSObject, BikeTransport {
+    public static let restorationIdentifier = "KestrelBikeCentral"
+
     public var onEvent: ((BikeTransportEvent) -> Void)?
     public private(set) var radioState = BikeRadioState.unknown
 
+    private let restorationIdentifier: String?
     private var central: CBCentralManager?
     private var peripherals: [UUID: CBPeripheral] = [:]
     private var pendingCharacteristicDiscovery: [UUID: Set<CBUUID>] = [:]
 
-    override public init() {
+    public init(restorationIdentifier: String? = nil) {
+        self.restorationIdentifier = restorationIdentifier
         super.init()
     }
 
     public func activate() {
         guard central == nil else { return }
-        central = CBCentralManager(delegate: self, queue: nil)
+        let options = restorationIdentifier.map { [CBCentralManagerOptionRestoreIdentifierKey: $0] }
+        central = CBCentralManager(delegate: self, queue: nil, options: options)
     }
 
     public func startScan() {
@@ -125,6 +132,15 @@ public final class CoreBluetoothTransport: NSObject, BikeTransport {
         }
     }
 
+    private static func linkState(_ state: CBPeripheralState) -> BikeRestoredPeripheral.LinkState {
+        switch state {
+        case .connected: .connected
+        case .connecting: .connecting
+        case .disconnecting: .disconnecting
+        default: .disconnected
+        }
+    }
+
     private func gattTable(of peripheral: CBPeripheral) -> [BikeGATTService] {
         (peripheral.services ?? []).map { service in
             BikeGATTService(
@@ -142,6 +158,15 @@ extension CoreBluetoothTransport: @MainActor CBCentralManagerDelegate {
     public func centralManagerDidUpdateState(_ central: CBCentralManager) {
         radioState = Self.radioState(central.state)
         onEvent?(.radioStateChanged(radioState))
+    }
+
+    public func centralManager(_ central: CBCentralManager, willRestoreState dict: [String: Any]) {
+        let restored = dict[CBCentralManagerRestoredStatePeripheralsKey] as? [CBPeripheral] ?? []
+        for peripheral in restored {
+            peripheral.delegate = self
+            peripherals[peripheral.identifier] = peripheral
+        }
+        onEvent?(.restored(restored.map { BikeRestoredPeripheral(id: $0.identifier, state: Self.linkState($0.state)) }))
     }
 
     public func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral, advertisementData: [String: Any], rssi RSSI: NSNumber) {

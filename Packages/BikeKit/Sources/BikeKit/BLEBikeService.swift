@@ -2,18 +2,41 @@ import BikeProtocol
 import Foundation
 import Observation
 
-// The real-bike trial: scan, connect, discover, enable notifications on 5501, read a few read-only
-// characteristics and feed 5501 through the N112 parser. The only write is write(_:), which sends an
-// approved record to 5502 without response. It never retries on its own and never connects without being asked.
+// The real bike: scan, connect, discover, enable notifications on 5501, read a few read-only characteristics
+// and feed 5501 through the N112 parser. The only write is write(_:), which sends an approved record to 5502
+// without response. It never retries on its own. Automatic connections are asked for by BikeConnectionManager,
+// which decides when a pending request is issued; this service only carries them out.
 @MainActor
 @Observable
 public final class BLEBikeService: BikeTrafficLogging {
     public enum Phase: Hashable, Sendable {
         case idle
+        case waitingForBike
         case connecting
         case discovering
         case enablingNotifications
         case connected
+    }
+
+    public enum ConnectionMode: Hashable, Sendable {
+        case manual
+        case automatic
+        case pairing
+    }
+
+    // What BikeConnectionManager hears from this service.
+    enum LinkEvent {
+        case radioChanged(BikeRadioState)
+        case restored([BikeRestoredPeripheral])
+        case linked(Date)
+        case discovered(Date)
+        case notifyEnabled(Date, runsOpeningSequence: Bool)
+        case startSent(Date)
+        case openingSequenceStarted
+        case openingSequenceFinished
+        case openingSequenceFailed(String)
+        case firstRecord(Date)
+        case ended(BikeDisconnectCause, mode: ConnectionMode, phase: Phase, at: Date)
     }
 
     public struct InfoReading: Hashable, Sendable, Identifiable {
@@ -61,6 +84,7 @@ public final class BLEBikeService: BikeTrafficLogging {
     public private(set) var status = BikeStatus.disconnected
     public private(set) var radioState: BikeRadioState
     public private(set) var phase = Phase.idle
+    public private(set) var connectionMode: ConnectionMode?
     public private(set) var isScanning = false
     public private(set) var advertisements: [BikeAdvertisement] = []
     public private(set) var connectedName: String?
@@ -78,9 +102,10 @@ public final class BLEBikeService: BikeTrafficLogging {
 
     @ObservationIgnored let transport: any BikeTransport
     @ObservationIgnored let defaults: UserDefaults
-    @ObservationIgnored private let rememberedPeripheralKey: String
+    @ObservationIgnored let rememberedPeripheralKey: String
     @ObservationIgnored private let scanTimeout: Duration
     @ObservationIgnored private let connectTimeout: Duration
+    @ObservationIgnored let setupTimeout: Duration
     @ObservationIgnored let listeningWindowDuration: Duration
     @ObservationIgnored let phoneStatusGap: Duration
     @ObservationIgnored let clock: BikeClock
@@ -93,6 +118,10 @@ public final class BLEBikeService: BikeTrafficLogging {
     @ObservationIgnored private var pendingInfoReads: [(name: String, id: BikeCharacteristicID, isIdentifying: Bool)] = []
     @ObservationIgnored private var scanTimer: Task<Void, Never>?
     @ObservationIgnored private var connectTimer: Task<Void, Never>?
+    @ObservationIgnored private var setupTimer: Task<Void, Never>?
+    @ObservationIgnored var linkObserver: ((LinkEvent) -> Void)?
+    @ObservationIgnored private var runsSequenceOnThisLink = true
+    @ObservationIgnored private var hasReceivedRecord = false
     @ObservationIgnored var isActive = false
     @ObservationIgnored private var nextUnparsedID = 0
     @ObservationIgnored private var nextSessionID = 1
@@ -106,6 +135,7 @@ public final class BLEBikeService: BikeTrafficLogging {
         rememberedPeripheralKey: String,
         scanTimeout: Duration = .seconds(20),
         connectTimeout: Duration = .seconds(15),
+        setupTimeout: Duration = BikeConnectionManager.notifyTimeout,
         listeningWindow: Duration = .seconds(10),
         phoneStatusGap: Duration = .milliseconds(200),
         clock: BikeClock = .system,
@@ -116,6 +146,7 @@ public final class BLEBikeService: BikeTrafficLogging {
         self.rememberedPeripheralKey = rememberedPeripheralKey
         self.scanTimeout = scanTimeout
         self.connectTimeout = connectTimeout
+        self.setupTimeout = setupTimeout
         listeningWindowDuration = listeningWindow
         self.phoneStatusGap = phoneStatusGap
         self.clock = clock
@@ -196,7 +227,78 @@ public final class BLEBikeService: BikeTrafficLogging {
             fail("Could not connect: the bike is no longer known to iOS. Scan again.")
             return
         }
-        beginConnecting(advertisement.id, name: advertisement.maskedName)
+        beginConnecting(advertisement.id, name: advertisement.maskedName, mode: .manual)
+    }
+
+    // Pairing: connects to the bike the owner picked and runs the opening sequence, without storing it.
+    // BikeConnectionManager stores it once the sequence has gone out.
+    func connectForPairing(to advertisement: BikeAdvertisement) -> Bool {
+        guard isActive, phase == .idle else { return false }
+        stopScan()
+        guard transport.connect(advertisement.id) else {
+            failure = "Could not connect: the bike is no longer known to iOS. Scan again."
+            log(.event, "Pairing: could not connect, iOS no longer knows that bike. Not retrying.")
+            return false
+        }
+        beginConnecting(advertisement.id, name: advertisement.maskedName, mode: .pairing)
+        return true
+    }
+
+    // The one pending connection request to the paired bike: iOS completes it, with no timeout, when the
+    // bike appears. Refused unless nothing else is connecting or connected.
+    func requestAutomaticConnection(to id: UUID) -> Bool {
+        guard isActive, phase == .idle, radioState == .poweredOn else { return false }
+        stopScan()
+        guard transport.retrieve(id), transport.connect(id) else {
+            log(.event, "Pending connection request refused: iOS does not know the paired bike. Not retrying.")
+            return false
+        }
+        prepareConnection(id, name: nil, mode: .automatic)
+        phase = .waitingForBike
+        publish(.disconnected)
+        log(.event, "Pending connection request issued to iOS for the paired bike, with no timeout")
+        return true
+    }
+
+    // A link iOS kept while Kestrel was not running. It is treated as unverified: services are discovered
+    // and notify is enabled again, and the opening sequence runs only if it has not run on this link.
+    func adoptRestoredLink(_ id: UUID, runsOpeningSequence: Bool) {
+        guard isActive, phase == .idle else { return }
+        prepareConnection(id, name: nil, mode: .automatic)
+        runsSequenceOnThisLink = runsOpeningSequence
+        phase = .discovering
+        publish(BikeStatus(connection: .connecting))
+        log(.event, "Restored by iOS: a connected link, treated as unverified. Discovering services again\(runsOpeningSequence ? "" : "; the opening sequence already ran on this link and is not sent again")")
+        startSetupTimer()
+        transport.discoverGATT(id)
+    }
+
+    // A pending request iOS kept while Kestrel was not running. Kept as the one pending request.
+    func adoptRestoredRequest(_ id: UUID) {
+        guard isActive, phase == .idle else { return }
+        prepareConnection(id, name: nil, mode: .automatic)
+        phase = .waitingForBike
+        publish(.disconnected)
+        log(.event, "Restored by iOS: the pending connection request is still outstanding; no new request issued")
+    }
+
+    func releaseRestored(_ id: UUID, because reason: String) {
+        transport.cancelConnection(id)
+        log(.event, "Restored by iOS: link or request cancelled, \(reason)")
+    }
+
+    func remember(_ id: UUID) {
+        defaults.set(id.uuidString, forKey: rememberedPeripheralKey)
+    }
+
+    func forgetRemembered() {
+        defaults.removeObject(forKey: rememberedPeripheralKey)
+    }
+
+    // Pairing finished: the link it made carries on as the automatic connection.
+    func adoptPairingConnection() {
+        guard connectionMode == .pairing else { return }
+        connectionMode = .automatic
     }
 
     public func reconnect() {
@@ -206,7 +308,7 @@ public final class BLEBikeService: BikeTrafficLogging {
             fail("Reconnect failed: iOS does not know the remembered bike any more. Scan again.")
             return
         }
-        beginConnecting(remembered, name: nil)
+        beginConnecting(remembered, name: nil, mode: .manual)
     }
 
     public func disconnect() {
@@ -235,7 +337,7 @@ public final class BLEBikeService: BikeTrafficLogging {
             switch phase {
             case .connected: break
             case .enablingNotifications: throw .notifyNotConfirmed
-            case .idle, .connecting, .discovering: throw .notConnected
+            case .idle, .waitingForBike, .connecting, .discovering: throw .notConnected
             }
             guard let peripheral else { throw .notConnected }
             guard openSession?.haltReason == nil else { throw .trialStopped }
@@ -252,6 +354,7 @@ public final class BLEBikeService: BikeTrafficLogging {
         log(.sent, "\(Self.prefix(origin))Write \(record.step.code) to 5502, without response: \(Self.acceptedOutcome)", bytes: record.bytes)
         if record == .start {
             beginStreamHealth(at: now)
+            linkObserver?(.startSent(now))
         }
     }
 
@@ -299,8 +402,9 @@ public final class BLEBikeService: BikeTrafficLogging {
         transport.read(peripheral, pendingInfoReads[0].id)
     }
 
-    private func beginConnecting(_ id: UUID, name: String?) {
+    private func prepareConnection(_ id: UUID, name: String?, mode: ConnectionMode) {
         peripheral = id
+        connectionMode = mode
         connectedName = name
         failure = nil
         gattTable = []
@@ -310,6 +414,12 @@ public final class BLEBikeService: BikeTrafficLogging {
         unparsed = []
         parser.reset()
         accumulator = N112TelemetryAccumulator()
+        runsSequenceOnThisLink = true
+        hasReceivedRecord = false
+    }
+
+    private func beginConnecting(_ id: UUID, name: String?, mode: ConnectionMode) {
+        prepareConnection(id, name: name, mode: mode)
         phase = .connecting
         publish(BikeStatus(connection: .connecting))
         log(.event, "Connecting to \(name ?? "the remembered bike")")
@@ -321,6 +431,19 @@ public final class BLEBikeService: BikeTrafficLogging {
         }
     }
 
+    // Automatic and pairing connections: from the link coming up to notify on 5501 confirmed. The first
+    // connection after a launch took up to 10.5 s on the bike.
+    private func startSetupTimer() {
+        setupTimer?.cancel()
+        let timeout = setupTimeout
+        let clock = clock
+        setupTimer = Task { [weak self] in
+            try? await clock.sleep(timeout)
+            guard !Task.isCancelled, let self, phase == .discovering || phase == .enablingNotifications else { return }
+            abort("Notify on 5501 was not confirmed within \(timeout.formatted(.units(allowed: [.seconds])))")
+        }
+    }
+
     private func handle(_ event: BikeTransportEvent) {
         switch event {
         case .radioStateChanged(let state):
@@ -329,10 +452,18 @@ public final class BLEBikeService: BikeTrafficLogging {
             if state != .poweredOn {
                 stopScan()
                 if phase != .idle {
-                    failure = "Bluetooth turned \(Self.describe(state).lowercased())."
+                    if connectionMode == .manual {
+                        failure = "Bluetooth turned \(Self.describe(state).lowercased())."
+                    }
                     end(.bluetoothUnavailable(state))
                 }
             }
+            linkObserver?(.radioChanged(state))
+
+        case .restored(let peripherals):
+            let summary = peripherals.isEmpty ? "nothing" : "\(peripherals.count) peripheral(s)"
+            log(.event, "Kestrel was relaunched by iOS for Bluetooth; iOS restored \(summary)")
+            linkObserver?(.restored(peripherals))
 
         case .discovered(let advertisement):
             guard isScanning else { return }
@@ -341,9 +472,18 @@ public final class BLEBikeService: BikeTrafficLogging {
             advertisements.sort { $0.rssi > $1.rssi }
 
         case .connected(let id):
-            guard id == peripheral, phase == .connecting else { return }
+            guard id == peripheral, phase == .connecting || phase == .waitingForBike else { return }
+            if phase == .waitingForBike {
+                publish(BikeStatus(connection: .connecting))
+            }
             phase = .discovering
             log(.event, "Connected at the link level; discovering services and characteristics")
+            if connectionMode != .manual {
+                connectTimer?.cancel()
+                connectTimer = nil
+                startSetupTimer()
+            }
+            linkObserver?(.linked(clock.now()))
             transport.discoverGATT(id)
 
         case .failedToConnect(let id, let error):
@@ -353,7 +493,9 @@ public final class BLEBikeService: BikeTrafficLogging {
         case .disconnected(let id, let error):
             guard id == peripheral, phase != .idle else { return }
             let cause = BikeDisconnectCause.linkLost(error)
-            failure = "The bike disconnected unexpectedly: \(cause.detail). Kestrel did not reconnect."
+            if connectionMode == .manual {
+                failure = "The bike disconnected unexpectedly: \(cause.detail). Kestrel did not reconnect."
+            }
             end(cause)
 
         case .discoveredGATT(let id, let result):
@@ -364,6 +506,7 @@ public final class BLEBikeService: BikeTrafficLogging {
             case .success(let services):
                 gattTable = services
                 logGATT(services)
+                linkObserver?(.discovered(clock.now()))
                 enableNotifications(on: id)
             }
 
@@ -371,7 +514,7 @@ public final class BLEBikeService: BikeTrafficLogging {
             guard id == peripheral, characteristic == Self.notifyCharacteristic else { return }
             switch result {
             case .failure(let error) where error.requiresPairing:
-                abort("iOS asked to pair with the bike (\(error.message)). Pairing is not part of this trial.")
+                abort("iOS asked to pair with the bike (\(error.message)). Kestrel does not pair at the iOS level.")
             case .failure(let error):
                 abort("Enabling notifications on 5501 failed: \(error.message)")
             case .success(false):
@@ -411,14 +554,22 @@ public final class BLEBikeService: BikeTrafficLogging {
     private func markConnected(_ id: UUID) {
         connectTimer?.cancel()
         connectTimer = nil
+        setupTimer?.cancel()
+        setupTimer = nil
         phase = .connected
-        defaults.set(id.uuidString, forKey: rememberedPeripheralKey)
+        if connectionMode == .manual {
+            remember(id)
+        }
         var session = BikeWriteTrialSession(id: nextSessionID, startedAt: clock.now())
-        session.runsOpeningSequenceAfterConnecting = openingSequenceSettings.runsAfterConnecting(in: defaults)
+        session.runsOpeningSequenceAfterConnecting = switch connectionMode {
+        case .automatic, .pairing: runsSequenceOnThisLink
+        case .manual, nil: openingSequenceSettings.runsAfterConnecting(in: defaults)
+        }
         trialSessions.append(session)
         nextSessionID += 1
         log(.event, "Notifications on 5501 enabled; connected and listening")
         publishTelemetry()
+        linkObserver?(.notifyEnabled(session.startedAt, runsOpeningSequence: session.runsOpeningSequenceAfterConnecting))
         if session.runsOpeningSequenceAfterConnecting {
             startOpeningSequence(.automatic, plan: nil)
         }
@@ -460,8 +611,13 @@ public final class BLEBikeService: BikeTrafficLogging {
                 }
             }
         }
-        recordStreamRecords(events.filter { if case .record = $0 { true } else { false } }.count, at: now)
+        let recordCount = events.filter { if case .record = $0 { true } else { false } }.count
+        recordStreamRecords(recordCount, at: now)
         publishTelemetry()
+        if recordCount > 0, !hasReceivedRecord {
+            hasReceivedRecord = true
+            linkObserver?(.firstRecord(now))
+        }
     }
 
     private func finishInfoRead(_ current: (name: String, id: BikeCharacteristicID, isIdentifying: Bool), result: Result<[UInt8], BikeTransportError>) {
@@ -507,15 +663,21 @@ public final class BLEBikeService: BikeTrafficLogging {
         if cause.cancelsLink, let peripheral {
             transport.cancelConnection(peripheral)
         }
-        log(.event, Self.logNote(for: cause))
+        let mode = connectionMode ?? .manual
+        let endedPhase = phase
+        log(.event, Self.logNote(for: cause, mode: mode, phase: endedPhase))
         resetConnection(cause)
+        linkObserver?(.ended(cause, mode: mode, phase: endedPhase, at: clock.now()))
     }
 
-    private static func logNote(for cause: BikeDisconnectCause) -> String {
+    private static func logNote(for cause: BikeDisconnectCause, mode: ConnectionMode, phase: Phase) -> String {
+        if phase == .waitingForBike, cause.cancelsLink {
+            return "Pending connection request cancelled. \(cause.note)"
+        }
         switch cause {
-        case .linkLost: "\(cause.note). Not reconnecting."
-        case .setupFailed, .connectFailed: "\(cause.note). Not retrying."
-        case .disconnectButton, .writeTrialStop, .sourceSwitched, .bluetoothUnavailable: cause.note
+        case .linkLost where mode == .manual: return "\(cause.note). Not reconnecting."
+        case .setupFailed, .connectFailed: return "\(cause.note). Not retrying."
+        default: return cause.note
         }
     }
 
@@ -534,7 +696,10 @@ public final class BLEBikeService: BikeTrafficLogging {
         }
         connectTimer?.cancel()
         connectTimer = nil
+        setupTimer?.cancel()
+        setupTimer = nil
         peripheral = nil
+        connectionMode = nil
         phase = .idle
         pendingInfoReads = []
         isReadingInfo = false

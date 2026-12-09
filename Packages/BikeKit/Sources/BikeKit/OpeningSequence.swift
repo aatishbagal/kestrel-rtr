@@ -237,6 +237,7 @@ extension BLEBikeService {
         updateOpenSession { $0.openingSequence = run }
         let who = trigger == .automatic ? "after connecting" : "from the button"
         log(.event, "Opening sequence started \(who): V, X x3, START, H, \(gapMilliseconds) ms apart, X repeats \(phoneStatusGapMilliseconds) ms apart. M is not part of it.")
+        linkObserver?(.openingSequenceStarted)
         sequenceTask = Task { [weak self] in
             await self?.performOpeningSequence(plan, session: session.id, startedAt: session.startedAt, gapMilliseconds: gapMilliseconds)
         }
@@ -248,7 +249,9 @@ extension BLEBikeService {
             guard await pause(.milliseconds(Int((wait * 1000).rounded(.up))), session: id) else { return }
         }
         guard let plan = frozen ?? OpeningSequencePlan(gapMilliseconds: gapMilliseconds, at: clock.now()) else {
-            stopOpeningSequence("the time record could not be built from the clock")
+            let reason = "the time record could not be built from the clock"
+            stopOpeningSequence(reason)
+            linkObserver?(.openingSequenceFailed(reason))
             return
         }
         for (stepIndex, stepPlan) in plan.steps.enumerated() {
@@ -263,7 +266,9 @@ extension BLEBikeService {
                 do {
                     try write(record, origin: .openingSequence)
                 } catch {
-                    stopOpeningSequence("\(OpeningSequenceProgress.label(stepPlan.step, repeat: index + 1)) not sent. \(error.message)")
+                    let reason = "\(OpeningSequenceProgress.label(stepPlan.step, repeat: index + 1)) not sent. \(error.message)"
+                    stopOpeningSequence(reason)
+                    linkObserver?(.openingSequenceFailed(reason))
                     return
                 }
             }
@@ -274,6 +279,7 @@ extension BLEBikeService {
         updateOpenSession { $0.openingSequence?.progress = .finished }
         sequenceTask = nil
         log(.event, "Opening sequence finished: V, X x3, START and H sent once each")
+        linkObserver?(.openingSequenceFinished)
     }
 
     // Waits, then reports whether the sequence may go on. A drop or a cancel ends it with nothing more sent.

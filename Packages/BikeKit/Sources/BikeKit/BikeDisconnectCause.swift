@@ -10,6 +10,10 @@ public enum BikeDisconnectCause: Hashable, Sendable {
     case bluetoothUnavailable(BikeRadioState)
     case setupFailed(String)
     case connectFailed(String)
+    case pairingStarted
+    case pairingCancelled
+    case automaticConnectingTurnedOff
+    case bikeForgotten
 
     public var endedByOwner: Bool {
         self == .disconnectButton || self == .writeTrialStop
@@ -18,7 +22,8 @@ public enum BikeDisconnectCause: Hashable, Sendable {
     // True when Kestrel itself cancels the link; false when the bike, iOS or the radio already ended it.
     var cancelsLink: Bool {
         switch self {
-        case .disconnectButton, .writeTrialStop, .sourceSwitched, .setupFailed: true
+        case .disconnectButton, .writeTrialStop, .sourceSwitched, .setupFailed,
+             .pairingStarted, .pairingCancelled, .automaticConnectingTurnedOff, .bikeForgotten: true
         case .linkLost, .bluetoothUnavailable, .connectFailed: false
         }
     }
@@ -39,6 +44,14 @@ public enum BikeDisconnectCause: Hashable, Sendable {
             "Disconnected by Kestrel: \(BLEBikeService.withoutFinalPeriod(reason))"
         case .connectFailed(let reason):
             "Disconnected by iOS: \(BLEBikeService.withoutFinalPeriod(reason))"
+        case .pairingStarted:
+            "Disconnected by you: pairing a bike"
+        case .pairingCancelled:
+            "Disconnected by you: pairing cancelled"
+        case .automaticConnectingTurnedOff:
+            "Disconnected by you: Connect automatically turned off"
+        case .bikeForgotten:
+            "Disconnected by you: bike forgotten"
         }
     }
 
