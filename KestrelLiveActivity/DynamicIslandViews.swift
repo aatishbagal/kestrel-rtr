@@ -20,23 +20,27 @@ enum RideDynamicIsland {
                 ExpandedBottom(state: state)
             }
         } compactLeading: {
-            Image(systemName: symbol(for: state))
-                .foregroundStyle(Color.bone)
+            LeadingIcon(state: state)
         } compactTrailing: {
             CompactTrailing(state: state)
         } minimal: {
-            Image(systemName: symbol(for: state))
-                .foregroundStyle(Color.bone)
+            LeadingIcon(state: state)
         }
         .keylineTint(Color.bone)
         .widgetURL(state.summary?.rideID.map(RideActivityLink.ride))
     }
+}
 
-    static func symbol(for state: RideActivityState) -> String {
+private struct LeadingIcon: View {
+    let state: RideActivityState
+
+    var body: some View {
         if state.isNavigating, let navigation = state.navigation {
-            return RideActivityText.arrowSymbol(navigation)
+            Image(systemName: RideActivityText.arrowSymbol(navigation))
+                .foregroundStyle(Color.bone)
+        } else {
+            KestrelMarkIcon()
         }
-        return "motorcycle"
     }
 }
 
@@ -76,8 +80,12 @@ private struct ExpandedLeading: View {
                     .font(.largeTitle.weight(.semibold))
                     .accessibilityHidden(true)
             } else {
-                Label(RideActivityText.kindTitle(attributes.rideKind), systemImage: "motorcycle")
-                    .font(.kestrelLabelEmphasized)
+                Label {
+                    Text(RideActivityText.kindTitle(attributes.rideKind))
+                } icon: {
+                    KestrelMarkIcon()
+                }
+                .font(.kestrelLabelEmphasized)
             }
         }
         .foregroundStyle(Color.bone)

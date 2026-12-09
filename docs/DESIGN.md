@@ -197,7 +197,7 @@ Numbers use Panchang even inside SF Pro sentences only when they are the headlin
 
 The only non-symbol images in the app are the app icon, the rider's own bike photo, the Kestrel mark, the developer's ATSH monogram, and the developer card's background artwork.
 
-- **Kestrel mark:** the app icon's symbol as a vector image (`KestrelMark`) in its own colours: Bone wings and a beak that fades to `KestrelRed`. It appears only on Home. Apple's guidelines advise against logos elsewhere, so it is not used in navigation bars or on other screens.
+- **Kestrel mark:** the app icon's symbol as a vector image (`KestrelMark`) in its own colours: Bone wings and a beak that fades to `KestrelRed`. It appears on Home and, at symbol size, in place of a bike symbol in the Live Activity and Dynamic Island. Apple's guidelines advise against logos elsewhere, so it is not used in navigation bars or on other screens.
   - **Top:** centred above the header, at the height of the screen title (28 pt, scaling with Dynamic Type).
   - **Pull reveal:** pulling Home past its end shows a larger mark (44 pt) centred in the gap. It opens like wings: visible from the centre first, then fading in outwards to both wing tips with a soft edge, scaling from 90% to 100%. It is fully open after 96 pt of pull, follows the finger only, and closes as soon as the finger lets go. A fling that bounces off the end shows nothing. With Reduce Motion it fades in without the wing sweep.
 - **ATSH monogram:** the developer's mark, drawn as SwiftUI shapes (`ATSHMark`) in Bone so it can be traced like aatish.io's intro: every letter's outline draws at once with the curve `cubic-bezier(0.23, 1, 0.32, 1)`, then the solid mark fades in over 0.4 s as the outline fades out.
@@ -318,7 +318,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 
 ## 12. Widgets, Live Activity and Watch
 
-- Same tokens: black background, Bone text, SF Symbols, Panchang for the single headline number.
+- Same tokens: black background, Bone text, SF Symbols, Panchang for the single headline number. The Live Activity and Dynamic Island use the Kestrel mark where a bike symbol would go; turn arrows stay SF Symbols.
 - No glow in Dynamic Island compact or minimal views (too small); glow allowed on the lock-screen Live Activity's main box.
 - No status dots, no emoji.
 - Watch: Bone text on black, large Panchang numbers, turn arrow as the main element.

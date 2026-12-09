@@ -32,8 +32,12 @@ private struct RidingContent: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .top, spacing: 10) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Label(RideActivityText.kindTitle(attributes.rideKind), systemImage: "motorcycle")
-                        .font(.kestrelLabelEmphasized)
+                    Label {
+                        Text(RideActivityText.kindTitle(attributes.rideKind))
+                    } icon: {
+                        KestrelMarkIcon()
+                    }
+                    .font(.kestrelLabelEmphasized)
                     Text(state.connection)
                         .font(.kestrelSecondaryLabel)
                         .foregroundStyle(state.isConnected ? Color.bone : Color.boneSecondary)
@@ -144,9 +148,7 @@ private struct EndedContent: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Image(systemName: "motorcycle")
-                .font(.kestrelLabel)
-                .accessibilityHidden(true)
+            KestrelMarkIcon()
             VStack(alignment: .leading, spacing: 2) {
                 Text("Ride ended")
                     .font(.kestrelLabelEmphasized)
