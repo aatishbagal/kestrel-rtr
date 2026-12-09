@@ -82,7 +82,6 @@ struct SettingsView: View {
         }
     }
 
-    // Stored preferences only; the navigation engine that reads them arrives in milestone 5.
     private var navigation: some View {
         SettingsGroup("Navigation") {
             SettingsToggle("Voice guidance", isOn: $voiceGuidance)

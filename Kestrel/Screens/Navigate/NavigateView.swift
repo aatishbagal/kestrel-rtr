@@ -33,6 +33,10 @@ struct NavigateView: View {
     @State private var pinnedPlaceID: UUID?
     @State private var navigationStarts = 0
     @State private var isSearchPresented = false
+    @State private var voice: VoiceGuide?
+    @State private var simulatedLocations: SimulatedLocationProvider?
+    @State private var rerouteRetry = RerouteRetry.idle
+    @State private var idleTimerWasDisabled: Bool?
 
     init(
         places: ParkedLocationService,
@@ -50,8 +54,18 @@ struct NavigateView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if session.isActive, let route = session.route, let destination = session.destination {
-                    NavigationPlaceholderView(destination: destination, route: route, guidance: session.guidance, end: endNavigation)
+                if session.isActive, let destination = session.destination, let guidance = session.guidance {
+                    NavigationView(
+                        destination: destination,
+                        route: guidance.route,
+                        state: guidance.state,
+                        voice: voice,
+                        rerouteRetry: rerouteRetry,
+                        isLocationDenied: isLocationDenied,
+                        simulation: simulatedLocations,
+                        end: endNavigation,
+                        retry: retryRoute
+                    )
                 } else {
                     map
                 }
@@ -78,6 +92,11 @@ struct NavigateView: View {
         }
         .onChange(of: planner.destination) {
             syncSession()
+        }
+        .onChange(of: session.guidance?.state.status) { _, status in
+            if status != .rerouteFailed, case .failed = rerouteRetry {
+                rerouteRetry = .idle
+            }
         }
         .sensoryFeedback(trigger: navigationStarts) { _, _ in
             isHapticsEnabled ? .impact(flexibility: .rigid) : nil
@@ -229,19 +248,81 @@ struct NavigateView: View {
     }
 
     private func startNavigation() {
-        guard let destination = planner.destination, let route = session.route,
-              session.start(locations: services.guidanceLocations(route), routeProvider: services.routeProvider) else { return }
+        guard let destination = planner.destination, var route = session.route else { return }
+        if let fixture = services.fixture {
+            session.preview(fixture.route, to: fixture.destination, options: session.options)
+            route = fixture.route
+        }
+        voice = VoiceGuide(synthesizer: SystemSpeechSynthesizer())
+        guard startGuidance(on: route) else { return }
         recents.add(destination)
         navigationStarts += 1
+        idleTimerWasDisabled = UIApplication.shared.isIdleTimerDisabled
+        UIApplication.shared.isIdleTimerDisabled = true
+    }
+
+    private func startGuidance(on route: Route) -> Bool {
+        let locations = services.guidanceLocations(route)
+        guard session.start(locations: locations, routeProvider: services.rerouteProvider), let guidance = session.guidance else { return false }
+        simulatedLocations = locations as? SimulatedLocationProvider
+        voice?.follow(guidance)
+        return true
     }
 
     private func endNavigation() {
+        voice?.stop()
         session.end()
         planner.clear()
+        simulatedLocations = nil
+        rerouteRetry = .idle
+        if let idleTimerWasDisabled {
+            UIApplication.shared.isIdleTimerDisabled = idleTimerWasDisabled
+        }
+        idleTimerWasDisabled = nil
+    }
+
+    // The engine keeps retrying on its own backoff; this asks the route provider once, now,
+    // and restarts guidance on the new route. Ride recording is not touched.
+    private func retryRoute() {
+        guard rerouteRetry != .retrying, session.isActive, let destination = session.destination else { return }
+        rerouteRetry = .retrying
+        let options = session.options
+        let provider = services.rerouteProvider
+        let simulatedOrigin = simulatedLocations?.latestSample?.coordinate
+        Task {
+            let origin: GeoCoordinate?
+            if let simulatedOrigin {
+                origin = simulatedOrigin
+            } else {
+                origin = await services.currentLocation()
+            }
+            guard let origin else {
+                rerouteRetry = .failed(.unknown)
+                return
+            }
+            let route: Route
+            do throws(RouteError) {
+                guard let first = try await provider.routes(from: origin, to: destination.coordinate, options: options).first else {
+                    rerouteRetry = .failed(.noRoute)
+                    return
+                }
+                route = first
+            } catch {
+                rerouteRetry = .failed(error)
+                return
+            }
+            guard session.isActive, session.destination == destination else { return }
+            session.end()
+            session.preview(route, to: destination, options: options)
+            rerouteRetry = startGuidance(on: route) ? .idle : .failed(.unknown)
+        }
     }
 }
 
-private struct LocationNote: View {
+struct LocationNote: View {
+    var title = "Route start needs location"
+    var message = "Search still works. Allow location access to get routes from where you are."
+
     @Environment(\.openURL) private var openURL
 
     var body: some View {
@@ -250,9 +331,9 @@ private struct LocationNote: View {
                 .font(.kestrelLabel)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
-                Text("Route start needs location")
+                Text(title)
                     .font(.kestrelLabelEmphasized)
-                Text("Search still works. Allow location access to get routes from where you are.")
+                Text(message)
                     .font(.kestrelCaption)
                     .foregroundStyle(Color.boneSecondary)
             }
