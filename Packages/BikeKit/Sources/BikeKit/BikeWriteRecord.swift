@@ -127,6 +127,11 @@ public struct BikeWritePlan: Hashable, Sendable {
     }
 }
 
+public enum BikeWriteOrigin: String, Hashable, Sendable, Codable {
+    case writeTrial
+    case openingSequence
+}
+
 public enum BikeWriteType: Hashable, Sendable {
     case withoutResponse
     case withResponse

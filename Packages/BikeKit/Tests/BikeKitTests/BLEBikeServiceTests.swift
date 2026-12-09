@@ -94,7 +94,8 @@ final class Harness {
         connectTimeout: Duration = .seconds(60),
         scanTimeout: Duration = .seconds(60),
         listeningWindow: Duration = .seconds(10),
-        phoneStatusGap: Duration = .milliseconds(200)
+        phoneStatusGap: Duration = .milliseconds(200),
+        clock: BikeClock = .system
     ) {
         let suite = "BLEBikeServiceTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suite)!
@@ -107,7 +108,8 @@ final class Harness {
             scanTimeout: scanTimeout,
             connectTimeout: connectTimeout,
             listeningWindow: listeningWindow,
-            phoneStatusGap: phoneStatusGap
+            phoneStatusGap: phoneStatusGap,
+            clock: clock
         )
         let stream = service.trafficUpdates()
         trafficTask = Task { [weak self] in

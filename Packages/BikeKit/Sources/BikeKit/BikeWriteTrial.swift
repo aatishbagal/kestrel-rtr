@@ -47,6 +47,7 @@ public struct BikeTrialWrite: Hashable, Sendable {
     public let characteristic: String
     public let accepted: Bool
     public let outcome: String
+    public let origin: BikeWriteOrigin
 }
 
 public struct BikeListeningWindow: Hashable, Sendable, Identifiable {
@@ -86,9 +87,17 @@ public struct BikeWriteTrialSession: Hashable, Sendable, Identifiable {
     public internal(set) var observations: [BikeWriteStep: BikeTrialObservation] = [:]
     public internal(set) var haltReason: String?
     public internal(set) var disconnectReason: String?
+    // The Developer toggle's state when notify was confirmed.
+    public internal(set) var runsOpeningSequenceAfterConnecting = false
+    public internal(set) var openingSequence: OpeningSequenceRun?
+    public internal(set) var streamHealth: BikeStreamHealth?
 
     public var stepsSent: Set<BikeWriteStep> {
         Set(writes.filter(\.accepted).map(\.step))
+    }
+
+    public var manualStepsSent: Set<BikeWriteStep> {
+        Set(writes.filter { $0.accepted && $0.origin == .writeTrial }.map(\.step))
     }
 
     public var isOpen: Bool {
@@ -121,7 +130,7 @@ extension BLEBikeService {
     // A step may be sent once per session, after the step before it, with nothing else in flight. X may be
     // sent again only with a network class not yet tried in this session.
     public func canSend(_ step: BikeWriteStep, networkClass: BikeTrialNetworkClass? = nil) -> Bool {
-        guard isWriteTrialAvailable, sendingStep == nil, activeWindow == nil,
+        guard isWriteTrialAvailable, sendingStep == nil, activeWindow == nil, !isOpeningSequenceActive,
               let session = openSession, session.haltReason == nil else { return false }
         if let previous = step.previous, !session.stepsSent.contains(previous) {
             return false

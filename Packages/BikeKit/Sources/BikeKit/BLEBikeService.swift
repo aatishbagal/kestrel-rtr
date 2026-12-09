@@ -77,12 +77,14 @@ public final class BLEBikeService: BikeTrafficLogging {
     public internal(set) var activeWindow: BikeListeningWindow?
 
     @ObservationIgnored let transport: any BikeTransport
-    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored let defaults: UserDefaults
     @ObservationIgnored private let rememberedPeripheralKey: String
     @ObservationIgnored private let scanTimeout: Duration
     @ObservationIgnored private let connectTimeout: Duration
     @ObservationIgnored let listeningWindowDuration: Duration
     @ObservationIgnored let phoneStatusGap: Duration
+    @ObservationIgnored let clock: BikeClock
+    @ObservationIgnored let openingSequenceSettings: OpeningSequenceSettings
     @ObservationIgnored private let statusBroadcaster = StatusBroadcaster()
     @ObservationIgnored private let trafficBroadcaster = TrafficBroadcaster()
     @ObservationIgnored private var parser = N112StreamParser()
@@ -95,6 +97,8 @@ public final class BLEBikeService: BikeTrafficLogging {
     @ObservationIgnored private var nextUnparsedID = 0
     @ObservationIgnored private var nextSessionID = 1
     @ObservationIgnored var trialTask: Task<Void, Never>?
+    @ObservationIgnored var sequenceTask: Task<Void, Never>?
+    @ObservationIgnored var healthTask: Task<Void, Never>?
 
     public init(
         transport: any BikeTransport,
@@ -103,7 +107,9 @@ public final class BLEBikeService: BikeTrafficLogging {
         scanTimeout: Duration = .seconds(20),
         connectTimeout: Duration = .seconds(15),
         listeningWindow: Duration = .seconds(10),
-        phoneStatusGap: Duration = .milliseconds(200)
+        phoneStatusGap: Duration = .milliseconds(200),
+        clock: BikeClock = .system,
+        openingSequenceSettings: OpeningSequenceSettings = .standard
     ) {
         self.transport = transport
         self.defaults = defaults
@@ -112,6 +118,8 @@ public final class BLEBikeService: BikeTrafficLogging {
         self.connectTimeout = connectTimeout
         listeningWindowDuration = listeningWindow
         self.phoneStatusGap = phoneStatusGap
+        self.clock = clock
+        self.openingSequenceSettings = openingSequenceSettings
         radioState = transport.radioState
         transport.onEvent = { [weak self] event in
             self?.handle(event)
@@ -211,13 +219,15 @@ public final class BLEBikeService: BikeTrafficLogging {
         log(.event, "Lifecycle: \(note)")
     }
 
-    // The only way to write to the bike. Refuses, writes nothing and stops the write trial unless the
-    // record goes to 5502 without response, the real source is active, the bike is connected with notify
-    // on 5501 confirmed, and CoreBluetooth is ready. Nothing is queued or retried.
+    // The only way to write to the bike, for the write trial and the opening sequence alike. Refuses, writes
+    // nothing and stops the write trial unless the record goes to 5502 without response, the real source is
+    // active, the bike is connected with notify on 5501 confirmed, and CoreBluetooth is ready. Nothing is
+    // queued or retried.
     public func write(
         _ record: BikeWriteRecord,
         to characteristic: BikeCharacteristicID = BikeWritePolicy.characteristic,
-        type: BikeWriteType = .withoutResponse
+        type: BikeWriteType = .withoutResponse,
+        origin: BikeWriteOrigin = .writeTrial
     ) throws(BikeWriteError) {
         do throws(BikeWriteError) {
             try BikeWritePolicy.validate(characteristic, type: type)
@@ -233,12 +243,20 @@ public final class BLEBikeService: BikeTrafficLogging {
             guard transport.canSendWriteWithoutResponse(peripheral) else { throw .notReady }
             try transport.write(record, to: characteristic, type: type, on: peripheral)
         } catch {
-            refuse(record, to: characteristic, error)
+            refuse(record, to: characteristic, error, origin: origin)
             throw error
         }
-        let write = BikeTrialWrite(step: record.step, bytes: record.bytes, date: .now, characteristic: characteristic.characteristic, accepted: true, outcome: Self.acceptedOutcome)
+        let now = clock.now()
+        let write = BikeTrialWrite(step: record.step, bytes: record.bytes, date: now, characteristic: characteristic.characteristic, accepted: true, outcome: Self.acceptedOutcome, origin: origin)
         updateOpenSession { $0.writes.append(write) }
-        log(.sent, "Write \(record.step.code) to 5502, without response: \(Self.acceptedOutcome)", bytes: record.bytes)
+        log(.sent, "\(Self.prefix(origin))Write \(record.step.code) to 5502, without response: \(Self.acceptedOutcome)", bytes: record.bytes)
+        if record == .start {
+            beginStreamHealth(at: now)
+        }
+    }
+
+    private static func prefix(_ origin: BikeWriteOrigin) -> String {
+        origin == .openingSequence ? "Opening sequence: " : ""
     }
 
     nonisolated public static let acceptedOutcome = "accepted by CoreBluetooth (write without response has no acknowledgement)"
@@ -250,9 +268,9 @@ public final class BLEBikeService: BikeTrafficLogging {
             .properties.contains(.writeWithoutResponse) ?? false
     }
 
-    private func refuse(_ record: BikeWriteRecord, to characteristic: BikeCharacteristicID, _ error: BikeWriteError) {
-        let write = BikeTrialWrite(step: record.step, bytes: record.bytes, date: .now, characteristic: characteristic.characteristic, accepted: false, outcome: error.message)
-        log(.event, "Write \(record.step.code) to \(characteristic.characteristic) not sent. \(error.message)", bytes: record.bytes)
+    private func refuse(_ record: BikeWriteRecord, to characteristic: BikeCharacteristicID, _ error: BikeWriteError, origin: BikeWriteOrigin) {
+        let write = BikeTrialWrite(step: record.step, bytes: record.bytes, date: clock.now(), characteristic: characteristic.characteristic, accepted: false, outcome: error.message, origin: origin)
+        log(.event, "\(Self.prefix(origin))Write \(record.step.code) to \(characteristic.characteristic) not sent. \(error.message)", bytes: record.bytes)
         guard openSession != nil else { return }
         let isFirstError = openSession?.haltReason == nil
         updateOpenSession {
@@ -395,17 +413,22 @@ public final class BLEBikeService: BikeTrafficLogging {
         connectTimer = nil
         phase = .connected
         defaults.set(id.uuidString, forKey: rememberedPeripheralKey)
-        trialSessions.append(BikeWriteTrialSession(id: nextSessionID, startedAt: .now))
+        var session = BikeWriteTrialSession(id: nextSessionID, startedAt: clock.now())
+        session.runsOpeningSequenceAfterConnecting = openingSequenceSettings.runsAfterConnecting(in: defaults)
+        trialSessions.append(session)
         nextSessionID += 1
         log(.event, "Notifications on 5501 enabled; connected and listening")
         publishTelemetry()
+        if session.runsOpeningSequenceAfterConnecting {
+            startOpeningSequence(.automatic, plan: nil)
+        }
     }
 
     private func receive(_ chunk: [UInt8]) {
         let maskedOffsets = Set(parser.uniqueIDOffsets(in: chunk))
         let masked = BikeIdentifierMask.masked(chunk, at: maskedOffsets)
         let events = parser.consume(chunk)
-        let now = Date.now
+        let now = clock.now()
         let window = activeWindow
         let windowNote = window.map { ", window \($0.id) after \($0.step.code)" } ?? ""
         let maskNote = maskedOffsets.isEmpty ? "" : ", unique ID bytes masked"
@@ -437,6 +460,7 @@ public final class BLEBikeService: BikeTrafficLogging {
                 }
             }
         }
+        recordStreamRecords(events.filter { if case .record = $0 { true } else { false } }.count, at: now)
         publishTelemetry()
     }
 
@@ -497,13 +521,16 @@ public final class BLEBikeService: BikeTrafficLogging {
 
     private func resetConnection(_ cause: BikeDisconnectCause) {
         lastDisconnectCause = cause
+        stopOpeningSequence(cause.note)
+        healthTask?.cancel()
+        healthTask = nil
         trialTask?.cancel()
         trialTask = nil
         sendingStep = nil
         closeListeningWindow(early: true)
         updateOpenSession {
             $0.disconnectReason = cause.note
-            $0.endedAt = .now
+            $0.endedAt = clock.now()
         }
         connectTimer?.cancel()
         connectTimer = nil
