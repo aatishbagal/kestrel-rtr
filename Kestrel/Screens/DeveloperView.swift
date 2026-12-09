@@ -24,8 +24,11 @@ struct DeveloperView: View {
     @State private var redactsIdentifiers = true
     @State private var isSimulatorPresented = false
     @State private var isLiveActivityPresented = false
+    @State private var isOnScreen = false
+    @State private var screenAwake = ScreenAwakeHold()
 
     @Environment(LiveActivityController.self) private var liveActivity: LiveActivityController?
+    @Environment(\.scenePhase) private var scenePhase
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
     @AppStorage(SettingsKeys.bikeSource) private var source = BikeSource.mock
@@ -113,10 +116,24 @@ struct DeveloperView: View {
                 LiveActivityTestView(controller: liveActivity)
             }
         }
-        .onAppear(perform: capture.start)
-        .onDisappear {
-            bikeService?.real.disconnect()
+        .onAppear {
+            capture.start()
+            isOnScreen = true
+            bikeService?.real.logLifecycle("Developer screen appeared")
         }
+        .onDisappear {
+            isOnScreen = false
+            screenAwake.update(holding: false)
+            bikeService?.real.logLifecycle("Developer screen disappeared")
+        }
+        .onChange(of: keepsScreenAwake, initial: true) { _, hold in
+            screenAwake.update(holding: hold)
+        }
+    }
+
+    private var keepsScreenAwake: Bool {
+        guard let bikeService else { return false }
+        return ScreenAwakeHold.shouldHold(isOnScreen: isOnScreen, scenePhase: scenePhase, source: source, phase: bikeService.real.phase)
     }
 
     private var export: CaptureExport {
