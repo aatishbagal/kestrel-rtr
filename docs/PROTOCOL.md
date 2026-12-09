@@ -319,6 +319,54 @@ Send M (`4D 52 69 64 65 72 24`, "Rider"):
 | --- | --- | --- |
 | | | |
 
+## Opening sequence (Kestrel, automatic)
+
+Prompt 3.5: the already approved write-trial records, sent by Kestrel on its own once per connection. It is behind a Developer toggle ("Run the opening sequence after connecting", off by default), and a button sends it once after a confirmation that shows every byte. Everything goes to 5502, without response, through the same guarded write as the write trial.
+
+| Order | Record | Bytes | Wait before it |
+| --- | --- | --- | --- |
+| 1 | V | `56 4B 65 73 74 72 65 6C 24` ("Kestrel") | 500 ms after notify on 5501 is confirmed |
+| 2 | X 1 of 3 | `58 00 04 00 00 00` (network class 0) | the gap |
+| 3 | X 2 of 3 | `58 00 04 00 00 00` | 200 ms |
+| 4 | X 3 of 3 | `58 00 04 00 00 00` | 200 ms |
+| 5 | START | `57 11` | the gap |
+| 6 | H | `48`, 12-hour hour, minute, PM flag, from the phone clock | the gap |
+
+- The gap is 250 ms by default and can be set from 100 to 1000 ms in the Developer screen.
+- It runs at most once per connection. A failed or refused write, a link drop, Disconnect, Stop or a source switch stops it, and nothing more is sent. Nothing is retried, and Kestrel does not reconnect.
+- M is not part of it. The cluster greeted the rider with a stored name that Kestrel never sent, and whether M changes that name is not known.
+- Which of these records the stream, the connection message, the Bluetooth icon and the battery indicator strictly need is not yet known. On the first trial, data started only after START.
+- After START, the Developer screen shows the time to the first record, records per second over the last 5 s, and a stall notice after 3 s without a record. A stall is only noted: nothing is resent.
+
+The owner fills these tables in after testing.
+
+Date, bike state (ignition, engine), iOS version and gap used:
+
+| Record | Sent at (s after notify) | What came back on 5501 |
+| --- | --- | --- |
+| V | | |
+| X 1 of 3 | | |
+| X 2 of 3 | | |
+| X 3 of 3 | | |
+| START | | |
+| H | | |
+
+| Cluster | Seen | When, relative to START |
+| --- | --- | --- |
+| Connection message | | |
+| Greeting | | |
+| Greeting without M | | |
+| Bluetooth icon | | |
+| Battery indicator | | |
+| Clock matches the phone after H | | |
+
+| Stream health | Value |
+| --- | --- |
+| START to first record | |
+| Records per second | |
+| Stalls | |
+| How the link ended at ignition off | |
+
 ## Community references
 
 - https://github.com/Pavanayi1/tvs-dash (MIT)
