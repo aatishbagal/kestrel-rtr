@@ -12,6 +12,18 @@ final class RideRecordingService {
         let kind: Ride.Kind
         let startedAt: Date
         var distanceMetres: Double
+        var topSpeed: Double?
+    }
+
+    enum RideEvent {
+        enum Outcome {
+            case saved
+            case discarded
+            case awaitingDecision
+        }
+
+        case started(ActiveRide)
+        case ended(Ride, Outcome)
     }
 
     struct PendingShortRide {
@@ -38,6 +50,7 @@ final class RideRecordingService {
     private(set) var discardedRide: DiscardedRide?
     private(set) var lastSavedRideID: UUID?
     var isRideScreenPresented = false
+    @ObservationIgnored var onRideEvent: ((RideEvent) -> Void)?
 
     @ObservationIgnored private let bikeService: any BikeService
     @ObservationIgnored private let locationProvider: any LocationProvider
@@ -96,6 +109,7 @@ final class RideRecordingService {
         } else {
             discard(ride, at: date)
         }
+        onRideEvent?(.ended(ride, saving ? .saved : .discarded))
     }
 
     func resolvePendingShortRide(saving: Bool, at date: Date = .now) {
@@ -140,6 +154,9 @@ final class RideRecordingService {
         if let ride = activeRide {
             track.append(sample)
             activeRide?.distanceMetres = track.distance
+            if let speed = sample.speed, speed > ride.topSpeed ?? 0 {
+                activeRide?.topSpeed = speed
+            }
             // The last fix counts even when old: iOS sends few or no fixes while the phone stands still.
             if ride.kind == .auto, let end = detector.end(at: now, isConnected: isConnected, gpsSpeedKmh: lastFix?.speedKmh) {
                 finishAutomatically(ride, at: end)
@@ -193,9 +210,11 @@ final class RideRecordingService {
         self.track = track
         preRoll = RideTrack()
         detector.reset()
-        activeRide = ActiveRide(kind: kind, startedAt: date, distanceMetres: track.distance)
+        let ride = ActiveRide(kind: kind, startedAt: date, distanceMetres: track.distance, topSpeed: track.samples.compactMap(\.speed).max())
+        activeRide = ride
         isRideScreenPresented = true
         updateLocationDemand()
+        onRideEvent?(.started(ride))
     }
 
     private func finishAutomatically(_ activeRide: ActiveRide, at end: RideDetector.End) {
@@ -205,8 +224,10 @@ final class RideRecordingService {
         finishRecording()
         if trimmed.distance < Self.shortRideMetres {
             pendingShortRide = PendingShortRide(ride: ride, reason: end.reason)
+            onRideEvent?(.ended(ride, .awaitingDecision))
         } else {
             save(ride)
+            onRideEvent?(.ended(ride, .saved))
         }
     }
 
