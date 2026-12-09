@@ -93,6 +93,12 @@ struct NavigateView: View {
         .onChange(of: planner.destination) {
             syncSession()
         }
+        .onChange(of: session.state) { _, state in
+            // Navigation can also be ended from the Live Activity, outside this screen.
+            if state == .ended, voice != nil {
+                finishNavigation()
+            }
+        }
         .onChange(of: session.guidance?.state.status) { _, status in
             if status != .rerouteFailed, case .failed = rerouteRetry {
                 rerouteRetry = .idle
@@ -270,8 +276,13 @@ struct NavigateView: View {
     }
 
     private func endNavigation() {
-        voice?.stop()
         session.end()
+        finishNavigation()
+    }
+
+    private func finishNavigation() {
+        voice?.stop()
+        voice = nil
         planner.clear()
         simulatedLocations = nil
         rerouteRetry = .idle
