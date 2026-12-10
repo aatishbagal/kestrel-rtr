@@ -96,13 +96,13 @@ private struct Tachometer: View {
     }
 }
 
-private nonisolated struct SlantedBars: Shape {
+nonisolated struct SlantedBars: Shape {
     let count: Int
     let height: CGFloat
     var range: Range<Int>?
 
     private static let gapRatio = 0.9
-    private static let slantAngle = Angle.degrees(14)
+    static let slantAngle = Angle.degrees(14)
 
     var slant: CGFloat {
         height * tan(Self.slantAngle.radians)

@@ -31,6 +31,17 @@ struct BikeStatusBox: View {
             averageSpeedKmh = telemetry?.averageSpeedKmh ?? lastKnown?.averageSpeedKmh
         }
 
+        init(status: BikeStatus, lastKnown: LastKnownBike?, connection: BikeConnectionManagerState?) {
+            switch connection {
+            case nil, .demoData:
+                self = status.connection == .connected ? Values(status.telemetry) : Values(lastKnown)
+            case .some(let state) where state.isConnected:
+                self = Values(status.telemetry, standingIn: lastKnown)
+            default:
+                self = Values(lastKnown)
+            }
+        }
+
         // Values stored before the read time existed fall back to when the bike was last seen.
         private static func fuel(_ lastKnown: LastKnownBike?) -> FuelReading {
             FuelReading(bars: lastKnown?.fuelBars, readAt: lastKnown.map { $0.fuelReadAt ?? $0.seenAt }, source: .lastKnown)
@@ -40,51 +51,25 @@ struct BikeStatusBox: View {
     let status: BikeStatus
     let lastKnown: LastKnownBike?
     var connection: BikeConnectionManagerState?
-    var isStalled = false
 
     var body: some View {
-        TimelineView(.everyMinute) { context in
-            let text = BikeConnectionText.home(connection, status: status, lastKnown: lastKnown, isStalled: isStalled, now: context.date)
-            VStack(alignment: .leading, spacing: 0) {
-                ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline) {
-                        title(text)
-                            .lineLimit(1)
-                        Spacer(minLength: 8)
-                        detail(text)
-                            .lineLimit(1)
-                    }
-                    VStack(alignment: .leading, spacing: 2) {
-                        title(text)
-                        detail(text)
-                    }
-                }
-                Spacer(minLength: 12)
-                odometer
-                Spacer(minLength: 12)
-                HStack(alignment: .top, spacing: BentoGrid.spacing) {
-                    FuelGauge(reading: values.fuel, size: .compact, now: context.date)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    reading(Self.text(values.topSpeedKmh), title: "Top km/h", spoken: Self.speedSpoken("Bike's top speed", values.topSpeedKmh))
-                    reading(Self.text(values.averageSpeedKmh), title: "Ride avg km/h", spoken: Self.speedSpoken("Bike's average speed for the ride", values.averageSpeedKmh))
-                }
+        VStack(alignment: .leading, spacing: 0) {
+            odometer
+            Spacer(minLength: 12)
+            HStack(alignment: .top, spacing: BentoGrid.spacing) {
+                reading(Self.text(values.topSpeedKmh), title: "Top km/h", spoken: Self.speedSpoken("Bike's top speed", values.topSpeedKmh))
+                reading(Self.text(values.averageSpeedKmh), title: "Ride avg km/h", spoken: Self.speedSpoken("Bike's average speed for the ride", values.averageSpeedKmh))
             }
-            .frame(maxHeight: .infinity, alignment: .topLeading)
-            .kestrelBox(glow: .bottom)
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Bike photo")
         }
+        .frame(maxHeight: .infinity, alignment: .topLeading)
+        .padding(.vertical, BentoGrid.spacing)
+        .kestrelBox(glow: .bottom)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Bike photo")
     }
 
     private var values: Values {
-        switch connection {
-        case nil, .demoData:
-            status.connection == .connected ? Values(status.telemetry) : Values(lastKnown)
-        case .some(let state) where state.isConnected:
-            Values(status.telemetry, standingIn: lastKnown)
-        default:
-            Values(lastKnown)
-        }
+        Values(status: status, lastKnown: lastKnown, connection: connection)
     }
 
     private var odometer: some View {
@@ -131,18 +116,6 @@ struct BikeStatusBox: View {
 
     static func odometerText(_ km: Double?) -> String {
         km.map { $0.formatted(.number.precision(.fractionLength(1))) } ?? "—"
-    }
-
-    private func title(_ text: BikeConnectionText.Home) -> some View {
-        Text(text.title)
-            .font(.kestrelLabelEmphasized)
-            .foregroundStyle(text.isActive ? Color.bone : Color.boneSecondary)
-    }
-
-    private func detail(_ text: BikeConnectionText.Home) -> some View {
-        Text(text.detail)
-            .font(.kestrelMeta)
-            .foregroundStyle(Color.boneSecondary)
     }
 
     static func speedSpoken(_ title: String, _ kmh: Int?) -> String {

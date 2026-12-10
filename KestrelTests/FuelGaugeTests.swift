@@ -32,7 +32,7 @@ import Testing
     }
 
     @Test func liveFuelIsReadAtStart() {
-        #expect(live(7).caption(now: now.addingTimeInterval(3_600)) == "Read at start")
+        #expect(live(7).caption(now: now.addingTimeInterval(3_600)) == "Last reading")
         #expect(live(7).spoken(now: now) == "Fuel, 7 of 8 bars, read when the bike connected")
     }
 

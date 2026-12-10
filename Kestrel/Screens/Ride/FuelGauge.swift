@@ -21,7 +21,7 @@ nonisolated struct FuelReading: Equatable {
         guard litCount != nil else { return nil }
         switch source {
         case .live:
-            return "Read at start"
+            return "Last reading"
         case .lastKnown:
             guard let readAt else { return nil }
             return "As of \(Self.ago(readAt, now: now, width: .abbreviated))"
@@ -46,19 +46,13 @@ nonisolated struct FuelReading: Equatable {
 }
 
 struct FuelGauge: View {
-    enum Size {
-        case compact
-        case regular
-    }
-
     static let largestTextSize = DynamicTypeSize.xxxLarge
 
     let reading: FuelReading
-    var size: Size = .regular
     var now: Date = .now
 
     var body: some View {
-        FuelGaugeContent(reading: reading, size: size, now: now)
+        FuelGaugeContent(reading: reading, now: now)
             .dynamicTypeSize(...Self.largestTextSize)
     }
 }
@@ -66,18 +60,12 @@ struct FuelGauge: View {
 // Separate from FuelGauge so its scaled sizes read the capped text size.
 private struct FuelGaugeContent: View {
     let reading: FuelReading
-    let size: FuelGauge.Size
     let now: Date
 
-    @ScaledMetric(relativeTo: .caption) private var compactRowHeight: CGFloat = 8
-    @ScaledMetric(relativeTo: .caption) private var regularRowHeight: CGFloat = 12
+    @ScaledMetric(relativeTo: .caption) private var rowHeight: CGFloat = 15
     @ScaledMetric(relativeTo: .caption) private var gap: CGFloat = 3
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var rowHeight: CGFloat {
-        size == .compact ? compactRowHeight : regularRowHeight
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -130,11 +118,8 @@ private struct FuelGaugeContent: View {
         return ZStack {
             all.fill(Color.boxRaised)
             all.fill(lit == 1 ? Color.kestrelRed : Color.bone)
-                .mask(alignment: .leading) {
-                    GeometryReader { proxy in
-                        Rectangle()
-                            .frame(width: proxy.size.width * CGFloat(lit) / CGFloat(BikeTelemetry.fuelBarCount))
-                    }
+                .mask {
+                    FuelSegmentsFill(segments: all, lit: lit)
                 }
                 .id(lit)
                 .transition(.opacity)
@@ -167,16 +152,50 @@ private extension VerticalAlignment {
     static let fuelRowCenter = VerticalAlignment(FuelRowCenter.self)
 }
 
+// Segments lean at the tachometer's angle, so the row is one slant wider than its segments and gaps.
 private nonisolated struct FuelSegments: Shape {
     let count: Int
     let gap: CGFloat
 
+    func slant(height: CGFloat) -> CGFloat {
+        height * tan(SlantedBars.slantAngle.radians)
+    }
+
+    func segmentWidth(in rect: CGRect) -> CGFloat {
+        (rect.width - slant(height: rect.height) - gap * CGFloat(count - 1)) / CGFloat(count)
+    }
+
     func path(in rect: CGRect) -> Path {
-        let width = (rect.width - gap * CGFloat(count - 1)) / CGFloat(count)
+        let slant = slant(height: rect.height)
+        let width = segmentWidth(in: rect)
         var path = Path()
         for index in 0..<count {
-            path.addRect(CGRect(x: rect.minX + CGFloat(index) * (width + gap), y: rect.minY, width: width, height: rect.height))
+            let x = rect.minX + CGFloat(index) * (width + gap)
+            path.move(to: CGPoint(x: x, y: rect.maxY))
+            path.addLine(to: CGPoint(x: x + slant, y: rect.minY))
+            path.addLine(to: CGPoint(x: x + slant + width, y: rect.minY))
+            path.addLine(to: CGPoint(x: x + width, y: rect.maxY))
+            path.closeSubpath()
         }
+        return path
+    }
+}
+
+// Covers the first lit segments, cutting through the middle of the next gap along the same slant.
+private nonisolated struct FuelSegmentsFill: Shape {
+    let segments: FuelSegments
+    let lit: Int
+
+    func path(in rect: CGRect) -> Path {
+        let slant = segments.slant(height: rect.height)
+        let edge = rect.minX + CGFloat(lit) * (segments.segmentWidth(in: rect) + segments.gap) - segments.gap / 2
+        var path = Path()
+        guard lit > 0 else { return path }
+        path.move(to: CGPoint(x: rect.minX - slant, y: rect.maxY))
+        path.addLine(to: CGPoint(x: rect.minX - slant, y: rect.minY))
+        path.addLine(to: CGPoint(x: edge + slant, y: rect.minY))
+        path.addLine(to: CGPoint(x: edge, y: rect.maxY))
+        path.closeSubpath()
         return path
     }
 }
@@ -191,8 +210,8 @@ private nonisolated struct FuelSegments: Shape {
             FuelGauge(reading: FuelReading(bars: nil, readAt: nil, source: .live), now: now)
             FuelGauge(reading: FuelReading(bars: 0, readAt: now, source: .live), now: now)
             FuelGauge(reading: FuelReading(bars: 9, readAt: now, source: .live), now: now)
-            FuelGauge(reading: FuelReading(bars: 5, readAt: now.addingTimeInterval(-7_200), source: .lastKnown), size: .compact, now: now)
-            FuelGauge(reading: FuelReading(bars: 3, readAt: now.addingTimeInterval(-20), source: .lastKnown), size: .compact, now: now)
+            FuelGauge(reading: FuelReading(bars: 5, readAt: now.addingTimeInterval(-7_200), source: .lastKnown), now: now)
+            FuelGauge(reading: FuelReading(bars: 3, readAt: now.addingTimeInterval(-20), source: .lastKnown), now: now)
         }
         .kestrelBox()
         .padding(16)
@@ -204,8 +223,8 @@ private nonisolated struct FuelSegments: Shape {
 #Preview("Largest text") {
     VStack(alignment: .leading, spacing: 20) {
         FuelGauge(reading: FuelReading(bars: 6, readAt: .now, source: .live))
-        FuelGauge(reading: FuelReading(bars: 1, readAt: .now.addingTimeInterval(-3_600), source: .lastKnown), size: .compact)
-        FuelGauge(reading: FuelReading(bars: nil, readAt: nil, source: .live), size: .compact)
+        FuelGauge(reading: FuelReading(bars: 1, readAt: .now.addingTimeInterval(-3_600), source: .lastKnown))
+        FuelGauge(reading: FuelReading(bars: nil, readAt: nil, source: .live))
     }
     .frame(width: 110)
     .kestrelBox()

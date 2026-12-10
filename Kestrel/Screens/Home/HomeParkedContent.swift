@@ -21,6 +21,7 @@ struct HomeParkedContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: BentoGrid.spacing) {
             bikeBox
+            fuelBox
             lifetime
             pinned
             if canStartSortie {
@@ -34,10 +35,19 @@ struct HomeParkedContent: View {
         BikeStatusBox(
             status: bikeStatus,
             lastKnown: lastKnownBike?.value(for: bikeSource),
-            connection: connection?.state,
-            isStalled: connection?.isStreamStalled ?? false
+            connection: connection?.state
         )
-        .frame(height: grid.span(2))
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var fuelBox: some View {
+        let values = BikeStatusBox.Values(status: bikeStatus, lastKnown: lastKnownBike?.value(for: bikeSource), connection: connection?.state)
+        return TimelineView(.everyMinute) { context in
+            FuelGauge(reading: values.fuel, now: context.date)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, BentoGrid.spacing)
+                .kestrelBox()
+        }
     }
 
     private var lifetime: some View {
