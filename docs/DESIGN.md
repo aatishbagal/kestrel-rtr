@@ -315,6 +315,17 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 - A "Send to bike" action row, `BoneTertiary` while unavailable, with a `BoneSecondary` note when the bike is not live. It opens the system confirmation dialog, as the write trial does, showing the text, the exact bytes and "This replaces the name stored on the cluster. Kestrel cannot read the old name back."
 - After a send: a "Sent" row with the time, and "Switch the ignition off and on to see the greeting." A failure shows its plain message once, in Bone.
 
+**Settings, Cluster phone status:** its own settings group below Cluster greeting, built from the existing rows.
+- A "Signal bars" menu picker row: Off, Fixed 1, Fixed 2, Fixed 3, Fixed 4. Caption in `BoneSecondary`: "iOS does not tell apps the signal strength, so Kestrel shows a fixed value on the cluster."
+- A "Network type" menu picker row: Off, Automatic. With Automatic, an "On 5G" row below it: "Show 5G as 4G (unverified)" or "Show nothing on 5G". Caption: "Shows 4G or 3G on the cluster from your phone's network. Takes effect next time the bike connects."
+- A plain note line: "Not yet confirmed on every cluster. Use the test on the Developer screen first."
+
+**Developer, Phone status test:** a settings group box after the Real bike group, shown for both sources.
+- A `BoneSecondary` note on what one tap writes, then three segmented picker rows: Signal 0 to 4, Battery 0 to 5, Network class none, 2G, 3G, 4G.
+- A "Bytes" row with the exact hex in the meta size, monospaced.
+- Action rows "Use current phone network" (fills the class picker, sends nothing, with a note saying what it filled) and "Send phone status" (`BoneTertiary` while unavailable and for 1.5 s after a tap, with a `BoneSecondary` note when the bike is not live). The result of a send shows once, in Bone, until the values change.
+- The owner's notes for each send live in Write trial results: "Dash shows signal bars", "Dash shows network type" and "Bluetooth icon seen after", as menu pickers like the other notes.
+
 **Charts (Swift Charts):**
 - Lines in Bone, 2 pt. Grid lines BoneSecondary at 20% opacity. No fills under lines, no red.
 - One series per chart; switch series with a segmented `Picker` (Speed, RPM, Lean, Heart, Gears).

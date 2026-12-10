@@ -89,6 +89,7 @@ Heartbeat `56` byte 1 is the riding mode (owner answer, R.3). In one connection 
 - Owner report: a connection message, a greeting, a Bluetooth icon and a battery indicator appear on the cluster during the sequence. Which step draws each is unknown: the automatic sequence sends every step within about 2 s.
 - Confirmed (owner): M is stored persistently in the cluster. The greeting showed the M text Kestrel had sent the day before, after an overnight gap and an ignition cycle, in a sequence with no M. Sending M again changes what the cluster greets with from then on.
 - Confirmed (owner): the greeting appears without M. Which step draws it is unknown.
+- Owner report (2026-12-10): the Bluetooth icon appears after START, not after the connection, V or X. With `X` = `58 00 04 00 00 00` the cell signal area of the dash shows nothing: no network type and no bars.
 
 ### Ignition off
 
@@ -100,6 +101,7 @@ Heartbeat `56` byte 1 is the riding mode (owner answer, R.3). In one connection 
 | Question | How to settle it |
 | --- | --- |
 | Which step makes the connection message, greeting, Bluetooth icon and battery indicator appear | the gap set to 1000 ms with the owner's notes, or the manual write trial |
+| Whether the dash shows signal bars and a network type from `X` values other than 0, and what class 3 shows on a 5G phone | the Developer phone status test (see Phone status) |
 | The dash name for `56` value `03` (Rain by elimination) | change to each mode while connected, with an owner marker at each switch |
 | Whether the mode can be changed, and is reported, with the engine off or while riding | the same, with the engine off, and a ride capture |
 | What `57` and the warning byte (`45`) mean | owner markers next to the bytes; no lamp is linked to them yet |
@@ -146,7 +148,7 @@ Sent on 5502 after notifications are enabled on 5501. The app waits about 100 ms
 | --- | --- | --- | --- |
 | Keep-alive | `4C 5B` every 2 s | official app code | unverified on the RTR 200 4V |
 | What the keep-alive is | In the app it is the lean-angle record: `L` and one byte, sent by the 2 s cyclic timer. Below 6 km/h the byte is always 91 (`5B`). Above that, the app sends 90 minus the phone's tilt from its resting angle. Community drivers send `4C 5B` at every speed. Open question: does the cluster show or use the byte, or treat any `L` record as a keep-alive? | official app code; community code claim | unverified on the RTR 200 4V |
-| Phone status refresh | the app resends `X` when the phone's battery or signal changes | official app code | unverified on the RTR 200 4V |
+| Phone status refresh | the app resends `X` when the phone's battery or signal changes. Kestrel never resends `X` | official app code | unverified on the RTR 200 4V |
 | Time refresh | `H` once a minute. **[community only]** The app sends time only in the opening sequence | community code claim | unverified on the RTR 200 4V |
 
 ## Outbound records
@@ -155,8 +157,9 @@ Sent on 5502 after notifications are enabled on 5501. The app waits about 100 ms
 | --- | --- | --- | --- |
 | Device name | `V` (0x56), up to 16 characters, `$` (0x24). An empty name becomes `APACHE` | official app code | unverified on the RTR 200 4V |
 | Rider name | `M` (0x4D), the text in ASCII, `$` (0x24). The cluster stores the text persistently and greets the rider with it from then on, replacing the name the official app stored. Kestrel sends it only from the owner's explicit action in Settings (see Rider name setting) | official app code; on-bike trials, with the owner's report | stored and shown: confirmed on the RTR 200 4V |
-| Phone status | six bytes: `X` (0x58), signal bars, battery bars, missed calls, unread messages, network class | official app code | unverified on the RTR 200 4V |
-| Signal bars | the phone's signal level, 0 to 4 | official app code | unverified on the RTR 200 4V |
+| Phone status | six bytes: `X` (0x58), signal bars, battery bars, missed calls, unread messages, network class. Kestrel's layout is `58 SS BB 00 00 CC` (see Phone status) | official app code | unverified on the RTR 200 4V |
+| Signal bars | the phone's signal level, 0 to 4. iOS has no public API for the bar count, so Kestrel can only send a fixed value chosen by the owner, or 0 | official app code | unverified on the RTR 200 4V |
+| Missed calls, unread messages | one byte each. Kestrel always sends 00 | official app code | unverified on the RTR 200 4V |
 | Battery bars | 0 to 5. Percent 0-9 gives 0, 10-19 gives 1, 20-39 gives 2, 40-59 gives 3, 60-79 gives 4, 80 and above gives 5 | official app code | unverified on the RTR 200 4V |
 | Start | `57 11` | official app code | unverified on the RTR 200 4V |
 | Time | `H` (0x48), hour on a 12-hour clock, minute, PM flag (1 for PM). Midnight is 12 with flag 0 and noon is 12 with flag 1. The decompiled branches are partly garbled, so this is our reconstruction of the intent | official app code; community code claim agrees | unverified on the RTR 200 4V |
@@ -184,9 +187,26 @@ Prompt 3.7: Settings, Cluster greeting. The owner types a name; Kestrel sends it
 | 2G | 1 | official app code | unverified on the RTR 200 4V |
 | 3G | 2 | official app code | unverified on the RTR 200 4V |
 | LTE | 3 | official app code | unverified on the RTR 200 4V |
-| 5G, app policy (Kestrel default) | 0. The app's N112 helper has no case for 5G, so it falls through to 0 | official app code | unverified on the RTR 200 4V |
-| 5G, top-class policy (alternative) | 3. One community driver sends 3 for LTE and 5G after seeing an empty signal indicator on a 5G phone. **[community only]** | community hardware claim | unverified on the RTR 200 4V |
-| Which policy Kestrel uses | `N112NetworkPolicy.officialApp` by default. Switching is one setting. The bike trial decides | n/a | open |
+| 5G, official path | 0. The app's N112 helper has no case for 5G (NR), so it falls through to 0 | official app code | unverified on the RTR 200 4V |
+| 5G, community choice | 3. One community driver sends 3 for LTE and 5G after seeing an empty signal indicator on a 5G phone. **[community only]** | community hardware claim | unverified on the RTR 200 4V |
+| What Kestrel sends | class 0 unless the owner sets Network type to Automatic. Then 2G, 3G and LTE map as above and 5G follows the owner's 5G setting: Show 5G as 4G (class 3, the default) or Show nothing on 5G (class 0, as the official app). See Phone status | n/a | class 3 for 5G unverified on the RTR 200 4V |
+
+## Phone status (Kestrel, prompt 3.8)
+
+Settings, Cluster phone status, decides what the opening sequence's three `X` writes carry. With both settings Off, `X` is `58 00 04 00 00 00`, as every connection has sent so far.
+
+| Item | Value |
+| --- | --- |
+| Record | `58 SS BB 00 00 CC`. SS is signal bars 0 to 4, BB is battery bars 0 to 5 (Kestrel keeps 4), the two bytes after BB are always 00, CC is the network class 0 to 3. Values outside these ranges cannot be built |
+| Signal bars | Off (0, the default) or Fixed 1 to 4. iOS gives apps no signal strength, so the value never follows the phone |
+| Battery bars | always 4. The phone's battery is not read |
+| Network type | Off (class 0, the default) or Automatic. Automatic reads the phone's radio access technology (CoreTelephony `serviceCurrentRadioAccessTechnology`, the data service's entry when there are several SIMs, otherwise the first) once, when the sequence's records are built |
+| Class from the radio access technology | GPRS, Edge, CDMA1x: 1. WCDMA, HSDPA, HSUPA, CDMA EV-DO Rev 0, A and B, eHRPD: 2. LTE: 3. NR and NRNSA: the 5G setting (3 by default, or 0). None or unknown: 0 |
+| When it is sent | only in the opening sequence, three times 200 ms apart, once per connection, and once per tap of the Developer screen's phone status test (while the stream is live, at least 1.5 s between taps). Never refreshed when the signal, battery or network changes, never resent on reconnect beyond the opening sequence, never retried |
+| Privacy | only the radio access technology is read, and only the mapped class is logged or exported. No carrier, SIM, phone number or subscriber information is read |
+| Logs and exports | the log has "Opening sequence phone status: signal S, battery B, class C" with the sources, then each `X` write with its bytes. A Developer send is logged as "Phone status sent: signal S, battery B, class C". The export adds the resolved values to the session's opening sequence (`phoneStatus`), each Developer send (`phoneStatusTests`), and the owner's notes: signal bars on the dash, network type on the dash, and the step after which the Bluetooth icon appeared |
+
+**Pending on the RTR 200 4V:** no signal value other than 0 and no class other than 0 has been sent to this bike yet (the captures to date hold only `58 00 04 00 00 00`). Whether the dash draws bars or a network type from these values, whether it needs them inside the opening sequence rather than later in the connection, and what class 3 shows on a 5G phone are all untested. The defaults stay Off until the Developer test has been run on the bike.
 
 ## Text limits
 
@@ -278,6 +298,7 @@ A passive capture of the official app connecting to the bike should confirm:
 - That no challenge, checksum or encrypted frame appears at any point.
 - The keep-alive bytes and period, and whether the lean byte changes with speed.
 - What the network byte is on a 5G phone and what the cluster shows for it.
+- Whether the official app sends signal bars other than 0 on iOS, where no bar count is available.
 - Which inbound tags arrive, how they are packed into notifications, and whether `V` heartbeats and `G` records appear.
 
 The bike trials (prompts 3.2 and 3.3) should then confirm:
