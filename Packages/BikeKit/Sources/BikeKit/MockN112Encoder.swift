@@ -13,14 +13,18 @@ struct MockClusterReading: Hashable {
     var topSpeedKmh: Int
     var averageSpeedKmh: Int
     var warningCode: Int
+    // Heartbeat 56 byte 1: 01 Urban, 02 Sport, 03 Rain, as on the bike.
+    var ridingMode: UInt8 = RidingMode.sport.raw
 }
 
 // Mock-only: turns a simulated reading into N112 records shaped like the first on-bike capture, so the
 // mock goes through the same parser as the real bike. One snapshot follows start; after that each
-// notification carries speed and RPM, the warning byte and a heartbeat, with gear only when it changes
-// and the average speed only while moving. It never sends distance to empty.
+// notification carries speed and RPM, the warning byte and a heartbeat with the riding mode, with gear only
+// when it changes and the average speed only while moving. It never sends distance to empty.
 enum MockN112Encoder {
-    static let heartbeat: [UInt8] = [N112Tag.heartbeat.rawValue, 0x02]
+    static func heartbeat(_ mode: UInt8) -> [UInt8] {
+        [N112Tag.heartbeat.rawValue, mode]
+    }
 
     static func snapshot(for reading: MockClusterReading) -> [UInt8] {
         let odometer = min(max(reading.odometerTenthsKm, 0), 0xFF_FFFF)
@@ -42,7 +46,7 @@ enum MockN112Encoder {
             + [N112Tag.speed.rawValue, speed, kilometres]
             + [N112Tag.rpm.rawValue, UInt8(rpm >> 8), UInt8(rpm & 0xFF)]
             + [N112Tag.warning.rawValue, byte(reading.warningCode)]
-            + heartbeat
+            + heartbeat(reading.ridingMode)
     }
 
     private static let kilometres = N112DistanceUnit.kilometres.flag

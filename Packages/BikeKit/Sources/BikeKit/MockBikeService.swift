@@ -1,3 +1,4 @@
+import BikeProtocol
 import Foundation
 
 @MainActor
@@ -6,6 +7,7 @@ public final class MockBikeService: BikeTrafficLogging {
 
     public private(set) var status: BikeStatus
     public private(set) var isOverridden = false
+    public private(set) var lastRiderNameSentAt: Date?
 
     private var simulator: MockRideSimulator
     private let tickInterval: Duration
@@ -72,6 +74,26 @@ public final class MockBikeService: BikeTrafficLogging {
     public func resumeSimulation() {
         isOverridden = false
         publish(simulator.status)
+    }
+
+    // The Settings screen's rider name in demo mode: the same checks and the same masked log line as the real
+    // bike, but nothing is written anywhere. There is no transport here.
+    public var riderNameRefusal: BikeWriteError? {
+        guard status.connection == .connected else { return .notConnected }
+        guard status.telemetry != nil else { return .notLive }
+        guard !RiderNameSend.isCoolingDown(lastSentAt: lastRiderNameSentAt, now: clock.now()) else { return .tooSoon }
+        return nil
+    }
+
+    public func sendRiderName(_ name: RiderName) throws(BikeWriteError) {
+        let now = clock.now()
+        if let refusal = riderNameRefusal {
+            trafficBroadcaster.send(BikeTrafficEntry(date: now, direction: .event, note: RiderNameSend.refusedNote(name, refusal), origin: .mock))
+            throw refusal
+        }
+        lastRiderNameSentAt = now
+        let record = BikeWriteRecord.riderNameSetting(name)
+        trafficBroadcaster.send(BikeTrafficEntry(date: now, direction: .sent, bytes: record.loggedBytes, note: RiderNameSend.mockNote(name), origin: .mock, maskedOffsets: record.maskedOffsets))
     }
 
     func tick() {

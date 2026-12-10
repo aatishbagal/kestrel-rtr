@@ -1,3 +1,4 @@
+import BikeProtocol
 import Foundation
 
 public enum BikeGear: Hashable, Sendable {
@@ -16,12 +17,17 @@ public struct BikeTelemetry: Hashable, Sendable {
     public var gear: BikeGear?
     public var odometerKm: Double?
     public var fuelBars: Int?
-    // The bike sends fuel once per connection, so this is when the bars were read, not a live time.
+    // When the bike last sent the fuel bars. It sends them after START and again whenever the bar count
+    // changes, so this is the time of the latest reading, not a live clock.
     public var fuelReadAt: Date?
     public var distanceToEmptyKm: Int?
     public var topSpeedKmh: Int?
     public var averageSpeedKmh: Int?
     public var warningCode: Int?
+    // From heartbeat 56. Nil until the bike has sent one in this connection; unknown values stay unknown.
+    public var ridingMode: RidingMode?
+    // When the heartbeat last carried a different mode, or the first heartbeat of the connection.
+    public var ridingModeChangedAt: Date?
 
     public init(
         speedKmh: Int,
@@ -33,7 +39,9 @@ public struct BikeTelemetry: Hashable, Sendable {
         distanceToEmptyKm: Int? = nil,
         topSpeedKmh: Int? = nil,
         averageSpeedKmh: Int? = nil,
-        warningCode: Int? = nil
+        warningCode: Int? = nil,
+        ridingMode: RidingMode? = nil,
+        ridingModeChangedAt: Date? = nil
     ) {
         self.speedKmh = speedKmh
         self.rpm = rpm
@@ -45,5 +53,7 @@ public struct BikeTelemetry: Hashable, Sendable {
         self.topSpeedKmh = topSpeedKmh
         self.averageSpeedKmh = averageSpeedKmh
         self.warningCode = warningCode
+        self.ridingMode = ridingMode
+        self.ridingModeChangedAt = ridingModeChangedAt
     }
 }

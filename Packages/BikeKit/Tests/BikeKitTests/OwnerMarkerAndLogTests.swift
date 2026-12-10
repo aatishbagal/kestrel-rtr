@@ -56,12 +56,13 @@ private let morning = Calendar.current.date(from: DateComponents(year: 2026, mon
         let changes = harness.traffic.map(\.note).filter { note in
             ["Heartbeat ", "Cluster event ", "Gear "].contains { note.hasPrefix($0) }
         }
-        #expect(changes == ["Cluster event F7 to 30", "Heartbeat 01 to 02", "Gear 00 to 01", "Cluster event 30 to F0"])
+        #expect(changes == ["Cluster event F7 to 30", "Heartbeat 01 to 02 (riding mode Urban to Sport)", "Gear 00 to 01", "Cluster event 30 to F0"])
         #expect(harness.service.watchedValues[.heartbeat] == BLEBikeService.WatchedValue(payload: [0x02], changedAt: morning.addingTimeInterval(1)))
         #expect(harness.service.watchedValues[.gear]?.changedAt == morning.addingTimeInterval(2))
         #expect(harness.service.watchedValues[.clusterEvent]?.hex == "F0")
         #expect(harness.service.watchedValues[.warning] == nil)
-        #expect(harness.service.fields[.heartbeat]?.value == "Heartbeat (unconfirmed)")
+        #expect(harness.service.fields[.heartbeat]?.value == "Riding mode Sport")
+        #expect(!harness.traffic.contains { $0.note == "Raw record 56" })
         #expect(harness.transport.writes.count == 0)
         harness.service.disconnect()
         #expect(harness.service.watchedValues[.heartbeat] != nil)

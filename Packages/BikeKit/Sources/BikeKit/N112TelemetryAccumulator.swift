@@ -2,8 +2,9 @@ import BikeProtocol
 import Foundation
 
 // Folds decoded N112 records into the latest BikeTelemetry. Telemetry exists once speed and RPM have
-// arrived. Gear and the values the bike sends once or rarely stay as last sent until a new record
-// replaces them; a new accumulator starts each connection.
+// arrived. Gear, the riding mode and the values the bike sends once or rarely stay as last sent until a new
+// record replaces them; fuel is applied every time the bike resends it. A new accumulator starts each
+// connection.
 struct N112TelemetryAccumulator {
     private var speedKmh: Double?
     private var rpm: Int?
@@ -15,6 +16,8 @@ struct N112TelemetryAccumulator {
     private var topSpeedKmh: Int?
     private var averageSpeedKmh: Int?
     private var warningCode: Int?
+    private var ridingMode: RidingMode?
+    private var ridingModeChangedAt: Date?
 
     static let fuelAnomalyNote = "Fuel anomaly: raw value outside 1 to \(BikeTelemetry.fuelBarCount) bars, shown as unknown"
 
@@ -43,7 +46,13 @@ struct N112TelemetryAccumulator {
             averageSpeedKmh = speed.kilometresPerHour.map { Int($0.rounded()) } ?? averageSpeedKmh
         case .warning(let code):
             warningCode = Int(code)
-        case .handlebarButton, .raw:
+        case .raw:
+            // Heartbeat 56 is the only source of the mode; RPM follows the mode too slowly to be used.
+            if let mode = record.ridingMode, mode != ridingMode {
+                ridingMode = mode
+                ridingModeChangedAt = date
+            }
+        case .handlebarButton:
             break
         }
     }
@@ -65,7 +74,9 @@ struct N112TelemetryAccumulator {
             distanceToEmptyKm: distanceToEmptyKm,
             topSpeedKmh: topSpeedKmh,
             averageSpeedKmh: averageSpeedKmh,
-            warningCode: warningCode
+            warningCode: warningCode,
+            ridingMode: ridingMode,
+            ridingModeChangedAt: ridingModeChangedAt
         )
     }
 }

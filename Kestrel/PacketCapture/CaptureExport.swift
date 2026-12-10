@@ -72,6 +72,12 @@ nonisolated struct CaptureExport: Transferable {
                 let batteryIndicatorOnCluster: BikeTrialAnswer
             }
 
+            // Present only for a connection in which a rider name was sent from Settings. Never holds the name.
+            struct RiderNameNotes: Codable, Equatable {
+                let greetingAfterM: RiderNameGreeting
+                let greetingMatchesName: BikeTrialAnswer
+            }
+
             struct OpeningSequence: Codable, Equatable {
                 struct Send: Codable, Equatable {
                     let record: String
@@ -146,6 +152,7 @@ nonisolated struct CaptureExport: Transferable {
             let runOpeningSequenceAfterConnecting: Bool
             let openingSequence: OpeningSequence?
             let streamHealth: StreamHealth?
+            var riderNameNotes: RiderNameNotes? = nil
         }
 
         struct ConnectionManager: Codable, Equatable {
@@ -311,7 +318,7 @@ nonisolated struct CaptureExport: Transferable {
             writes: session.writes.map {
                 .init(
                     step: $0.step.code,
-                    hex: Packet.hex($0.bytes),
+                    hex: $0.maskedHex,
                     time: $0.date,
                     characteristic: $0.characteristic,
                     sent: $0.accepted,
@@ -352,7 +359,8 @@ nonisolated struct CaptureExport: Transferable {
             disconnectReason: session.disconnectReason,
             runOpeningSequenceAfterConnecting: session.runsOpeningSequenceAfterConnecting,
             openingSequence: session.openingSequence.map { exported($0, in: session) },
-            streamHealth: session.streamHealth.map(exported)
+            streamHealth: session.streamHealth.map(exported),
+            riderNameNotes: session.riderNameObservation.map { .init(greetingAfterM: $0.greetingAfterM, greetingMatchesName: $0.greetingMatchesName) }
         )
     }
 
@@ -362,7 +370,7 @@ nonisolated struct CaptureExport: Transferable {
             repeats[write.step, default: 0] += 1
             return Document.WriteTrialSession.OpeningSequence.Send(
                 record: OpeningSequenceProgress.label(write.step, repeat: repeats[write.step] ?? 1),
-                hex: Packet.hex(write.bytes),
+                hex: write.maskedHex,
                 time: write.date,
                 secondsSinceNotify: Self.roundedSeconds(write.date.timeIntervalSince(session.startedAt)),
                 sent: write.accepted

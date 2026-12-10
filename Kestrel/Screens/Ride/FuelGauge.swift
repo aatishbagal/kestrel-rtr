@@ -21,7 +21,8 @@ nonisolated struct FuelReading: Equatable {
         guard litCount != nil else { return nil }
         switch source {
         case .live:
-            return "Last reading"
+            guard let readAt else { return nil }
+            return "Updated \(Self.updated(readAt, now: now))"
         case .lastKnown:
             guard let readAt else { return nil }
             return "As of \(Self.ago(readAt, now: now, width: .abbreviated))"
@@ -33,11 +34,20 @@ nonisolated struct FuelReading: Equatable {
         let bars = "Fuel, \(litCount) of \(BikeTelemetry.fuelBarCount) bars"
         switch source {
         case .live:
-            return "\(bars), read when the bike connected"
+            guard let readAt else { return bars }
+            return "\(bars), updated \(Self.updated(readAt, now: now, spoken: true))"
         case .lastKnown:
             guard let readAt else { return bars }
             return "\(bars), as of \(Self.ago(readAt, now: now, width: .wide))"
         }
+    }
+
+    // The bike resends the bars whenever they change, so the caption says when it last sent them: "just now"
+    // within the first minute (Home's relative wording), then the time, such as "19:56".
+    static func updated(_ readAt: Date, now: Date, spoken: Bool = false) -> String {
+        guard BikeConnectionText.agoText(readAt, now: now) != nil else { return "just now" }
+        let time = readAt.formatted(date: .omitted, time: .shortened)
+        return spoken ? "at \(time)" : time
     }
 
     private static func ago(_ date: Date, now: Date, width: Duration.UnitsFormatStyle.UnitWidth) -> String {

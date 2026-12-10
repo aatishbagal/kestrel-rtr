@@ -42,12 +42,46 @@ public struct BikeTrialObservation: Hashable, Sendable, Codable {
 
 public struct BikeTrialWrite: Hashable, Sendable {
     public let step: BikeWriteStep
+    // The bytes as logged: the owner's rider name is zeroed at maskedOffsets and never stored.
     public let bytes: [UInt8]
     public let date: Date
     public let characteristic: String
     public let accepted: Bool
     public let outcome: String
     public let origin: BikeWriteOrigin
+    public var maskedOffsets: Set<Int> = []
+
+    public var maskedHex: String { BikeIdentifierMask.hex(bytes, masking: maskedOffsets) }
+}
+
+// What the cluster showed after the owner sent a rider name from Settings: whether the greeting appeared at
+// the next ignition, and whether its text matched the typed name. The name itself is never stored here.
+public enum RiderNameGreeting: String, CaseIterable, Hashable, Sendable, Identifiable, Codable {
+    case unknown
+    case shown
+    case notShown
+    case different
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .unknown: "Unknown"
+        case .shown: "Shown"
+        case .notShown: "Not shown"
+        case .different: "Different"
+        }
+    }
+}
+
+public struct RiderNameObservation: Hashable, Sendable, Codable {
+    public var greetingAfterM = RiderNameGreeting.unknown
+    public var greetingMatchesName = BikeTrialAnswer.unknown
+
+    public init(greetingAfterM: RiderNameGreeting = .unknown, greetingMatchesName: BikeTrialAnswer = .unknown) {
+        self.greetingAfterM = greetingAfterM
+        self.greetingMatchesName = greetingMatchesName
+    }
 }
 
 public struct BikeListeningWindow: Hashable, Sendable, Identifiable {
@@ -93,6 +127,8 @@ public struct BikeWriteTrialSession: Hashable, Sendable, Identifiable {
     public internal(set) var openingSequence: OpeningSequenceRun?
     public internal(set) var streamHealth: BikeStreamHealth?
     public internal(set) var lastRecordAt: Date?
+    // Present once a rider name was sent from Settings in this connection, for the owner's notes.
+    public internal(set) var riderNameObservation: RiderNameObservation?
 
     public var stepsSent: Set<BikeWriteStep> {
         Set(writes.filter(\.accepted).map(\.step))
@@ -181,6 +217,11 @@ extension BLEBikeService {
     public func setObservation(_ observation: BikeTrialObservation, for step: BikeWriteStep, inSession id: Int) {
         guard let index = trialSessions.firstIndex(where: { $0.id == id }) else { return }
         trialSessions[index].observations[step] = observation
+    }
+
+    public func setRiderNameObservation(_ observation: RiderNameObservation, inSession id: Int) {
+        guard let index = trialSessions.firstIndex(where: { $0.id == id }), trialSessions[index].riderNameObservation != nil else { return }
+        trialSessions[index].riderNameObservation = observation
     }
 
     private func run(_ plan: BikeWritePlan, session id: Int) async {

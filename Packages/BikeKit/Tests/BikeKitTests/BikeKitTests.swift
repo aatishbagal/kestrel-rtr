@@ -334,7 +334,7 @@ private func connectionChanges(in history: [BikeStatus]) -> [BikeConnectionState
         let telemetry = pipeline.decode(reading(speed: 42), at: startTime)
         #expect(telemetry == BikeTelemetry(
             speedKmh: 42, rpm: 6_150, gear: nil, odometerKm: 12_345.6, fuelBars: 5, fuelReadAt: startTime,
-            topSpeedKmh: 104, averageSpeedKmh: 37, warningCode: 2
+            topSpeedKmh: 104, averageSpeedKmh: 37, warningCode: 2, ridingMode: .sport, ridingModeChangedAt: startTime
         ))
     }
 

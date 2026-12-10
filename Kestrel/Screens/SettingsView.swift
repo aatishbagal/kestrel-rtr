@@ -36,6 +36,7 @@ struct SettingsView: View {
                         .foregroundStyle(Color.bone)
                         .accessibilityAddTraits(.isHeader)
                     bike
+                    ClusterGreetingSection()
                     rides
                     navigation
                     general

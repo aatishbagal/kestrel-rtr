@@ -31,9 +31,26 @@ import Testing
         #expect(reading.spoken(now: now) == "Fuel, not available")
     }
 
-    @Test func liveFuelIsReadAtStart() {
-        #expect(live(7).caption(now: now.addingTimeInterval(3_600)) == "Last reading")
-        #expect(live(7).spoken(now: now) == "Fuel, 7 of 8 bars, read when the bike connected")
+    @Test func liveFuelSaysWhenTheBikeLastSentIt() {
+        let time = now.formatted(date: .omitted, time: .shortened)
+        #expect(live(7).caption(now: now.addingTimeInterval(20)) == "Updated just now")
+        #expect(live(7).spoken(now: now.addingTimeInterval(20)) == "Fuel, 7 of 8 bars, updated just now")
+        #expect(live(7).caption(now: now.addingTimeInterval(60)) == "Updated \(time)")
+        #expect(live(7).caption(now: now.addingTimeInterval(3_600)) == "Updated \(time)")
+        #expect(live(7).spoken(now: now.addingTimeInterval(3_600)) == "Fuel, 7 of 8 bars, updated at \(time)")
+        #expect(FuelReading(bars: 7, readAt: nil, source: .live).caption(now: now) == nil)
+    }
+
+    // R.3: the bike sent 8, then 7, then 8 in one connection. The caption follows the latest send.
+    @Test func eachResendMovesTheUpdatedTime() {
+        let sends: [(Int, TimeInterval)] = [(8, 0.149), (7, 76.491), (8, 107.656)]
+        for (bars, seconds) in sends {
+            let readAt = now.addingTimeInterval(seconds)
+            let reading = FuelReading(bars: bars, readAt: readAt, source: .live)
+            #expect(reading.litCount == bars)
+            #expect(reading.caption(now: readAt.addingTimeInterval(5)) == "Updated just now")
+            #expect(reading.caption(now: readAt.addingTimeInterval(600)) == "Updated \(readAt.formatted(date: .omitted, time: .shortened))")
+        }
     }
 
     @Test func lastKnownFuelGivesItsAge() {

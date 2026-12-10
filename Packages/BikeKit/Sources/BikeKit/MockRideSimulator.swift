@@ -17,6 +17,9 @@ struct MockRideSimulator {
     static let topSpeedStartRangeKmh = 60...118
     // The warning byte alternates between these on every notification, as captured.
     static let warningCodes = (0, 2)
+    // The mode button steps through the modes in this order on the bike (R.3): Sport, Rain, Urban, Sport.
+    static let ridingModeOrder: [RidingMode] = [.sport, .rain, .urban]
+    static let ridingModeChangeChance = 0.5
 
     private struct RideStyle {
         var idleRPM: Double
@@ -72,6 +75,9 @@ struct MockRideSimulator {
 
     private var clusterRNG: SeededGenerator
     private var fuelRNG: SeededGenerator
+    // Its own generator, so adding the mode leaves every other simulated value as it was for a given seed.
+    private var modeRNG: SeededGenerator
+    private var ridingMode = RidingMode.sport
     private var unreadableFuel: UInt8?
     private var pipeline: MockN112Pipeline
     private var odometerKm: Double
@@ -87,6 +93,7 @@ struct MockRideSimulator {
         style = .random(using: &rng)
         clusterRNG = SeededGenerator(seed: seed ^ 0x4E31_3132_4D4F_434B)
         fuelRNG = SeededGenerator(seed: seed ^ 0x4655_454C_0000_0000)
+        modeRNG = SeededGenerator(seed: seed ^ 0x4D4F_4445_0000_0000)
         pipeline = MockN112Pipeline(seed: seed ^ 0x4348_554E_4B53_0000)
         odometerKm = Double.random(in: Self.odometerStartRangeKm, using: &clusterRNG)
         topSpeedKmh = Int.random(in: Self.topSpeedStartRangeKmh, using: &clusterRNG)
@@ -230,7 +237,12 @@ struct MockRideSimulator {
         if case .accelerating = phase { gear == 1 && speed < 12 } else { false }
     }
 
+    // Riders change mode while stopped: half the time the mode steps on before pulling away, so a simulated
+    // ride shows changes within one connection.
     private mutating func pullAway() {
+        if Double.random(in: 0...1, using: &modeRNG) < Self.ridingModeChangeChance {
+            stepRidingMode()
+        }
         gear = 1
         phase = .accelerating(target: random(20...style.topCruiseKmh))
     }
@@ -269,7 +281,13 @@ struct MockRideSimulator {
         min(Int((value + random(-40...40)).rounded()), Self.redlineRPM)
     }
 
+    private mutating func stepRidingMode() {
+        let index = Self.ridingModeOrder.firstIndex(of: ridingMode) ?? 0
+        ridingMode = Self.ridingModeOrder[(index + 1) % Self.ridingModeOrder.count]
+    }
+
     private mutating func startIgnitionCycle() {
+        ridingMode = Self.ridingModeOrder.randomElement(using: &modeRNG) ?? .sport
         rideDistanceKm = 0
         rideMovingSeconds = 0
         speedMissingRemaining = 0
@@ -322,7 +340,8 @@ struct MockRideSimulator {
             unreadableFuel: unreadableFuel,
             topSpeedKmh: topSpeedKmh,
             averageSpeedKmh: Int(averageSpeed.rounded()),
-            warningCode: warningCode
+            warningCode: warningCode,
+            ridingMode: ridingMode.raw
         )
     }
 

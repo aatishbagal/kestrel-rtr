@@ -43,10 +43,13 @@ struct HomeParkedContent: View {
     private var fuelBox: some View {
         let values = BikeStatusBox.Values(status: bikeStatus, lastKnown: lastKnownBike?.value(for: bikeSource), connection: connection?.state)
         return TimelineView(.everyMinute) { context in
-            FuelGauge(reading: values.fuel, now: context.date)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, BentoGrid.spacing)
-                .kestrelBox()
+            VStack(spacing: BentoGrid.spacing) {
+                FuelGauge(reading: values.fuel, now: context.date)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                RidingModeStrip(mode: RidingModeStrip.mode(bikeStatus, connection: connection?.state))
+            }
+            .padding(.vertical, BentoGrid.spacing)
+            .kestrelBox()
         }
     }
 

@@ -16,6 +16,10 @@ enum SettingsKeys {
     static let connectsAutomatically = "bike.real.connectAutomatically"
     static let openingSequenceRanOnLink = "bike.real.openingSequenceRanOnLink"
     static let lastKnownBike = "bike.lastKnown"
+    // The rider name typed for the cluster greeting and when one was last sent (time only). Kept in this
+    // device's UserDefaults only: never in SwiftData or iCloud, logs or exports.
+    static let riderName = "bike.clusterGreeting.riderName"
+    static let riderNameLastSentAt = "bike.clusterGreeting.lastSentAt"
 }
 
 enum AppearancePreference: String, CaseIterable, Identifiable {

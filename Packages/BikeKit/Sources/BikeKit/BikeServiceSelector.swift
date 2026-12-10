@@ -1,3 +1,4 @@
+import BikeProtocol
 import Foundation
 import Observation
 
@@ -110,5 +111,23 @@ public final class BikeServiceSelector<Mock: BikeTrafficLogging, Real: BikeTraff
         guard newStatus != status else { return }
         status = newStatus
         statusBroadcaster.send(newStatus)
+    }
+}
+
+// The rider name goes to whichever source is selected: the mock only logs it; the real bike gets one M write.
+extension BikeServiceSelector where Mock == MockBikeService, Real == BLEBikeService {
+    public var riderNameRefusal: BikeWriteError? {
+        source == .mock ? mock.riderNameRefusal : real.riderNameRefusal
+    }
+
+    public var lastRiderNameSentAt: Date? {
+        source == .mock ? mock.lastRiderNameSentAt : real.lastRiderNameSentAt
+    }
+
+    public func sendRiderName(_ name: RiderName) throws(BikeWriteError) {
+        switch source {
+        case .mock: try mock.sendRiderName(name)
+        case .real: try real.sendRiderName(name)
+        }
     }
 }

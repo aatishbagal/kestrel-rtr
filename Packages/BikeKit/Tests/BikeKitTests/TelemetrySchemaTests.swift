@@ -167,7 +167,8 @@ private extension Array where Element == UInt8 {
         harness.connect()
         harness.notify([0x49, 0x64, 0x07, 0x56, 0x02, 0x51, 0x50, 0x00])
         #expect(harness.service.fields[.topSpeed]?.bytes == [0x49, 0x64, 0x07])
-        #expect(harness.service.fields[.heartbeat]?.value == "Heartbeat (unconfirmed)")
+        #expect(harness.service.fields[.heartbeat]?.value == "Riding mode Sport")
+        #expect(harness.service.fields[.heartbeat]?.bytes == [0x56, 0x02])
         #expect(harness.service.fields[.bestZeroToSixty]?.value == "Best 0-60 (unconfirmed)")
     }
 

@@ -1,4 +1,5 @@
 import BikeKit
+import BikeProtocol
 import RideActivity
 import SwiftUI
 
@@ -7,6 +8,11 @@ struct RideView: View {
 
     @State private var width: CGFloat = 370
     @State private var isConfirmingEnd = false
+
+    @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
+
+    // The mode strip's height at the capped text size plus a small gap above it.
+    @ScaledMetric(relativeTo: .caption) private var modeStripRoom: CGFloat = 28
 
     private var telemetry: BikeTelemetry? {
         session.status.telemetry
@@ -19,7 +25,13 @@ struct RideView: View {
             header
 
             Speedometer(speedKmh: telemetry?.speedKmh, rpm: telemetry?.rpm)
+                // Room for the mode strip on both sides keeps the speed and tachometer centred where they
+                // were, and on short screens the speed shrinks rather than running under the strip.
+                .padding(.vertical, ridingMode == nil ? 0 : modeStripRoom)
                 .frame(maxHeight: .infinity)
+                .overlay(alignment: .bottom) {
+                    RidingModeStrip(mode: ridingMode)
+                }
                 .kestrelBox(glow: .bottomLeading, glowIntensity: glowIntensity)
                 .animation(.smooth(duration: 0.6), value: glowIntensity)
 
@@ -143,6 +155,10 @@ struct RideView: View {
                 ClusterTile(id: "odometer", title: "Odo", value: BikeStatusBox.odometerText($0), unit: "km", spoken: "Odometer, \(BikeStatusBox.odometerText($0)) kilometres")
             },
         ].compactMap { $0 }
+    }
+
+    private var ridingMode: RidingMode? {
+        RidingModeStrip.mode(session.status, connection: connection?.state)
     }
 
     private var glowIntensity: Double {

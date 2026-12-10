@@ -114,7 +114,7 @@ struct WriteTrialResults: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     static func hasNotes(_ session: BikeWriteTrialSession) -> Bool {
-        hasSequenceNotes(session) || !session.manualStepsSent.isEmpty
+        hasSequenceNotes(session) || !session.manualStepsSent.isEmpty || session.riderNameObservation != nil
     }
 
     private static func hasSequenceNotes(_ session: BikeWriteTrialSession) -> Bool {
@@ -174,6 +174,30 @@ struct WriteTrialResults: View {
             answerRow("Connection message on cluster", step: step, session: session, answer: \.connectionMessage)
             answerRow("Greeting on cluster", step: step, session: session, answer: \.greeting)
             answerRow("Battery indicator on cluster", step: step, session: session, answer: \.batteryIndicator)
+        }
+        if let observation = session.riderNameObservation {
+            riderNameNotes(observation, in: session)
+        }
+    }
+
+    // After a rider name was sent from Settings and the ignition cycled. The name itself is never stored.
+    @ViewBuilder
+    private func riderNameNotes(_ observation: RiderNameObservation, in session: BikeWriteTrialSession) -> some View {
+        Text("After the rider name was sent")
+            .font(.kestrelSecondaryLabel)
+            .foregroundStyle(Color.boneSecondary)
+            .padding(.top, 6)
+        picker("Greeting after M", selection: riderNameBinding(\.greetingAfterM, in: session), options: RiderNameGreeting.allCases) { $0.title }
+        picker("Greeting matches the typed name", selection: riderNameBinding(\.greetingMatchesName, in: session), options: BikeTrialAnswer.allCases, stacksAtAccessibilitySizes: true) { $0.title }
+    }
+
+    private func riderNameBinding<Value>(_ path: WritableKeyPath<RiderNameObservation, Value>, in session: BikeWriteTrialSession) -> Binding<Value> {
+        Binding {
+            (session.riderNameObservation ?? RiderNameObservation())[keyPath: path]
+        } set: { newValue in
+            var observation = session.riderNameObservation ?? RiderNameObservation()
+            observation[keyPath: path] = newValue
+            bike.setRiderNameObservation(observation, inSession: session.id)
         }
     }
 

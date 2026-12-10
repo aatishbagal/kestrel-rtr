@@ -128,6 +128,8 @@ public final class BLEBikeService: BikeTrafficLogging {
     public internal(set) var activeWindow: BikeListeningWindow?
     public private(set) var watchedValues: [N112Tag: WatchedValue] = [:]
     public internal(set) var markers: [OwnerMarkerEntry] = []
+    // When the owner last asked for a rider name to be sent, kept for the 10 s wait between sends.
+    public internal(set) var lastRiderNameSentAt: Date?
 
     @ObservationIgnored let transport: any BikeTransport
     @ObservationIgnored let defaults: UserDefaults
@@ -155,7 +157,7 @@ public final class BLEBikeService: BikeTrafficLogging {
     @ObservationIgnored var nextMarkerID = 1
     @ObservationIgnored var linkObserver: ((LinkEvent) -> Void)?
     @ObservationIgnored private var runsSequenceOnThisLink = true
-    @ObservationIgnored private var hasReceivedRecord = false
+    @ObservationIgnored private(set) var hasReceivedRecord = false
     @ObservationIgnored var isActive = false
     @ObservationIgnored private var nextUnparsedID = 0
     @ObservationIgnored private var nextSessionID = 1
@@ -390,9 +392,9 @@ public final class BLEBikeService: BikeTrafficLogging {
             throw error
         }
         let now = clock.now()
-        let write = BikeTrialWrite(step: record.step, bytes: record.bytes, date: now, characteristic: characteristic.characteristic, accepted: true, outcome: Self.acceptedOutcome, origin: origin)
+        let write = BikeTrialWrite(step: record.step, bytes: record.loggedBytes, date: now, characteristic: characteristic.characteristic, accepted: true, outcome: Self.acceptedOutcome, origin: origin, maskedOffsets: record.maskedOffsets)
         updateOpenSession { $0.writes.append(write) }
-        log(.sent, "\(Self.prefix(origin))Write \(record.step.code) to 5502, without response: \(Self.acceptedOutcome)", bytes: record.bytes)
+        log(.sent, Self.sentNote(record, origin: origin), bytes: record.loggedBytes, maskedOffsets: record.maskedOffsets)
         if record == .start {
             beginStreamHealth(at: now)
             linkObserver?(.startSent(now))
@@ -401,6 +403,14 @@ public final class BLEBikeService: BikeTrafficLogging {
 
     private static func prefix(_ origin: BikeWriteOrigin) -> String {
         origin == .openingSequence ? "Opening sequence: " : ""
+    }
+
+    // The owner's rider name appears only as its length: "M record sent (rider name, 5 characters)".
+    static func sentNote(_ record: BikeWriteRecord, origin: BikeWriteOrigin) -> String {
+        if case .riderNameSetting(let name) = record {
+            return "M record sent (rider name, \(name.count) characters) to 5502, without response: \(acceptedOutcome)"
+        }
+        return "\(prefix(origin))Write \(record.step.code) to 5502, without response: \(acceptedOutcome)"
     }
 
     nonisolated public static let pairingNeededMessage = "The bike needs to be paired. Enter the number shown on the bike's display when iOS asks."
@@ -415,8 +425,8 @@ public final class BLEBikeService: BikeTrafficLogging {
     }
 
     private func refuse(_ record: BikeWriteRecord, to characteristic: BikeCharacteristicID, _ error: BikeWriteError, origin: BikeWriteOrigin) {
-        let write = BikeTrialWrite(step: record.step, bytes: record.bytes, date: clock.now(), characteristic: characteristic.characteristic, accepted: false, outcome: error.message, origin: origin)
-        log(.event, "\(Self.prefix(origin))Write \(record.step.code) to \(characteristic.characteristic) not sent. \(error.message)", bytes: record.bytes)
+        let write = BikeTrialWrite(step: record.step, bytes: record.loggedBytes, date: clock.now(), characteristic: characteristic.characteristic, accepted: false, outcome: error.message, origin: origin, maskedOffsets: record.maskedOffsets)
+        log(.event, "\(Self.prefix(origin))Write \(record.loggedTitle) to \(characteristic.characteristic) not sent. \(error.message)", bytes: record.loggedBytes, maskedOffsets: record.maskedOffsets)
         guard openSession != nil else { return }
         let isFirstError = openSession?.haltReason == nil
         updateOpenSession {
@@ -673,6 +683,10 @@ public final class BLEBikeService: BikeTrafficLogging {
                 updateOpenSession { $0.decoded[record.tag] = reading }
                 watch(record, at: now)
                 switch record {
+                case .raw(.heartbeat, _):
+                    // Not logged per record: the heartbeat comes about 10 times a second and its changes are
+                    // logged by watch(_:at:). The raw bytes stay in the session's chunks.
+                    break
                 case .raw(let tag, _):
                     log(.event, "Raw record \(N112Record.tagHex(tag))", bytes: bytes, maskedOffsets: recordMask)
                 case .fuel(let raw) where N112TelemetryAccumulator.fuelBars(raw) == nil:
@@ -695,16 +709,27 @@ public final class BLEBikeService: BikeTrafficLogging {
         }
     }
 
-    // One line per change of value, not per record, without interpreting the value.
+    // One line per change of value, not per record. Only the heartbeat is interpreted, as the riding mode;
+    // a first heartbeat with an unknown mode is logged once as well.
     private func watch(_ record: N112Record, at date: Date) {
         guard let label = Self.watchedLabels[record.tag] else { return }
         let payload = Array(record.bytes.dropFirst())
         let previous = watchedValues[record.tag]
         guard previous?.payload != payload else { return }
         watchedValues[record.tag] = WatchedValue(payload: payload, changedAt: date)
+        let hex = BikeIdentifierMask.hex(payload, masking: [])
         if let previous {
-            log(.event, "\(label) \(previous.hex) to \(BikeIdentifierMask.hex(payload, masking: []))")
+            let meaning = record.ridingMode.map { mode in
+                " (riding mode \(Self.modeText(previous.payload.first.map(RidingMode.init(raw:)))) to \(Self.modeText(mode)))"
+            } ?? ""
+            log(.event, "\(label) \(previous.hex) to \(hex)\(meaning)")
+        } else if let mode = record.ridingMode, !mode.isKnown {
+            log(.event, "\(label) \(hex): riding mode unknown, shown as no mode")
         }
+    }
+
+    nonisolated static func modeText(_ mode: RidingMode?) -> String {
+        mode?.title ?? "unknown"
     }
 
     nonisolated public static let watchedLabels: [N112Tag: String] = [
@@ -899,6 +924,8 @@ extension N112Record {
         case .averageSpeed(let speed): speed.kilometresPerHour.map { "Average speed this ride \(Int($0.rounded())) km/h" } ?? "Average speed: no reading"
         case .warning: "Warning byte (unconfirmed)"
         case .handlebarButton: "Handlebar button (unconfirmed)"
+        case .raw(.heartbeat, _):
+            ridingMode.map { mode in mode.title.map { "Riding mode \($0)" } ?? "Riding mode unknown (raw \(String(format: "%02X", mode.raw)))" } ?? Self.rawLabel(.heartbeat)
         case .raw(let tag, _): Self.rawLabel(tag)
         }
     }

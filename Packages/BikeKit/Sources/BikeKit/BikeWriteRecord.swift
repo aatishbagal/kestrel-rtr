@@ -3,12 +3,15 @@ import Foundation
 
 // The only payloads Kestrel may write to the bike, approved for prompt 3.3. Each is built by a 3.1
 // N112 builder; there is no way to write arbitrary bytes. Every byte is unverified on the RTR 200 4V.
+// riderNameSetting (prompt 3.7) carries the owner's validated name and is sent only from the Settings
+// screen's confirmed action, never by the write trial, the opening sequence or any automatic path.
 public enum BikeWriteRecord: Hashable, Sendable {
     case deviceName
     case phoneStatus(BikeTrialNetworkClass)
     case start
     case time(BikeClockTime)
     case riderName
+    case riderNameSetting(RiderName)
 
     public static let deviceNameText = "Kestrel"
     public static let riderNameText = "Rider"
@@ -22,7 +25,25 @@ public enum BikeWriteRecord: Hashable, Sendable {
         case .start: N112Builders.startTelemetry
         case .time(let clock): clock.bytes
         case .riderName: N112Builders.riderName(Self.riderNameText)
+        case .riderNameSetting(let name): N112Builders.riderName(name)
         }
+    }
+
+    // The owner's name never reaches a log, a session or an export: its bytes are zeroed here and shown as
+    // XX at maskedOffsets. Every other record is logged as sent.
+    public var maskedOffsets: Set<Int> {
+        guard case .riderNameSetting(let name) = self else { return [] }
+        return Set(1...name.count)
+    }
+
+    public var loggedBytes: [UInt8] {
+        BikeIdentifierMask.masked(bytes, at: maskedOffsets)
+    }
+
+    // "M record (rider name, 5 characters)" for the owner's name; the step code otherwise.
+    public var loggedTitle: String {
+        guard case .riderNameSetting(let name) = self else { return step.code }
+        return "M record (rider name, \(name.count) characters)"
     }
 
     public var step: BikeWriteStep {
@@ -31,7 +52,7 @@ public enum BikeWriteRecord: Hashable, Sendable {
         case .phoneStatus: .phoneStatus
         case .start: .start
         case .time: .time
-        case .riderName: .riderName
+        case .riderName, .riderNameSetting: .riderName
         }
     }
 }
@@ -130,6 +151,7 @@ public struct BikeWritePlan: Hashable, Sendable {
 public enum BikeWriteOrigin: String, Hashable, Sendable, Codable {
     case writeTrial
     case openingSequence
+    case riderNameSetting
 }
 
 public enum BikeWriteType: Hashable, Sendable {
@@ -146,6 +168,9 @@ public enum BikeWriteError: Error, Hashable, Sendable {
     case characteristicMissing
     case notReady
     case trialStopped
+    case notLive
+    case busy
+    case tooSoon
 
     public var message: String {
         switch self {
@@ -157,6 +182,9 @@ public enum BikeWriteError: Error, Hashable, Sendable {
         case .characteristicMissing: "Refused: the bike has no 5502 characteristic that accepts write without response."
         case .notReady: "CoreBluetooth is not ready to send a write without response. Nothing was sent or queued."
         case .trialStopped: "Refused: the write trial stopped after an earlier error. Reconnect to start again."
+        case .notLive: "Refused: the bike is connected but its data has not started yet."
+        case .busy: "Refused: another write to the bike is in progress."
+        case .tooSoon: "Refused: wait 10 seconds after a send before sending again."
         }
     }
 }

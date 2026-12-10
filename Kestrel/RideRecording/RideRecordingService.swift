@@ -1,4 +1,5 @@
 import BikeKit
+import BikeProtocol
 import Foundation
 import Observation
 import OSLog
@@ -61,6 +62,7 @@ final class RideRecordingService {
     @ObservationIgnored private var preRoll = RideTrack()
     @ObservationIgnored private var lastFix: LocationFix?
     @ObservationIgnored private var autoRideEndedForConnection = false
+    @ObservationIgnored private var modeChanges: [RideModeChange] = []
     @ObservationIgnored private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Kestrel", category: "RideRecording")
 
     init(
@@ -132,12 +134,24 @@ final class RideRecordingService {
         save(discardedRide.ride)
     }
 
-    func apply(_ update: BikeStatus) {
+    func apply(_ update: BikeStatus, at date: Date = .now) {
         status = update
         if update.connection != .connected {
             autoRideEndedForConnection = false
         }
+        if let ride = activeRide {
+            recordRidingMode(since: ride.startedAt, at: date)
+        }
         updateLocationDemand()
+    }
+
+    // Keeps the mode at the start of the recording and every change after it. A disconnect records nothing;
+    // a reconnect in the same mode adds no entry.
+    private func recordRidingMode(since start: Date, at date: Date) {
+        guard status.connection == .connected, let telemetry = status.telemetry, let mode = telemetry.ridingMode,
+              modeChanges.last?.mode != mode else { return }
+        let changedAt = telemetry.ridingModeChangedAt.map { max($0, start) } ?? date
+        modeChanges.append(RideModeChange(date: modeChanges.isEmpty ? start : max(changedAt, modeChanges.last?.date ?? start), mode: mode))
     }
 
     func apply(_ fix: LocationFix) {
@@ -212,6 +226,8 @@ final class RideRecordingService {
         detector.reset()
         let ride = ActiveRide(kind: kind, startedAt: date, distanceMetres: track.distance, topSpeed: track.samples.compactMap(\.speed).max())
         activeRide = ride
+        modeChanges = []
+        recordRidingMode(since: date, at: date)
         isRideScreenPresented = true
         updateLocationDemand()
         onRideEvent?(.started(ride))
@@ -233,6 +249,7 @@ final class RideRecordingService {
 
     private func finishRecording() {
         activeRide = nil
+        modeChanges = []
         isRideScreenPresented = false
         track = RideTrack()
         preRoll = RideTrack()
@@ -259,7 +276,8 @@ final class RideRecordingService {
             topSpeed: statistics.topSpeed,
             best0to60: statistics.best0to60,
             maxRPM: statistics.maxRPM,
-            samples: samples
+            samples: samples,
+            ridingModeChanges: RideModeChange.encode(modeChanges.filter { $0.date <= endDate })
         )
     }
 
