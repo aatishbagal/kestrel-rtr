@@ -32,8 +32,13 @@ struct RideView: View {
                     .animation(.snappy, value: gearText)
             }
 
-            if !clusterTiles.isEmpty {
+            if fuel != nil || !clusterTiles.isEmpty {
                 HStack(spacing: BentoGrid.spacing) {
+                    if let fuel {
+                        FuelGauge(reading: fuel)
+                            .frame(maxHeight: .infinity, alignment: .topLeading)
+                            .kestrelBox(padding: 14)
+                    }
                     ForEach(clusterTiles) { tile in
                         CompactStatBox(title: tile.title) {
                             Text("\(Text(tile.value)) \(Text(tile.unit).font(.kestrelMeta).foregroundStyle(Color.boneSecondary))")
@@ -42,7 +47,8 @@ struct RideView: View {
                         .accessibilityLabel(tile.spoken)
                     }
                 }
-                .frame(height: grid.half)
+                .frame(minHeight: grid.half)
+                .fixedSize(horizontal: false, vertical: true)
                 .animation(.smooth, value: clusterTiles.map(\.id))
             }
 
@@ -125,12 +131,14 @@ struct RideView: View {
 
     // Values the bike reports beyond speed, RPM and gear. A value the bike has not sent has no tile.
     // Top and average speed are left out: a second row would squeeze the speedometer on smaller phones.
+    private var fuel: FuelReading? {
+        guard let telemetry, telemetry.fuelBars != nil else { return nil }
+        return FuelReading(bars: telemetry.fuelBars, readAt: telemetry.fuelReadAt, source: .live)
+    }
+
     private var clusterTiles: [ClusterTile] {
         guard let telemetry else { return [] }
         return [
-            telemetry.fuelBars.map {
-                ClusterTile(id: "fuel", title: "Fuel", value: BikeStatusBox.fuelText($0), unit: "bars", spoken: BikeStatusBox.fuelSpoken($0))
-            },
             telemetry.odometerKm.map {
                 ClusterTile(id: "odometer", title: "Odo", value: BikeStatusBox.odometerText($0), unit: "km", spoken: "Odometer, \(BikeStatusBox.odometerText($0)) kilometres")
             },
