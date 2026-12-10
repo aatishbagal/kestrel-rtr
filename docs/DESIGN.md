@@ -214,6 +214,7 @@ The only non-symbol images in the app are the app icon, the rider's own bike pho
 - **No badges or count bubbles** except the system's own app-icon badge (not used by default).
 - Default names: "Ride · 7:04 PM" for auto-detected rides, "Sortie · 8:50 AM" for manual recordings.
 - Unknown or unavailable values show "—", never 0.
+- **Riding mode** (`RidingModeStrip`): drawn like the bike's cluster, three slanted Bone segments in the cluster's order, Rain, Urban, Sport, leaning at the tachometer's 14° with the fuel gauge's gap between them. Each holds its name in the caption size, semibold, uppercase, in Ink. The active mode is at full opacity and the other two are dimmed to 30%. The segments share one width and the strip is centred. On Home it sits centred at the bottom of the fuel box, below the fuel caption; on the ride screen, centred at the bottom of the speedometer box, which keeps equal room above and below the speed and tachometer so they stay where they are. It is shown only while the bike is live; nothing is shown when the mode is unknown or the bike is not live (no "—" placeholder). It is read-only: no control changes the mode. VoiceOver reads it as one element, "Riding mode, Sport".
 - Lean angle and g-force tiles are hidden (not zero) for rides recorded without the phone mounted.
 
 ---
@@ -283,6 +284,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 - Apple Maps' legal attribution must remain visible; floating controls never cover it.
 - **Map-first screens** (Places): the map fills the screen under the tab bar. Map buttons are round glass buttons (`.buttonStyle(.glass)`, circle shape) at the top right in one `GlassEffectContainer`. Content floats as ordinary boxes, never glass: a horizontal row of place cards above the tab bar, added with `.safeAreaInset(edge: .bottom)` so the attribution moves above them.
 - **Navigate tab:** the map-first Places screen with a search field floating at the top.
+  - Every way into navigation stays inside Kestrel. The ride screen's Navigate box minimises the ride (it keeps recording in the bottom accessory) and opens this tab. On Home, the Pinned title and the parked spot open this tab, where the parked card keeps its Walk button for Maps walking directions, and each pinned place opens this tab with its route preview ready.
   - The system `.searchable` field is not used here: over a map it loses its glass and sits a bar's height down. Instead a `TextField` sits in a `.glassEffect(.regular.interactive(), in: .capsule)` capsule, added with `.safeAreaInset(edge: .top)` so the map buttons and the fitted route stay below it. While searching, a glass circle close button sits beside it.
   - Results and the empty field's saved places and recents show as a plain `List` of boxes on a black background that also fills behind the keyboard.
   - A long-press on the map sets a dropped-pin destination.
@@ -302,10 +304,16 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
   - **Labels:** a `fuelpump` SF Symbol in Bone at the left of the row. Under the row, SF Pro caption labels E at the left end and F at the right end in BoneTertiary, with a small BoneTertiary tick under the middle. At large text sizes the labels wrap below rather than shrink or truncate.
   - **Text size:** the gauge scales with Dynamic Type up to the largest standard size and stops growing there, so at accessibility sizes it keeps its largest standard size inside its box.
   - **Unknown:** all segments unlit and "—" in place of the caption; never shown as empty.
-  - **Freshness caption:** the bike sends its fuel level once per connection, right after start, so the gauge never presents it as live. A BoneSecondary caption sits under the gauge: "Last reading" while connected, or "As of 2 hr ago" (Home's relative time) when showing last-known values. Unknown fuel has no caption.
+  - **Freshness caption:** the bike sends its fuel level after start and again whenever the bar count changes, so the caption says when it last sent it rather than presenting it as live. A BoneSecondary caption sits under the gauge: "Updated just now" within a minute of the last send, then "Updated 19:56" (the time, in the phone's format) while connected, or "As of 2 hr ago" (Home's relative time) when showing last-known values. Unknown fuel has no caption.
   - **Placement:** on Home the gauge has its own full-width box below the bike box. The bike box shows the odometer and the bike's speeds with no connection status line; the status at the top right of the screen covers it. Both boxes fit their content and grow with Dynamic Type, with a grid gap (12 pt) of extra space above and below the content so it sits 28 pt from the top and bottom edges, matching the corner radius.
   - **Motion:** a cross-fade when the count changes, none with Reduce Motion. It never loops or blinks.
 - The tachometer, the fuel gauge, the slide-to-confirm control and the end-ride confirmation panel are the only hand-built controls. Everything else stays native.
+
+**Settings, Cluster greeting:** its own settings group below My bike, built from the existing rows.
+- A text field row for the rider name with a character counter ("5/11") at the trailing edge in the meta size, `BoneSecondary`, turning Bone past the limit. A plain error line in Bone under it while the text is not valid ("Use letters, digits and single spaces only."), never red.
+- The caption "Shown on the bike cluster when it starts. Saved on the cluster, not in Kestrel." in `BoneSecondary`.
+- A "Send to bike" action row, `BoneTertiary` while unavailable, with a `BoneSecondary` note when the bike is not live. It opens the system confirmation dialog, as the write trial does, showing the text, the exact bytes and "This replaces the name stored on the cluster. Kestrel cannot read the old name back."
+- After a send: a "Sent" row with the time, and "Switch the ignition off and on to see the greeting." A failure shows its plain message once, in Bone.
 
 **Charts (Swift Charts):**
 - Lines in Bone, 2 pt. Grid lines BoneSecondary at 20% opacity. No fills under lines, no red.
