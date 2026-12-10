@@ -110,10 +110,10 @@ nonisolated enum BikeConnectionText {
     }
 
     // Nil under a minute.
-    static func agoText(_ date: Date, now: Date) -> String? {
+    static func agoText(_ date: Date, now: Date, width: Duration.UnitsFormatStyle.UnitWidth = .abbreviated) -> String? {
         let age = max(now.timeIntervalSince(date), 0)
         guard age >= 60 else { return nil }
-        return Duration.seconds(age).formatted(.units(allowed: [.days, .hours, .minutes], width: .abbreviated, maximumUnitCount: 1))
+        return Duration.seconds(age).formatted(.units(allowed: [.days, .hours, .minutes], width: width, maximumUnitCount: 1))
     }
 
     private static func sentence(_ text: String) -> String {
