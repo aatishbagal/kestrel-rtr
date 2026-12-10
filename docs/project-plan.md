@@ -134,6 +134,7 @@ Modules, as Swift packages inside one Xcode workspace:
 - **BikeProtocol**: pure Swift, no iOS imports. Packet building, parsing, checksum, handshake crypto. Fully unit-tested with captured real packets.
 - **BikeKit**: `BikeService` protocol, `MockBikeService`, `BLEBikeService`, connection state machine.
 - **NavKit**: route following, off-route detection, distance to next maneuver, turn-type inference from route geometry, maneuver-to-arrow mapping.
+- **FuelKit**: pure Swift. Fuel economy, range and CSV export calculations.
 - **App, LiveActivity, Watch** targets on top.
 
 **Auto-connect design (iOS):**
@@ -410,6 +411,15 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 | 7 | Live Activity | UI | Next turn on lock screen and Dynamic Island |
 | 8 | Watch app | UI | Haptic turn cues on the wrist |
 
+**Milestone 6 notes, fuel log:**
+
+- Fill-ups hold date, litres, total cost (price per litre is derived), odometer, full or partial, missed previous fill-up, brand and notes. No location is stored. They are synced to the rider's private iCloud with the rides.
+- The range is computed, because the bike sends no range and no litres: only fuel bars. It uses the economy over all valid tanks and the distance since the last full fill, from the bike's odometer or else from recorded rides. Partial fills since then are not counted.
+- Tank capacity defaults to 12 L. The reserve is not known, so it is an optional setting with no assumed value.
+- The odometer on a new fill-up comes from the last value the bike sent, or the last fill-up plus recorded rides, and can always be typed.
+- Export: a CSV of all fields, and a Fuelly CSV whose columns are not verified against Fuelly's import page.
+- Calculations and CSV writing are in the FuelKit package.
+
 **Installing on iPhone (no App Store):**
 
 - Personal: build and run from Xcode with the paid developer account; enable Developer Mode on the iPhone; builds last one year.
@@ -435,11 +445,4 @@ These depend on how often the bike actually sends speed, RPM and gear; revisit o
 - **Effort:** heart rate against riding intensity across a ride.
 - **Unused bike data:** anything extra found in captures (e.g. engine temperature, riding mode) gets its own tiles and charts.
 
-**Fuel log (later):** Fuelly-style fuel tracking, tailored to the RTR 200 4V.
-
-- Log each fill-up: date, litres, price per litre or total, full or partial fill, missed previous fill-up, fuel brand, notes, location (from the phone).
-- Odometer filled in automatically from bike data if the RTR sends it; otherwise from the distance of recorded rides since the last fill, with manual override.
-- Stats: km per litre per tank and overall, cost per km, monthly spend, trend chart, best and worst tanks, and economy compared by riding style (average speed, RPM from recorded rides).
-- Bike-specific: tank capacity and reserve preset for the RTR 200 4V; estimated range left from the last fill and recorded riding since.
-- Export: a CSV in Fuelly's import format so the rider can move their history to Fuelly. Check Fuelly's current import columns when implementing; also offer a plain CSV of all fields.
-- Stored in iCloud alongside rides; same design rules (fill-ups as boxes, big numbers in Panchang).
+**Fuel log:** built; see the milestone 6 notes under Roadmap and repo. Still open: economy compared by RPM.

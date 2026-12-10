@@ -148,9 +148,9 @@ Computed from samples: best 0–60, gear shift points (speed and RPM at each gea
 | displayName | Default "RTR 200 4V", editable |
 | photo | Transparent PNG after background removal |
 
-### FuelFillUp (later)
+### FuelFill
 
-Date, litres, price per litre, total cost, full / partial, missed previous fill-up, fuel brand, odometer, location, notes. Export as Fuelly-compatible CSV.
+Date, litres, total cost (price per litre derived), odometer, full / partial, missed previous fill-up, fuel brand, notes, created date. No location. Export as a CSV of all fields or a Fuelly CSV.
 
 ---
 
@@ -349,7 +349,7 @@ Pages switched with the Digital Crown:
 | Call alerts on cluster | Phase 2 | Limited by iOS (see plan's open questions) |
 | Apple Watch app | Phase 3 | Haptic turn cues, bike data, stats, parked compass |
 | Heart rate | Phase 3 | From the Watch workout session, per ride average, max and chart |
-| Fuel log | Later | Fuelly-style fill-up tracking tailored to the RTR 200 4V, Fuelly CSV export |
+| Fuel log | Phase 2, built | Fill-up tracking for the RTR 200 4V, economy statistics, computed range, CSV export |
 | Riding analysis | Later | Rev-matching precision, shift quality, launch and cornering analysis, depending on the bike's data rate |
 
 Out of scope: SOS and crash alert, multiple bikes, TVS community and shop, App Store release.

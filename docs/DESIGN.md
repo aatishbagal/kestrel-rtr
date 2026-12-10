@@ -310,6 +310,24 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
   - **Motion:** a cross-fade when the count changes, none with Reduce Motion. It never loops or blinks.
 - The tachometer, the fuel gauge, the slide-to-confirm control and the end-ride confirmation panel are the only hand-built controls. Everything else stays native.
 
+**Fuel log** (`FuelLogScreen`): opened by tapping the fuel gauge box on Home (the box looks the same and is a button) or from Settings, Fuel, "Fuel log". A pushed screen with the system navigation bar, scrolling under a screen title.
+- **Order:** the title, the estimated range card, "Statistics", then "Fill-ups", each with the section title style. A light capsule button (`.kestrelLight`), **Add fill-up**, stays at the bottom with `.safeAreaInset`. **Export CSV** is a toolbar button (`square.and.arrow.up`) with a menu: "All fields" and "Fuelly format (not verified)".
+- **Estimated range card** (`FuelRangeCard`): the screen's one glow box (`.top`). A caption "Estimated range", the number in Panchang at 44 pt with "km" in the meta size, the basis line in the secondary label size ("From your last full fill and the bike's odometer, 8 tanks of data", or "recorded rides"), and `BoneSecondary` captions: the reserve and uncounted top-ups when they apply, and always "A computed estimate, not a bike reading. The fuel bars on the dash are the bike's own reading." Without an estimate the number is "—" with a line on what to add. While the bike is live and has sent its fuel level, the `FuelGauge` sits below under the caption "Bike's own reading", with the gauge's own freshness caption.
+- **Statistics:** `StatBox` tiles on the bento grid, one unit tall: Overall economy (wide) and Last tank; Cost per km and Spent this month (wide); Best tank and Worst tank, half the width each. The tiles grow with Dynamic Type and unknown values show "—". From two valid tanks, a box holds "Economy per tank, km/l": a Swift Chart with a Bone line and points, styled as in Charts below.
+- **Fill-up box** (`FuelFillRow`): a list-row box (22 pt). Date with "Full tank" or "Partial" in the meta size; litres and cost as Panchang tile numbers; odometer and brand in `BoneSecondary`; then the tank's economy, with the average speed of the rides recorded in it, when the tank is valid. Tapping edits it.
+- **Empty:** one dark box, "No fill-ups yet", with how to add the first.
+- **Demo data:** a `BoneSecondary` line under the title says the log is demo data and not kept.
+- Fuel colours are only Bone, `BoneSecondary`, `Box` and `BoxRaised`; red appears only as the card's glow and the gauge's lowest bar.
+
+**Add and edit fill-up** (`FuelFillSheet`): a system sheet with Cancel and Save in the toolbar, a detail title, and settings groups with the existing rows.
+- **Fuel:** date and time picker, Litres, a segmented picker for entering Total cost or Price per litre, that amount (optional), and a row showing the other one.
+- **Odometer:** the field, prefilled when adding, with a `BoneSecondary` caption saying where the value came from ("From the bike, 14:02") until it is changed.
+- **Tank:** Full tank and Missed previous fill-up toggles, each with a one-line note. **Details:** Brand and Notes.
+- Problems show as plain Bone lines. Save is unavailable without positive litres and odometer. An odometer below the previous fill-up's asks for confirmation. Editing adds "Delete fill-up", which uses the system confirmation dialog.
+- Number fields use the decimal pad with a Done button above the keyboard.
+
+**Settings, Fuel:** a settings group below Rides: "Fuel log", Tank capacity (L), Reserve (L, empty is "None") and Currency, which opens a searchable list of list-row boxes with a checkmark on the current one. Notes in `BoneSecondary`: "The RTR 200 4V figure is 12 L." and "Not known for this bike, set it if you want the range to stop short of it."
+
 **Settings, Cluster greeting:** its own settings group below My bike, built from the existing rows.
 - A text field row for the rider name with a character counter ("5/11") at the trailing edge in the meta size, `BoneSecondary`, turning Bone past the limit. A plain error line in Bone under it while the text is not valid ("Use letters, digits and single spaces only."), never red.
 - The caption "Shown on the bike cluster when it starts. Saved on the cluster, not in Kestrel." in `BoneSecondary`.
