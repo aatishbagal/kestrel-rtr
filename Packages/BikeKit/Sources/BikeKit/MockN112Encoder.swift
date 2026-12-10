@@ -1,4 +1,5 @@
 import BikeProtocol
+import Foundation
 
 struct MockClusterReading: Hashable {
     var speedKmh: Int
@@ -7,6 +8,8 @@ struct MockClusterReading: Hashable {
     var gear: Int
     var odometerTenthsKm: Int
     var fuelBars: Int
+    // Sent in place of the bars to give the gauge its unknown and out-of-range states.
+    var unreadableFuel: UInt8? = nil
     var topSpeedKmh: Int
     var averageSpeedKmh: Int
     var warningCode: Int
@@ -23,7 +26,7 @@ enum MockN112Encoder {
         let odometer = min(max(reading.odometerTenthsKm, 0), 0xFF_FFFF)
         return [N112Tag.tlTr.rawValue, 0]
             + [N112Tag.odometer.rawValue, UInt8(odometer >> 16), UInt8((odometer >> 8) & 0xFF), UInt8(odometer & 0xFF), kilometres]
-            + [N112Tag.fuel.rawValue, byte(reading.fuelBars)]
+            + [N112Tag.fuel.rawValue, reading.unreadableFuel ?? byte(reading.fuelBars)]
             + [N112Tag.serviceReminder.rawValue, 0, 0]
             + [N112Tag.serviceDue.rawValue, 0]
             + [N112Tag.warning.rawValue, byte(reading.warningCode)]
@@ -60,6 +63,7 @@ struct MockN112Pipeline {
     private var hasSentSnapshot = false
     private var gearAtLastUpdate: Int?
     private(set) var lastChunks: [[UInt8]] = []
+    private(set) var lastFuelAnomalies: [[UInt8]] = []
 
     init(seed: UInt64) {
         rng = SeededGenerator(seed: seed)
@@ -71,21 +75,26 @@ struct MockN112Pipeline {
         hasSentSnapshot = false
         gearAtLastUpdate = nil
         lastChunks = []
+        lastFuelAnomalies = []
     }
 
     // The gear the bike was in at start stays unknown until the first change.
-    mutating func decode(_ reading: MockClusterReading) -> BikeTelemetry? {
+    mutating func decode(_ reading: MockClusterReading, at date: Date) -> BikeTelemetry? {
         let snapshot = hasSentSnapshot ? [] : MockN112Encoder.snapshot(for: reading)
         let sendsGear = gearAtLastUpdate.map { $0 != reading.gear } ?? false
         hasSentSnapshot = true
         gearAtLastUpdate = reading.gear
         var bytes = (snapshot + MockN112Encoder.update(for: reading, sendsGear: sendsGear))[...]
         lastChunks = []
+        lastFuelAnomalies = []
         while !bytes.isEmpty {
             let length = min(Int.random(in: 1...Self.maxChunkLength, using: &rng), bytes.count)
             lastChunks.append(Array(bytes.prefix(length)))
             for event in parser.consume(bytes.prefix(length)) {
-                accumulator.apply(event)
+                accumulator.apply(event, at: date)
+                if case .record(let record) = event, case .fuel(let raw) = record, N112TelemetryAccumulator.fuelBars(raw) == nil {
+                    lastFuelAnomalies.append(record.bytes)
+                }
             }
             bytes = bytes.dropFirst(length)
         }

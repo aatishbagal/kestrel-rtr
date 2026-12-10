@@ -1,3 +1,6 @@
+import BikeProtocol
+import Foundation
+
 struct MockRideSimulator {
     static let gearCount = 5
     static let redlineRPM = 10_000
@@ -6,6 +9,8 @@ struct MockRideSimulator {
     static let tankLitres = 12.0
     static let fuelBarCount = BikeTelemetry.fuelBarCount
     static let lowFuelBars = 2
+    static let unreadableFuelChance = 0.15
+    static let unreadableFuelBytes: [UInt8] = [N112Record.fuelNoReading, 0, UInt8(BikeTelemetry.fuelBarCount + 1)]
     static let kmPerLitre = 38.0
     static let idleLitresPerHour = 0.25
     static let odometerStartRangeKm = 800.0...42_000.0
@@ -66,6 +71,8 @@ struct MockRideSimulator {
     private var rpm = 0
 
     private var clusterRNG: SeededGenerator
+    private var fuelRNG: SeededGenerator
+    private var unreadableFuel: UInt8?
     private var pipeline: MockN112Pipeline
     private var odometerKm: Double
     private var fuelLitres: Double
@@ -79,6 +86,7 @@ struct MockRideSimulator {
         rng = SeededGenerator(seed: seed)
         style = .random(using: &rng)
         clusterRNG = SeededGenerator(seed: seed ^ 0x4E31_3132_4D4F_434B)
+        fuelRNG = SeededGenerator(seed: seed ^ 0x4655_454C_0000_0000)
         pipeline = MockN112Pipeline(seed: seed ^ 0x4348_554E_4B53_0000)
         odometerKm = Double.random(in: Self.odometerStartRangeKm, using: &clusterRNG)
         topSpeedKmh = Int.random(in: Self.topSpeedStartRangeKmh, using: &clusterRNG)
@@ -96,7 +104,7 @@ struct MockRideSimulator {
         pipeline.reset()
     }
 
-    mutating func advance(by seconds: Double) {
+    mutating func advance(by seconds: Double, at date: Date) {
         switch phase {
         case .ignitionOff(let remaining):
             if remaining > seconds {
@@ -191,12 +199,16 @@ struct MockRideSimulator {
         speed = min(max(speed, 0), Self.maxSpeedKmh)
         updateDrivetrain()
         updateCluster(over: seconds)
-        status = makeStatus()
+        status = makeStatus(at: date)
     }
 
     // The notification-sized chunks behind the latest status, empty while not connected.
     var lastChunks: [[UInt8]] {
         status.connection == .connected ? pipeline.lastChunks : []
+    }
+
+    var lastFuelAnomalies: [[UInt8]] {
+        status.connection == .connected ? pipeline.lastFuelAnomalies : []
     }
 
     private var isEngineRunning: Bool {
@@ -265,6 +277,9 @@ struct MockRideSimulator {
         if clusterChance(0.25) {
             fuelLitres = max(fuelLitres, Double.random(in: 6...Self.tankLitres, using: &clusterRNG))
         }
+        unreadableFuel = Double.random(in: 0...1, using: &fuelRNG) < Self.unreadableFuelChance
+            ? Self.unreadableFuelBytes.randomElement(using: &fuelRNG)
+            : nil
     }
 
     private mutating func startingFuelLitres() -> Double {
@@ -304,20 +319,21 @@ struct MockRideSimulator {
             gear: gear,
             odometerTenthsKm: Int(odometerKm * 10),
             fuelBars: min(max(fuelBars, 1), Self.fuelBarCount),
+            unreadableFuel: unreadableFuel,
             topSpeedKmh: topSpeedKmh,
             averageSpeedKmh: Int(averageSpeed.rounded()),
             warningCode: warningCode
         )
     }
 
-    private mutating func makeStatus() -> BikeStatus {
+    private mutating func makeStatus(at date: Date) -> BikeStatus {
         switch phase {
         case .ignitionOff:
             .disconnected
         case .connecting:
             BikeStatus(connection: .connecting)
         default:
-            BikeStatus(connection: .connected, telemetry: pipeline.decode(clusterReading))
+            BikeStatus(connection: .connected, telemetry: pipeline.decode(clusterReading, at: date))
         }
     }
 

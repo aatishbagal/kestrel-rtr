@@ -1,15 +1,21 @@
+import Foundation
 import Testing
 import BikeProtocol
 @testable import BikeKit
 
 private let tick = 0.25
 private let seeds: [UInt64] = Array(1...25)
+private let startTime = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
+private func time(ofTick index: Int) -> Date {
+    startTime.addingTimeInterval(Double(index + 1) * tick)
+}
 
 private func simulate(seed: UInt64, minutes: Double) -> [BikeStatus] {
     var simulator = MockRideSimulator(seed: seed)
     var history = [simulator.status]
-    for _ in 0..<Int(minutes * 60 / tick) {
-        simulator.advance(by: tick)
+    for index in 0..<Int(minutes * 60 / tick) {
+        simulator.advance(by: tick, at: time(ofTick: index))
         history.append(simulator.status)
     }
     return history
@@ -18,8 +24,8 @@ private func simulate(seed: UInt64, minutes: Double) -> [BikeStatus] {
 private func simulateReadings(seed: UInt64, minutes: Double) -> [(status: BikeStatus, reading: MockClusterReading)] {
     var simulator = MockRideSimulator(seed: seed)
     var history: [(status: BikeStatus, reading: MockClusterReading)] = []
-    for _ in 0..<Int(minutes * 60 / tick) {
-        simulator.advance(by: tick)
+    for index in 0..<Int(minutes * 60 / tick) {
+        simulator.advance(by: tick, at: time(ofTick: index))
         history.append((simulator.status, simulator.clusterReading))
     }
     return history
@@ -135,9 +141,10 @@ private func connectionChanges(in history: [BikeStatus]) -> [BikeConnectionState
 @Suite struct MockClusterDataTests {
     @Test(arguments: seeds)
     func connectedTelemetryCarriesTheSnapshotFieldsAndNoRange(seed: UInt64) {
-        for telemetry in simulate(seed: seed, minutes: 15).compactMap(\.telemetry) {
+        for (status, reading) in simulateReadings(seed: seed, minutes: 15) {
+            guard let telemetry = status.telemetry else { continue }
             #expect(telemetry.odometerKm != nil)
-            #expect(telemetry.fuelBars != nil)
+            #expect((telemetry.fuelBars == nil) == (reading.unreadableFuel != nil))
             #expect(telemetry.distanceToEmptyKm == nil)
             #expect(telemetry.topSpeedKmh != nil)
             #expect(telemetry.warningCode != nil)
@@ -147,7 +154,7 @@ private func connectionChanges(in history: [BikeStatus]) -> [BikeConnectionState
     @Test(arguments: seeds)
     func clusterFieldsStayWithinRealisticBounds(seed: UInt64) {
         for telemetry in simulate(seed: seed, minutes: 15).compactMap(\.telemetry) {
-            #expect(BikeTelemetry.fuelBarRange.contains(telemetry.fuelBars ?? -1))
+            #expect(telemetry.fuelBars.map(BikeTelemetry.fuelBarRange.contains) ?? true)
             #expect((0...Int(MockRideSimulator.maxSpeedKmh)).contains(telemetry.topSpeedKmh ?? -1))
             if let average = telemetry.averageSpeedKmh {
                 #expect((0...(telemetry.topSpeedKmh ?? 0)).contains(average))
@@ -294,45 +301,45 @@ private func connectionChanges(in history: [BikeStatus]) -> [BikeConnectionState
     @Test(arguments: Array<UInt64>(1...40))
     func decodesThroughAwkwardChunks(seed: UInt64) {
         var pipeline = MockN112Pipeline(seed: seed)
-        let telemetry = pipeline.decode(reading(speed: 42))
+        let telemetry = pipeline.decode(reading(speed: 42), at: startTime)
         #expect(telemetry == BikeTelemetry(
-            speedKmh: 42, rpm: 6_150, gear: nil, odometerKm: 12_345.6, fuelBars: 5,
+            speedKmh: 42, rpm: 6_150, gear: nil, odometerKm: 12_345.6, fuelBars: 5, fuelReadAt: startTime,
             topSpeedKmh: 104, averageSpeedKmh: 37, warningCode: 2
         ))
     }
 
     @Test func holdsSpeedThroughANoReading() {
         var pipeline = MockN112Pipeline(seed: 1)
-        _ = pipeline.decode(reading(speed: 58))
-        #expect(pipeline.decode(reading(speed: 61, missing: true))?.speedKmh == 58)
-        #expect(pipeline.decode(reading(speed: 61))?.speedKmh == 61)
+        _ = pipeline.decode(reading(speed: 58), at: startTime)
+        #expect(pipeline.decode(reading(speed: 61, missing: true), at: startTime)?.speedKmh == 58)
+        #expect(pipeline.decode(reading(speed: 61), at: startTime)?.speedKmh == 61)
     }
 
     @Test func gearIsUnknownUntilItChangesThenDecodes() {
         var pipeline = MockN112Pipeline(seed: 1)
-        #expect(pipeline.decode(reading(speed: 0, gear: 0))?.gear == nil)
-        #expect(pipeline.decode(reading(speed: 0, gear: 0))?.gear == nil)
-        #expect(pipeline.decode(reading(speed: 0, gear: 1))?.gear == .engaged(1))
-        #expect(pipeline.decode(reading(speed: 0, gear: 1))?.gear == .engaged(1))
-        #expect(pipeline.decode(reading(speed: 0, gear: 0))?.gear == .neutral)
+        #expect(pipeline.decode(reading(speed: 0, gear: 0), at: startTime)?.gear == nil)
+        #expect(pipeline.decode(reading(speed: 0, gear: 0), at: startTime)?.gear == nil)
+        #expect(pipeline.decode(reading(speed: 0, gear: 1), at: startTime)?.gear == .engaged(1))
+        #expect(pipeline.decode(reading(speed: 0, gear: 1), at: startTime)?.gear == .engaged(1))
+        #expect(pipeline.decode(reading(speed: 0, gear: 0), at: startTime)?.gear == .neutral)
     }
 
     @Test func snapshotIsSentOncePerConnection() {
         var pipeline = MockN112Pipeline(seed: 1)
-        _ = pipeline.decode(reading(speed: 0))
+        _ = pipeline.decode(reading(speed: 0), at: startTime)
         #expect(pipeline.lastChunks.flatMap { $0 }.first == N112Tag.tlTr.rawValue)
-        _ = pipeline.decode(reading(speed: 0))
+        _ = pipeline.decode(reading(speed: 0), at: startTime)
         #expect(pipeline.lastChunks.flatMap { $0 }.first == N112Tag.speed.rawValue)
         pipeline.reset()
-        _ = pipeline.decode(reading(speed: 0))
+        _ = pipeline.decode(reading(speed: 0), at: startTime)
         #expect(pipeline.lastChunks.flatMap { $0 }.first == N112Tag.tlTr.rawValue)
     }
 
     @Test func resetForgetsTheLastSpeed() {
         var pipeline = MockN112Pipeline(seed: 1)
-        _ = pipeline.decode(reading(speed: 58))
+        _ = pipeline.decode(reading(speed: 58), at: startTime)
         pipeline.reset()
-        #expect(pipeline.decode(reading(speed: 61, missing: true)) == nil)
+        #expect(pipeline.decode(reading(speed: 61, missing: true), at: startTime) == nil)
     }
 }
 

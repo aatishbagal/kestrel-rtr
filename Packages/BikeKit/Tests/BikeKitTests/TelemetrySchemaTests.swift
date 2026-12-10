@@ -8,11 +8,19 @@ private let snapshot: [UInt8] = [0x54, 0x00, 0x4F, 0x00, 0x30, 0x39, 0x00, 0x46,
 private let syntheticUniqueID: [UInt8] = [0x55, 0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6, 0x17, 0x28]
 private let identifyingBytes = Array(syntheticUniqueID.dropFirst())
 
+private let readTime = Date(timeIntervalSinceReferenceDate: 800_000_000)
+
 private func accumulate(_ chunks: [[UInt8]]) -> BikeTelemetry? {
+    accumulate(chunks.enumerated().map { (readTime.addingTimeInterval(Double($0.offset)), $0.element) })
+}
+
+private func accumulate(_ timedChunks: [(Date, [UInt8])]) -> BikeTelemetry? {
     var parser = N112StreamParser()
     var accumulator = N112TelemetryAccumulator()
-    for event in chunks.flatMap({ parser.consume($0) }) {
-        accumulator.apply(event)
+    for (date, chunk) in timedChunks {
+        for event in parser.consume(chunk) {
+            accumulator.apply(event, at: date)
+        }
     }
     return accumulator.telemetry
 }

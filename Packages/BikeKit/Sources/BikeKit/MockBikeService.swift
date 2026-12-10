@@ -9,15 +9,17 @@ public final class MockBikeService: BikeTrafficLogging {
 
     private var simulator: MockRideSimulator
     private let tickInterval: Duration
+    private let clock: BikeClock
     private var simulationTask: Task<Void, Never>?
     private var continuations: [UUID: AsyncStream<BikeStatus>.Continuation] = [:]
     private let trafficBroadcaster = TrafficBroadcaster()
     private var secondsSinceTraffic = 0.0
 
-    public init(seed: UInt64 = .random(in: .min ... .max), tickInterval: Duration = .milliseconds(250)) {
+    public init(seed: UInt64 = .random(in: .min ... .max), tickInterval: Duration = .milliseconds(250), clock: BikeClock = .system) {
         simulator = MockRideSimulator(seed: seed)
         status = simulator.status
         self.tickInterval = tickInterval
+        self.clock = clock
     }
 
     public convenience init(status: BikeStatus) {
@@ -75,9 +77,13 @@ public final class MockBikeService: BikeTrafficLogging {
     func tick() {
         guard !isOverridden else { return }
         let seconds = tickInterval / .seconds(1)
-        simulator.advance(by: seconds)
+        let now = clock.now()
+        simulator.advance(by: seconds, at: now)
         publish(simulator.status)
         logTraffic(after: seconds)
+        for bytes in simulator.lastFuelAnomalies {
+            trafficBroadcaster.send(BikeTrafficEntry(date: now, direction: .event, bytes: bytes, note: N112TelemetryAccumulator.fuelAnomalyNote, origin: .mock))
+        }
     }
 
     // One tick's chunks about once a second, so the log shows records split across notifications
@@ -87,7 +93,7 @@ public final class MockBikeService: BikeTrafficLogging {
         let chunks = simulator.lastChunks
         guard secondsSinceTraffic >= Self.trafficInterval, !chunks.isEmpty else { return }
         secondsSinceTraffic = 0
-        let now = Date.now
+        let now = clock.now()
         for chunk in chunks {
             trafficBroadcaster.send(BikeTrafficEntry(date: now, direction: .received, bytes: chunk, note: "Synthetic 5501 notification, \(chunk.count) bytes", origin: .mock))
         }

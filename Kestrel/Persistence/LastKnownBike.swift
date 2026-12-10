@@ -7,6 +7,8 @@ nonisolated struct LastKnownBike: Codable, Hashable, Sendable {
     var odometerKm: Double?
     // Bars on the cluster's fuel gauge, 1 to BikeTelemetry.fuelBarCount.
     var fuelBars: Int?
+    // Optional so values stored before it existed still decode.
+    var fuelReadAt: Date?
     var topSpeedKmh: Int?
     var averageSpeedKmh: Int?
     var seenAt: Date
@@ -19,6 +21,7 @@ nonisolated struct LastKnownBike: Codable, Hashable, Sendable {
         LastKnownBike(
             odometerKm: telemetry.odometerKm ?? odometerKm,
             fuelBars: telemetry.fuelBars ?? fuelBars,
+            fuelReadAt: telemetry.fuelBars == nil ? fuelReadAt : telemetry.fuelReadAt,
             topSpeedKmh: telemetry.topSpeedKmh ?? topSpeedKmh,
             averageSpeedKmh: telemetry.averageSpeedKmh ?? averageSpeedKmh,
             seenAt: date

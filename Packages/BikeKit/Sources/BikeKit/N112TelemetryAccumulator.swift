@@ -1,4 +1,5 @@
 import BikeProtocol
+import Foundation
 
 // Folds decoded N112 records into the latest BikeTelemetry. Telemetry exists once speed and RPM have
 // arrived. Gear and the values the bike sends once or rarely stay as last sent until a new record
@@ -9,12 +10,15 @@ struct N112TelemetryAccumulator {
     private var gear: Int?
     private var odometerKm: Double?
     private var fuelBars: Int?
+    private var fuelReadAt: Date?
     private var distanceToEmptyKm: Int?
     private var topSpeedKmh: Int?
     private var averageSpeedKmh: Int?
     private var warningCode: Int?
 
-    mutating func apply(_ event: N112ParseEvent) {
+    static let fuelAnomalyNote = "Fuel anomaly: raw value outside 1 to \(BikeTelemetry.fuelBarCount) bars, shown as unknown"
+
+    mutating func apply(_ event: N112ParseEvent, at date: Date) {
         guard case .record(let record) = event else { return }
         switch record {
         case .speed(let speed):
@@ -30,6 +34,7 @@ struct N112TelemetryAccumulator {
             odometerKm = odometer.kilometres()
         case .fuel(let rawBars):
             fuelBars = Self.fuelBars(rawBars)
+            fuelReadAt = fuelBars == nil ? nil : date
         case .distanceToEmpty(let km):
             distanceToEmptyKm = km
         case .topSpeed(let kmh, _):
@@ -56,6 +61,7 @@ struct N112TelemetryAccumulator {
             gear: gear.map { $0 == N112Record.neutralGear ? .neutral : .engaged($0) },
             odometerKm: odometerKm,
             fuelBars: fuelBars,
+            fuelReadAt: fuelReadAt,
             distanceToEmptyKm: distanceToEmptyKm,
             topSpeedKmh: topSpeedKmh,
             averageSpeedKmh: averageSpeedKmh,

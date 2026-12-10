@@ -586,7 +586,7 @@ public final class BLEBikeService: BikeTrafficLogging {
         log(.received, "5501 notification, \(chunk.count) bytes\(windowNote)\(maskNote)", bytes: masked, maskedOffsets: maskedOffsets)
         updateOpenSession { $0.record(BikeTrialChunk(bytes: masked, receivedAt: now, window: window?.id, isIdentifying: false, maskedOffsets: maskedOffsets)) }
         for event in events {
-            accumulator.apply(event)
+            accumulator.apply(event, at: now)
             switch event {
             case .unparsed(let bytes):
                 unparsed.append(UnparsedRun(id: nextUnparsedID, bytes: bytes, receivedAt: now))
@@ -605,7 +605,7 @@ public final class BLEBikeService: BikeTrafficLogging {
                 case .raw(let tag, _):
                     log(.event, "Raw record \(N112Record.tagHex(tag))", bytes: bytes, maskedOffsets: recordMask)
                 case .fuel(let raw) where N112TelemetryAccumulator.fuelBars(raw) == nil:
-                    log(.event, "Fuel anomaly: raw value outside 1 to \(BikeTelemetry.fuelBarCount) bars, shown as unknown", bytes: bytes)
+                    log(.event, N112TelemetryAccumulator.fuelAnomalyNote, bytes: bytes)
                 default:
                     break
                 }

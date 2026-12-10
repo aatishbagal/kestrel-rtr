@@ -434,7 +434,11 @@ final class Harness {
         collector.cancel()
         let logged = await collector.value
         #expect(!logged.isEmpty)
-        #expect(logged.allSatisfy { $0.origin == .mock && $0.direction == .received && ($0.bytes?.count ?? 0) <= MockN112Pipeline.maxChunkLength })
+        let received = logged.filter { $0.direction == .received }
+        #expect(!received.isEmpty)
+        #expect(logged.allSatisfy { $0.origin == .mock })
+        #expect(received.allSatisfy { ($0.bytes?.count ?? 0) <= MockN112Pipeline.maxChunkLength })
+        #expect(logged.filter { $0.direction != .received }.allSatisfy { $0.direction == .event && $0.note == N112TelemetryAccumulator.fuelAnomalyNote })
     }
 }
 
