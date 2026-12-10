@@ -47,6 +47,8 @@ struct DeveloperView: View {
                 .kestrelListRow()
             if let bikeService {
                 RealBikeSection(bike: bikeService.real)
+                PhoneStatusTestBlock(bikeService: bikeService)
+                    .kestrelListRow()
             }
             simulatorRow
                 .kestrelListRow()

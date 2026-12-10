@@ -8,15 +8,23 @@ typealias KestrelBikeService = BikeServiceSelector<MockBikeService, BLEBikeServi
 
 extension KestrelBikeService {
     static func make(source: BikeSource) -> KestrelBikeService {
-        KestrelBikeService(
-            mock: MockBikeService(),
+        let phoneStatusSettings = ClusterPhoneStatusSettings(
+            signalBarsKey: SettingsKeys.clusterSignalBars,
+            networkTypeKey: SettingsKeys.clusterNetworkType,
+            fiveGPolicyKey: SettingsKeys.clusterFiveGPolicy
+        )
+        let phoneNetwork = CoreTelephonyNetworkReader()
+        return KestrelBikeService(
+            mock: MockBikeService(phoneStatusSettings: phoneStatusSettings, phoneNetwork: phoneNetwork),
             real: BLEBikeService(
                 transport: CoreBluetoothTransport(restorationIdentifier: CoreBluetoothTransport.restorationIdentifier),
                 rememberedPeripheralKey: SettingsKeys.realBikePeripheral,
                 openingSequenceSettings: OpeningSequenceSettings(
                     runsAfterConnectingKey: SettingsKeys.runsOpeningSequence,
                     gapKey: SettingsKeys.openingSequenceGap
-                )
+                ),
+                phoneStatusSettings: phoneStatusSettings,
+                phoneNetwork: phoneNetwork
             ),
             source: source
         )

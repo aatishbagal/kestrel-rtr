@@ -224,6 +224,7 @@ private final class RecordingTransport: BikeTransport {
         START  57 11
         H  48 07 25 01, for 19:37
 
+        X values: signal 0, battery 4, class 0 (signal: setting Off; battery: fixed; class: setting Off).
         250 ms between records. M is not sent.
         """)
     }

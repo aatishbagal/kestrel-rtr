@@ -70,6 +70,41 @@ nonisolated struct CaptureExport: Transferable {
                 let connectionMessageOnCluster: BikeTrialAnswer
                 let greetingOnCluster: BikeTrialAnswer
                 let batteryIndicatorOnCluster: BikeTrialAnswer
+                // Prompt 3.8, additive.
+                var bluetoothIconSeenAfter: BluetoothIconMoment? = nil
+            }
+
+            // Prompt 3.8: the X values one send carried, and where they came from. Only the class is kept from the
+            // phone's network, never the technology or the carrier.
+            struct PhoneStatusValues: Codable, Equatable {
+                let hex: String
+                let signal: Int
+                let battery: Int
+                let networkClass: UInt8
+                let signalSource: ResolvedPhoneStatus.Source
+                let networkClassSource: ResolvedPhoneStatus.Source
+                let signalBarsSetting: ClusterSignalBarsSetting
+                let networkTypeSetting: ClusterNetworkTypeSetting
+                let fiveGPolicy: FiveGNetworkPolicy
+            }
+
+            struct PhoneStatusNotes: Codable, Equatable {
+                let dashShowsSignalBars: ClusterSignalBarsSighting
+                let dashShowsNetworkType: ClusterNetworkTypeSighting
+                let bluetoothIconSeenAfter: BluetoothIconMoment
+            }
+
+            // One tap of the Developer screen's phone status test.
+            struct PhoneStatusTest: Codable, Equatable {
+                let test: Int
+                let time: Date
+                let hex: String
+                let signal: Int
+                let battery: Int
+                let networkClass: UInt8
+                let sent: Bool
+                let outcome: String
+                let ownerNotes: PhoneStatusNotes
             }
 
             // Present only for a connection in which a rider name was sent from Settings. Never holds the name.
@@ -99,6 +134,8 @@ nonisolated struct CaptureExport: Transferable {
                     let greetingWithoutM: BikeTrialAnswer
                     let bluetoothIconOnCluster: Sighting
                     let batteryIndicatorOnCluster: Sighting
+                    // Prompt 3.8, additive.
+                    var phoneStatus: PhoneStatusNotes? = nil
                 }
 
                 let trigger: OpeningSequenceTrigger
@@ -108,6 +145,8 @@ nonisolated struct CaptureExport: Transferable {
                 let result: String
                 let sends: [Send]
                 let ownerNotes: OwnerNotes
+                // Prompt 3.8, additive: the values the three X writes carried.
+                var phoneStatus: PhoneStatusValues? = nil
             }
 
             struct StreamHealth: Codable, Equatable {
@@ -153,6 +192,8 @@ nonisolated struct CaptureExport: Transferable {
             let openingSequence: OpeningSequence?
             let streamHealth: StreamHealth?
             var riderNameNotes: RiderNameNotes? = nil
+            // Prompt 3.8, additive. Present only for a connection with a Developer phone status test.
+            var phoneStatusTests: [PhoneStatusTest]? = nil
         }
 
         struct ConnectionManager: Codable, Equatable {
@@ -352,7 +393,8 @@ nonisolated struct CaptureExport: Transferable {
                     telemetryStarted: observation.telemetryStarted,
                     connectionMessageOnCluster: observation.connectionMessage,
                     greetingOnCluster: observation.greeting,
-                    batteryIndicatorOnCluster: observation.batteryIndicator
+                    batteryIndicatorOnCluster: observation.batteryIndicator,
+                    bluetoothIconSeenAfter: observation.bluetoothIconSeenAfter ?? .unknown
                 )
             },
             stoppedBecause: session.haltReason,
@@ -360,7 +402,20 @@ nonisolated struct CaptureExport: Transferable {
             runOpeningSequenceAfterConnecting: session.runsOpeningSequenceAfterConnecting,
             openingSequence: session.openingSequence.map { exported($0, in: session) },
             streamHealth: session.streamHealth.map(exported),
-            riderNameNotes: session.riderNameObservation.map { .init(greetingAfterM: $0.greetingAfterM, greetingMatchesName: $0.greetingMatchesName) }
+            riderNameNotes: session.riderNameObservation.map { .init(greetingAfterM: $0.greetingAfterM, greetingMatchesName: $0.greetingMatchesName) },
+            phoneStatusTests: session.phoneStatusTests.isEmpty ? nil : session.phoneStatusTests.map { test in
+                .init(
+                    test: test.id,
+                    time: test.date,
+                    hex: test.hex,
+                    signal: test.status.signal,
+                    battery: test.status.battery,
+                    networkClass: test.status.networkClass.rawValue,
+                    sent: test.accepted,
+                    outcome: test.outcome,
+                    ownerNotes: .init(test.observation)
+                )
+            }
         )
     }
 
@@ -390,8 +445,10 @@ nonisolated struct CaptureExport: Transferable {
                 greetingShows: notes.greetingContent,
                 greetingWithoutM: notes.greetingWithoutM,
                 bluetoothIconOnCluster: .init(notes.bluetoothIcon),
-                batteryIndicatorOnCluster: .init(notes.batteryIndicator)
-            )
+                batteryIndicatorOnCluster: .init(notes.batteryIndicator),
+                phoneStatus: .init(notes.phoneStatus ?? PhoneStatusObservation())
+            ),
+            phoneStatus: run.phoneStatus.map(Document.WriteTrialSession.PhoneStatusValues.init)
         )
     }
 
@@ -452,5 +509,31 @@ nonisolated struct CaptureExport: Transferable {
 nonisolated extension CaptureExport.Document.WriteTrialSession.OpeningSequence.Sighting {
     init(_ sighting: OpeningSequenceSighting) {
         self.init(seen: sighting.answer, timing: sighting.timing)
+    }
+}
+
+nonisolated extension CaptureExport.Document.WriteTrialSession.PhoneStatusNotes {
+    init(_ observation: PhoneStatusObservation) {
+        self.init(
+            dashShowsSignalBars: observation.signalBars,
+            dashShowsNetworkType: observation.networkType,
+            bluetoothIconSeenAfter: observation.bluetoothIconSeenAfter
+        )
+    }
+}
+
+nonisolated extension CaptureExport.Document.WriteTrialSession.PhoneStatusValues {
+    init(_ resolved: ResolvedPhoneStatus) {
+        self.init(
+            hex: Packet.hex(resolved.status.bytes),
+            signal: resolved.status.signal,
+            battery: resolved.status.battery,
+            networkClass: resolved.status.networkClass.rawValue,
+            signalSource: resolved.signalSource,
+            networkClassSource: resolved.networkClassSource,
+            signalBarsSetting: resolved.signalBars,
+            networkTypeSetting: resolved.networkType,
+            fiveGPolicy: resolved.fiveGPolicy
+        )
     }
 }

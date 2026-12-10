@@ -38,6 +38,7 @@ struct SettingsView: View {
                         .accessibilityAddTraits(.isHeader)
                     bike
                     ClusterGreetingSection()
+                    ClusterPhoneStatusSection()
                     rides
                     navigation
                     general

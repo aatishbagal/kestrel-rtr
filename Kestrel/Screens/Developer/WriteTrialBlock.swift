@@ -114,7 +114,7 @@ struct WriteTrialResults: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     static func hasNotes(_ session: BikeWriteTrialSession) -> Bool {
-        hasSequenceNotes(session) || !session.manualStepsSent.isEmpty || session.riderNameObservation != nil
+        hasSequenceNotes(session) || !session.manualStepsSent.isEmpty || session.riderNameObservation != nil || !session.phoneStatusTests.isEmpty
     }
 
     private static func hasSequenceNotes(_ session: BikeWriteTrialSession) -> Bool {
@@ -174,9 +174,44 @@ struct WriteTrialResults: View {
             answerRow("Connection message on cluster", step: step, session: session, answer: \.connectionMessage)
             answerRow("Greeting on cluster", step: step, session: session, answer: \.greeting)
             answerRow("Battery indicator on cluster", step: step, session: session, answer: \.batteryIndicator)
+            picker("Bluetooth icon seen after", selection: stepBinding(\.bluetoothIconMoment, step: step, in: session), options: BluetoothIconMoment.allCases) { $0.title }
         }
         if let observation = session.riderNameObservation {
             riderNameNotes(observation, in: session)
+        }
+        ForEach(session.phoneStatusTests) { test in
+            phoneStatusTestNotes(test, in: session)
+        }
+    }
+
+    // After one tap of the Developer screen's phone status test.
+    @ViewBuilder
+    private func phoneStatusTestNotes(_ test: PhoneStatusTestSend, in session: BikeWriteTrialSession) -> some View {
+        Text("After phone status test \(test.id): \(test.hex)\(test.accepted ? "" : ", not sent")")
+            .font(.kestrelSecondaryLabel)
+            .foregroundStyle(Color.boneSecondary)
+            .padding(.top, 6)
+        phoneStatusRows(Binding {
+            test.observation
+        } set: { newValue in
+            bike.setPhoneStatusTestObservation(newValue, test: test.id, inSession: session.id)
+        })
+    }
+
+    @ViewBuilder
+    private func phoneStatusRows(_ observation: Binding<PhoneStatusObservation>) -> some View {
+        picker("Dash shows signal bars", selection: observation.signalBars, options: ClusterSignalBarsSighting.allCases) { $0.title }
+        picker("Dash shows network type", selection: observation.networkType, options: ClusterNetworkTypeSighting.allCases) { $0.title }
+        picker("Bluetooth icon seen after", selection: observation.bluetoothIconSeenAfter, options: BluetoothIconMoment.allCases) { $0.title }
+    }
+
+    private func stepBinding<Value>(_ path: WritableKeyPath<BikeTrialObservation, Value>, step: BikeWriteStep, in session: BikeWriteTrialSession) -> Binding<Value> {
+        Binding {
+            (session.observations[step] ?? BikeTrialObservation())[keyPath: path]
+        } set: { newValue in
+            var observation = session.observations[step] ?? BikeTrialObservation()
+            observation[keyPath: path] = newValue
+            bike.setObservation(observation, for: step, inSession: session.id)
         }
     }
 
@@ -215,6 +250,13 @@ struct WriteTrialResults: View {
         }
         sightingRows("Bluetooth icon on cluster", observation: observation, sighting: \.bluetoothIcon, in: session)
         sightingRows("Battery indicator on cluster", observation: observation, sighting: \.batteryIndicator, in: session)
+        if let values = session.openingSequence?.phoneStatus {
+            Text("X sent: \(Packet.hex(values.status.bytes))")
+                .font(.kestrelSecondaryLabel)
+                .foregroundStyle(Color.boneSecondary)
+                .padding(.top, 6)
+        }
+        phoneStatusRows(sequenceBinding(\.phoneStatusNotes, in: session))
     }
 
     @ViewBuilder
@@ -278,5 +320,20 @@ struct WriteTrialResults: View {
         .sensoryFeedback(trigger: selection.wrappedValue) { _, _ in
             isHapticsEnabled ? .selection : nil
         }
+    }
+}
+
+// Unknown when the owner has not answered, so the pickers always have a value.
+extension OpeningSequenceObservation {
+    var phoneStatusNotes: PhoneStatusObservation {
+        get { phoneStatus ?? PhoneStatusObservation() }
+        set { phoneStatus = newValue }
+    }
+}
+
+extension BikeTrialObservation {
+    var bluetoothIconMoment: BluetoothIconMoment {
+        get { bluetoothIconSeenAfter ?? .unknown }
+        set { bluetoothIconSeenAfter = newValue }
     }
 }

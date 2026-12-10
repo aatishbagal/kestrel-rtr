@@ -71,8 +71,9 @@ struct OpeningSequenceBlock: View {
                 return "\(step.step.code)  \(hex)"
             }
         }
+        let phoneStatus = "X values: \(plan.phoneStatus.logText)."
         let timing = "\(plan.gapMilliseconds) ms between records. M is not sent."
-        return "\(target)\n\n\(lines.joined(separator: "\n"))\n\n\(timing)"
+        return "\(target)\n\n\(lines.joined(separator: "\n"))\n\n\(phoneStatus)\n\(timing)"
     }
 }
 

@@ -20,6 +20,10 @@ enum SettingsKeys {
     // device's UserDefaults only: never in SwiftData or iCloud, logs or exports.
     static let riderName = "bike.clusterGreeting.riderName"
     static let riderNameLastSentAt = "bike.clusterGreeting.lastSentAt"
+    // Settings, Cluster phone status: what the opening sequence's X carries. Off and Off keep 58 00 04 00 00 00.
+    static let clusterSignalBars = "bike.clusterPhoneStatus.signalBars"
+    static let clusterNetworkType = "bike.clusterPhoneStatus.networkType"
+    static let clusterFiveGPolicy = "bike.clusterPhoneStatus.fiveGPolicy"
 }
 
 enum AppearancePreference: String, CaseIterable, Identifiable {
