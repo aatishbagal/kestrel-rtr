@@ -16,4 +16,7 @@
    <FileRef
       location = "group:Packages/RideActivity">
    </FileRef>
+   <FileRef
+      location = "group:Packages/WatchLink">
+   </FileRef>
 </Workspace>
