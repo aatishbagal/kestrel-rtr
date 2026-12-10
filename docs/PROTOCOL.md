@@ -1,6 +1,6 @@
 # Bike protocol: the 5500 / N112 family
 
-Working notes for the protocol the Apache RTR 200 4V cluster speaks. The first on-bike trial (Kestrel 0.12.1, build 16) settled part of it; the section "On-bike findings" below lists what that capture showed and how sure each item is. Everything else is still a working hypothesis until a capture or a bike trial confirms it.
+Working notes for the protocol the Apache RTR 200 4V cluster speaks. The first on-bike trial (Kestrel 0.12.1, build 16) and the automatic opening sequence trial (Kestrel 0.15.0, build 19) settled part of it; the section "On-bike findings" below lists what those captures showed and how sure each item is. Everything else is still a working hypothesis until a capture or a bike trial confirms it.
 
 How to read the tables:
 
@@ -14,7 +14,7 @@ The 20-byte `5B ... FF` frames with a checksum, modelled by `Packet` and `Cluste
 
 ## On-bike findings
 
-From the first successful write trial: one connection, the five trial steps sent by hand about 13 s apart, then about 80 s of stream with the engine started, first gear, a short roll and neutral. Confidence labels:
+From the first successful write trial (one connection, the five trial steps sent by hand about 13 s apart, then about 80 s of stream with the engine started, first gear, a short roll and neutral) and the automatic opening sequence trial (two connections, the sequence sent by Kestrel with 500 ms gaps, then 62 and 76 s of stream each, ended by switching the ignition off). Confidence labels:
 
 - **Fact**: shown directly by the captured bytes or timestamps.
 - **Confirmed**: matches what the owner read on the cluster, or what the owner did on the bike.
@@ -30,57 +30,69 @@ Every byte received split cleanly into the tags and lengths below (Fact). Length
 
 | Tag | Name | Length | Layout and scale | Rate seen | Confidence |
 | --- | --- | --- | --- | --- | --- |
-| `41` | speed | 3 | byte 1 km/h; byte 2 unit flag, always 0 (km) | every 300 ms, with `52` | plausible |
+| `41` | speed | 3 | byte 1 km/h; byte 2 unit flag, always 0 (km). No direction: pushing the bike backwards reads as a positive speed | every 300 ms, with `52` | plausible |
 | `52` | rpm | 3 | bytes 1-2 big-endian, 1:1 | every 300 ms, with `41` | plausible |
-| `50` | gear | 2 | byte 1; 0 = neutral | only when the gear changes | confirmed |
-| `4F` | odometer | 5 | bytes 1-3 big-endian, tenths of a km; byte 4 unit flag, always 0 (km) | once, in the snapshot after start | confirmed |
-| `46` | fuel | 2 | byte 1 = bars on the gauge, no offset; 1 to 8, 8 = full | once, in the snapshot | confirmed for full |
+| `50` | gear | 2 | byte 1; 0 = neutral | once in the snapshot after start, then on every change | confirmed |
+| `4F` | odometer | 5 | bytes 1-3 big-endian, tenths of a km; byte 4 unit flag, always 0 (km) | once per connection, in the snapshot after start | confirmed |
+| `46` | fuel | 2 | byte 1 = bars on the gauge, no offset; 1 to 8, 8 = full | once per connection, in the snapshot. Never resent, even when the dash's bars change during the connection | confirmed for full |
 | `49` | top speed | 3 | byte 1 km/h; byte 2 always 0 | once, in the snapshot | confirmed |
-| `5A` | average speed | 3 | byte 1 km/h; byte 2 unit flag, always 0. A per-ride figure | about every 1.1 s, only while moving | confirmed |
+| `5A` | average speed | 3 | byte 1 km/h; byte 2 unit flag, always 0. The current ride's average; an ignition off and on does not start a new ride | once in the snapshot after start, then about every 1.1 s while the average changes | confirmed |
 | `43` | distance to empty | 3 | bytes 1-2 big-endian | never | confirmed absent: the bike neither shows nor calculates range |
 | `45` | warning | 2 | byte 1 raw; alternates `00` and `02` about 4 times a second, engine on or off | about every 260 ms | unknown |
-| `56` | heartbeat | 2 | `56 02` only. Not the outbound `V` record, though both use 0x56 | about 10 times a second | plausible |
+| `56` | heartbeat | 2 | byte 1 raw: one value for a whole connection, `01` or `02` so far, different on different days. Not the AM/PM state. Hypothesis: the riding mode. Not the outbound `V` record, though both use 0x56 | about 10 times a second | unknown |
 | `54` | TL/TR | 2 | byte 1 raw | once, in the snapshot | unknown |
 | `44` | service reminder | 3 | bytes 1-2 raw | once, in the snapshot | unknown |
 | `53` | service due | 2 | byte 1 raw | once, in the snapshot | unknown |
 | `51` | best 0-60 | 3 | byte 1 raw (tenths of a second per the official app); byte 2 raw | once, just after the snapshot | unknown |
-| `57` | cluster event | 2 | byte 1 raw; two values seen within 0.25 s of start | twice, then never | unknown |
+| `57` | cluster event | 2 | byte 1 raw; values `F7`, `F0` and `30` seen | in the two chunks after start, and once alone about 6 s after start | unknown |
 | `55` | unique ID | 9 | 8 identifying bytes. Kestrel masks them before logging or exporting | once, just after the snapshot | unknown |
 | `42`, `59`, `4C`, `4A`, `4B` | location, handlebar button, lean, text J, text K | as in Inbound records | | never seen | unknown |
 
 - The fuel gauge shows 1 bar at its lowest and blinks that bar when fuel is very low (owner report). The raw values below full, and while the bar blinks, have not been captured. Kestrel treats 0 or anything above 8 as unknown and logs it as an anomaly.
 - Kestrel converts the odometer only when its unit flag is 0. Any other flag is kept raw, because no other flag has been seen.
 - The speed no-reading value `FF` was never seen; stationary speed is `00` (Fact).
-- No record was split across notifications in the capture (Fact). Kestrel's buffering of split records is tested with synthetic splits only.
+- No record changes with the side stand: raising or lowering it changed nothing in the stream (Fact, with the owner's report of when it moved).
+- Fuel is a value read at start. The dash showed one bar fewer with the bike upright than the bike had sent on the side stand at start, and no fuel record followed either change (owner report; no record, Fact).
+- No record was split across notifications in any capture (Fact). Kestrel's buffering of split records is tested with synthetic splits only.
 
 ### Stream shape
 
 - Fact: one notification every 75 ms (median). Every fourth carries `41` and `52`; the others carry `56`, often led by `45`, and occasionally by `5A` or `50`.
-- Fact: right after start, one notification carries a snapshot (`54`, `4F`, `46`, `44`, `53`, `45`, `49`), and the next carries `51`, `55`, `57` and 5 bytes the capture could not identify (see Open questions).
-- Fact: gear and average speed arrive only when they change, so gear can stay unknown for a long time after start. Kestrel publishes telemetry as soon as speed and RPM arrive and shows the gear as unknown until a gear record comes.
+- Fact: right after start, one notification carries a snapshot (`54`, `4F`, `46`, `44`, `53`, `45`, `49`), and the next carries `51`, `50`, `55`, `5A` and `57`.
+- Fact: gear and average speed arrive in that second chunk, so the gear is known about 0.2 s after start. After that, gear comes on every change and average speed while it changes. Kestrel publishes telemetry as soon as speed and RPM arrive.
 
 ### Opening sequence facts
 
-- Fact: nothing arrived on 5501 before `57 11` (START), including the 26.8 s after `V` and the 13.2 s after `X`.
-- Fact: START triggered the stream: the first notification came 97 ms after it.
+- Fact: nothing arrived on 5501 before `57 11` (START), including the 26.8 s after `V` and the 13.2 s after `X` in the manual trial.
+- Fact: START triggers the stream within about 0.1 s: the first notification came 97, 127 and 105 ms after it in three connections.
 - Fact: `V`, `X` (network class 0), `H` and `M` produced no change in the stream.
-- Fact: Kestrel sent no keep-alive, and the bike sent none either. The link stayed up for 116 s, 54 s of it after the last write.
+- Fact: gaps of 500 ms between records, with 200 ms between the three `X` repeats, started the stream in two connections out of two. Gaps of 250 ms and 100 ms are untested.
+- Fact: no keep-alive is needed for the longest link seen so far: 89 s from link up, 77 s of it after the last write. Kestrel sent none and the bike sent none.
 - Fact: no idle pattern was seen before START. The community `0F 5B 04` idle loop did not appear on this bike.
-- Owner report: a connection message, a greeting with a stored rider name, a Bluetooth icon and a battery indicator appeared on the cluster, at "the second or third step" (X or START) from memory. Which step caused each is not recorded.
-- Hypothesis: the greeting shows a name stored in the cluster from an earlier pairing; no received record carries text.
+- Fact: M is never part of Kestrel's automatic sequence.
+- Owner report: a connection message, a greeting, a Bluetooth icon and a battery indicator appear on the cluster during the sequence. Which step draws each is unknown: the automatic sequence sends every step within about 2 s.
+- Confirmed (owner): M is stored persistently in the cluster. The greeting showed the M text Kestrel had sent the day before, after an overnight gap and an ignition cycle, in a sequence with no M. Sending M again changes what the cluster greets with from then on.
+- Confirmed (owner): the greeting appears without M. Which step draws it is unknown.
+
+### Ignition off
+
+- Fact, with the owner's confirmation: when the ignition is switched off, the notifications stop in the middle of their normal 75 ms cadence, with no record announcing it, and the link ends with CBError 6 (connection timeout) about 2 s later (2.03 s both times).
+- Fact: after the ignition came back on, a connection to the bonded bike enabled notify in about 60 ms, with no pairing pop-up.
 
 ### Open questions
 
 | Question | How to settle it |
 | --- | --- |
-| Which step makes the connection message, greeting, Bluetooth icon and battery indicator appear | per-step owner notes in the next write trial |
-| What the 5 unidentified bytes after start are, and whether `55` is really 9 bytes | a capture with only the `55` bytes masked, not the whole notification |
-| The raw fuel value at each bar below full, and while the last bar blinks | the snapshot after start on later connections, over a tank |
-| What the warning byte means | whether any lamp blinks about twice a second while connected |
+| Which step makes the connection message, greeting, Bluetooth icon and battery indicator appear | the gap set to 1000 ms with the owner's notes, or the manual write trial |
+| Whether the heartbeat (`56`) is the riding mode | change the riding mode through every mode while connected, with an owner marker at each switch |
+| What `57` and the warning byte (`45`) mean | owner markers next to the bytes; no lamp is linked to them yet |
+| Whether any step but START is needed | a trial that leaves V, X or H out (needs the owner's approval of the order) |
+| Whether 250 ms or 100 ms gaps still start the stream and the cluster items | one connection each with the gap set, and the notes filled in |
+| The raw fuel value at each bar below full, and while the last bar blinks; whether `46` is ever resent | the snapshot at each connection over a tank, and a ride capture |
 | Whether the link or the stream ever stops without a keep-alive | stay connected 10 minutes or more with no writes |
-| Whether `5A`, `50` and `4F` ever repeat during a ride, and speed above walking pace | a ride capture |
-| What starts a new ride for the average speed | owner observation |
-| Whether the cluster takes the `H` time and the `M` rider name | owner observation |
+| Whether `5A`, `50` and `4F` repeat during a ride, and speed above walking pace | a ride capture |
+| Whether the cluster takes the `H` time | check the dash clock against the phone before and after connecting, with a marker |
+| How long typing the pairing number takes against the setup limit, and what iOS reports when the bike has dropped its bond | pair from Kestrel after removing the bike from the phone |
 
 ## Link
 
@@ -91,7 +103,8 @@ Every byte received split cleanly into the tags and lengths below (Fact). Length
 | Phone to bike | 5502, write without response | our nRF scan; the app's N112 writer passes write type 1 (no response) | properties seen in our scan; role unverified on the RTR 200 4V |
 | 5503 | indicate and write; not used by the app's N112 code. A community driver says it rejects data writes. **[community only for the rejection]** | our nRF scan; community hardware claim | properties seen in our scan; role unknown |
 | 5504 | read; not used by the app's N112 code | our nRF scan | properties seen in our scan; role unknown |
-| Bonding | none: the scan connected without pairing | our nRF scan | seen in our scan |
+| Bonding | passkey pairing, once per bond. Notify on 5501 works only on a paired link. iOS shows its pairing pop-up, the bike shows a number on its display, and the owner types it into the phone. The bond survives ignition cycles. A bare iOS connection (for example from the Bluetooth settings) shows nothing on the cluster: the cluster reacts only to an app enabling notify and sending the opening sequence. The earlier scan connected without pairing because it never enabled notify | on-bike trials, with the owner's report | confirmed on the RTR 200 4V |
+| First-connection delay | 7 to 10 s from discovery to notify enabled on the first connection after the bike was removed from the phone: this was the pairing pop-up. Later connections take about 60 ms | on-bike trials, with the owner's report | confirmed on the RTR 200 4V |
 | Handshake | none. The N112 sender and parser contain no challenge, key exchange or session setup | official app code | unverified on the RTR 200 4V |
 | Checksum | none. Records are written and parsed as they are | official app code | unverified on the RTR 200 4V |
 | Encryption | none in the N112 path. The app's AES and XOR code belongs to other families | official app code | unverified on the RTR 200 4V |
@@ -124,7 +137,7 @@ Sent on 5502 after notifications are enabled on 5501. The app waits about 100 ms
 | Item | Working value | Evidence | Status |
 | --- | --- | --- | --- |
 | Device name | `V` (0x56), up to 16 characters, `$` (0x24). An empty name becomes `APACHE` | official app code | unverified on the RTR 200 4V |
-| Rider name | `M` (0x4D), up to 16 characters, `$` | official app code | unverified on the RTR 200 4V |
+| Rider name | `M` (0x4D), up to 16 characters, `$`. The cluster stores the text persistently and greets the rider with it from then on | official app code; first on-bike trial, with the owner's report | stored and shown: confirmed on the RTR 200 4V |
 | Phone status | six bytes: `X` (0x58), signal bars, battery bars, missed calls, unread messages, network class | official app code | unverified on the RTR 200 4V |
 | Signal bars | the phone's signal level, 0 to 4 | official app code | unverified on the RTR 200 4V |
 | Battery bars | 0 to 5. Percent 0-9 gives 0, 10-19 gives 1, 20-39 gives 2, 40-59 gives 3, 60-79 gives 4, 80 and above gives 5 | official app code | unverified on the RTR 200 4V |
@@ -247,15 +260,15 @@ The bike trials (prompts 3.2 and 3.3) should then confirm:
 
 ## First connection trial
 
-Prompt 3.2, read-only: Kestrel connects, enables notify on 5501 and reads Device Information and 5504 once. It writes nothing. The owner fills these tables in after testing.
+Prompt 3.2, read-only: Kestrel connects, enables notify on 5501 and reads Device Information and 5504 once. It writes nothing. The owner fills these tables in after testing; the rows filled in below come from the on-bike captures.
 
-Date, bike state (ignition, engine) and iOS version:
+Date, bike state (ignition, engine) and iOS version: 2026-12-09, ignition on, engine off. iOS version not recorded.
 
 What arrived on 5501 without any write:
 
 | Time after notify | Bytes | Notes |
 | --- | --- | --- |
-| | | |
+| 0 to 58 s | none | nothing arrives on 5501 until START is written |
 
 Device information:
 
@@ -272,52 +285,52 @@ Idle pattern:
 
 | Pattern | Repeat interval | Changes with ignition or engine |
 | --- | --- | --- |
-| | | |
+| none | | the bike sends nothing before START |
 
 Notify behaviour:
 
 | Question | Observed |
 | --- | --- |
-| Notify on 5501 enabled without pairing | |
-| Time from connect to notify enabled | |
-| Disconnects without a write, and after how long | |
-| Anything iOS asked for (pairing, permission) | |
+| Notify on 5501 enabled without pairing | no: it needs passkey pairing, once per bond |
+| Time from connect to notify enabled | 7 to 10 s on the first connection after the bike was removed from the phone (the pairing pop-up), then about 60 ms |
+| Disconnects without a write, and after how long | two read-only connections ended with CBError 6 after 39 s and 58 s; whether the ignition was switched off was not recorded |
+| Anything iOS asked for (pairing, permission) | the iOS pairing pop-up, with a number shown on the bike's display, on the first connection after the bike was removed from the phone |
 
 ## Write trial
 
 Prompt 3.3: the first writes to the bike. Each step is sent by hand from the Developer screen after a confirmation that shows the bytes, to 5502 without response and nowhere else, followed by a 10 second listening window. The owner fills these tables in after testing.
 
-Date, bike state (ignition, engine), iOS version and network class byte used:
+Date, bike state (ignition, engine), iOS version and network class byte used: 2026-12-09, ignition on, engine started after the last step. iOS version not recorded. Network class 0.
 
 Send V (`56 4B 65 73 74 72 65 6C 24`, "Kestrel"):
 
 | Bytes sent | What came back on 5501 | Cluster behaviour |
 | --- | --- | --- |
-| | | |
+| `56 4B 65 73 74 72 65 6C 24` | nothing | no Bluetooth icon after V alone (owner note) |
 
 Send X, three times 200 ms apart (`58 00 04 00 00 00`, or `58 00 04 00 00 03` with network class 3):
 
 | Bytes sent | What came back on 5501 | Cluster behaviour |
 | --- | --- | --- |
-| | | |
+| `58 00 04 00 00 00` three times, 213 and 204 ms apart | nothing | the connection message, greeting, Bluetooth icon and battery indicator appeared after X or START (owner, from memory) |
 
 Send START (`57 11`):
 
 | Bytes sent | What came back on 5501 | Cluster behaviour |
 | --- | --- | --- |
-| | | |
+| `57 11` | the stream, 97 ms later: the snapshot, then a notification every 75 ms | see X |
 
 Send H (`48`, 12-hour hour, minute, PM flag, from the phone clock when the confirmation opens):
 
 | Bytes sent | What came back on 5501 | Cluster behaviour |
 | --- | --- | --- |
-| | | |
+| `48`, hour, minute, `01` (PM) | no change in the stream | whether the clock took it is not known |
 
 Send M (`4D 52 69 64 65 72 24`, "Rider"):
 
 | Bytes sent | What came back on 5501 | Cluster behaviour |
 | --- | --- | --- |
-| | | |
+| `4D 52 69 64 65 72 24` | no change in the stream | nothing seen at the time. The cluster stored the text: the next day's greeting showed it, with no M sent |
 
 ## Opening sequence (Kestrel, automatic)
 
@@ -332,52 +345,52 @@ Prompt 3.5: the already approved write-trial records, sent by Kestrel on its own
 | 5 | START | `57 11` | the gap |
 | 6 | H | `48`, 12-hour hour, minute, PM flag, from the phone clock | the gap |
 
-- The gap is 250 ms by default and can be set from 100 to 1000 ms in the Developer screen.
+- The gap is 500 ms by default, the value proven on the bike, and can be set from 100 to 1000 ms in the Developer screen. Shorter gaps are untested. A gap the owner set is kept.
 - It runs at most once per connection. A failed or refused write, a link drop, Disconnect, Stop or a source switch stops it, and nothing more is sent. Nothing is retried. On a manual Developer connection Kestrel does not reconnect; automatic connections are described under Connection manager.
-- M is not part of it. The cluster greeted the rider with a stored name that Kestrel never sent, and whether M changes that name is not known.
+- M is not part of it. The cluster stores the M text persistently and greets with it, so any M write needs the owner's approval of the exact text and is never automatic.
 - Which of these records the stream, the connection message, the Bluetooth icon and the battery indicator strictly need is not yet known. On the first trial, data started only after START.
 - After START, the Developer screen shows the time to the first record, records per second over the last 5 s, and a stall notice after 3 s without a record. A stall is only noted: nothing is resent.
 
-The owner fills these tables in after testing.
+The owner fills these tables in after testing; the rows below come from the first automatic trial.
 
-Date, bike state (ignition, engine), iOS version and gap used:
+Date, bike state (ignition, engine), iOS version and gap used: 2026-12-10, ignition on, engine started and stopped in the first of two connections. iOS version not recorded. Gap 500 ms, X repeats 200 ms.
 
-| Record | Sent at (s after notify) | What came back on 5501 |
+| Record | Sent at (s after notify, two connections) | What came back on 5501 |
 | --- | --- | --- |
-| V | | |
-| X 1 of 3 | | |
-| X 2 of 3 | | |
-| X 3 of 3 | | |
-| START | | |
-| H | | |
+| V | 0.535, 0.504 | nothing |
+| X 1 of 3 | 1.066, 1.033 | nothing |
+| X 2 of 3 | 1.280, 1.248 | nothing |
+| X 3 of 3 | 1.494, 1.462 | nothing |
+| START | 2.028, 1.996 | the stream, 127 and 105 ms later |
+| H | 2.553, 2.530 | no change in the stream |
 
 | Cluster | Seen | When, relative to START |
 | --- | --- | --- |
-| Connection message | | |
-| Greeting | | |
-| Greeting without M | | |
-| Bluetooth icon | | |
-| Battery indicator | | |
-| Clock matches the phone after H | | |
+| Connection message | yes | unknown |
+| Greeting | yes, with the M text stored from an earlier connection | unknown |
+| Greeting without M | yes | unknown |
+| Bluetooth icon | yes | unknown |
+| Battery indicator | yes | unknown |
+| Clock matches the phone after H | consistent, not proven: the dash may already have been right | |
 
 | Stream health | Value |
 | --- | --- |
-| START to first record | |
-| Records per second | |
-| Stalls | |
-| How the link ended at ignition off | |
+| START to first record | 127 and 105 ms |
+| Records per second | 20.4 to 21.6 |
+| Stalls | none |
+| How the link ended at ignition off | the stream stopped, then CBError 6 about 2.03 s later |
 
 ## Connection manager (Kestrel, automatic)
 
 Prompt 4.1: once a bike is paired, `BikeConnectionManager` (BikeKit) connects to it on its own. Everything it does goes through `BLEBikeService` and the same guarded write to 5502; there is no second central manager and no second write path.
 
-**Pairing.** Settings, My bike, Pair bike. Bluetooth permission is asked for only here. The scan has no service filter and keeps names starting with TVS (shown masked). The owner picks one; Kestrel connects, enables notify on 5501 and sends the opening sequence once, so the cluster reacts. Only when the sequence has gone out is the peripheral identifier stored, on this phone only (UserDefaults, never synced or exported), and the source set to Real bike. Re-pairing replaces it. Two TVS-named devices can be in range, so the bike is always found by its stored identifier, never by name.
+**Pairing.** Settings, My bike, Pair bike. Bluetooth permission is asked for only here. The scan has no service filter and keeps names starting with TVS (shown masked). The owner picks one; Kestrel connects, enables notify on 5501 and sends the opening sequence once, so the cluster reacts. On a new bond iOS shows its own passkey pop-up while notify is being enabled; Kestrel adds no pairing screen and only shows "Complete the pairing process" in the pairing sheet, Settings and Home, from the moment the app goes inactive during setup or 3 s after notify was requested without a confirmation, until notify is confirmed or setup ends. Only when the sequence has gone out is the peripheral identifier stored, on this phone only (UserDefaults, never synced or exported), and the source set to Real bike. Re-pairing replaces it. Two TVS-named devices can be in range, so the bike is always found by its stored identifier, never by name.
 
 **States**, exposed as one value: unpaired, demo data, connect automatically off, Bluetooth off, Bluetooth not allowed, Bluetooth unavailable, waiting for the bike, linking (pairing only: iOS reports nothing between a pending request and the link), discovering, enabling notify, starting the stream, connected with no data, live, bike off, failed (reason and step), paused by the owner.
 
 **The single pending request.** When the bike is paired, Connect automatically is on, the source is Real bike and Bluetooth is on, Kestrel asks iOS for the remembered peripheral and calls connect with no timeout. iOS completes it when the bike appears. There is never more than one outstanding, and Kestrel never scans for it.
 
-- On the link: discover services, then enable notify on 5501 within 20 s (the first connection after a launch took up to 10.5 s on the bike), then the opening sequence, once per connection, whatever the Developer toggle says. The Developer toggle still governs manual Developer connections only.
+- On the link: discover services, then enable notify on 5501 within 20 s of the link coming up. The limit becomes 60 s from link up once the app has been inactive during setup or the pairing line has been shown, and is always 60 s when pairing: the pairing pop-up took 9.5 s from link up on the bike. Past the limit setup stops with a plain message. A notify failure that iOS reports as insufficient authentication or encryption stops with "The bike needs to be paired. Enter the number shown on the bike's display when iOS asks." Neither is retried. Then the opening sequence, once per connection, whatever the Developer toggle says. The Developer toggle still governs manual Developer connections only.
 - Live when the first record arrives. No record within 5 s of START shows "connected, no data"; nothing is resent.
 - A stall (3 s without a record) is shown in the status text only.
 
@@ -396,9 +409,11 @@ Prompt 4.1: once a bike is paired, `BikeConnectionManager` (BikeKit) connects to
 
 Bluetooth never starts location updates. Ride recording, the parked spot and the Live Activity keep their own triggers on the connection state.
 
-**Logged and exported.** Every state change with its cause, each request issued or cancelled, restoration events and the sequence start go into the real bike's traffic log. The capture export has a `connectionManager` section with the state history and, per connection, the request, link, discovery, notify, START and first record times. No identifiers appear in either.
+**Logged and exported.** Every state change with its cause, each request issued or cancelled, restoration events, the sequence start, every scan stop with its reason, owner markers, and changes of the heartbeat, cluster event and gear values go into the real bike's traffic log. The capture export sorts the log by time and keeps the original order as a sequence number. Its `connectionManager` section has the state history and, per connection, manual ones included, the request, link, discovery, notify, START, first and last record times, the seconds connected and the seconds from the last record to the disconnect. No identifiers appear in either.
 
-**Not yet proven on the bike:** that ignition off ends the link with CBError 6 after the stream stops (the two CBError 6 endings captured so far were before START, with the ignition state unknown); how long iOS takes to complete the pending request after the ignition comes on; whether iOS relaunches Kestrel for the bike after it was suspended or ended by the system (a force-quit cancels the request); whether a restored link still streams; whether the link holds for 10 minutes or more without a keep-alive; and the battery cost of a pending request.
+**Proven on the bike:** ignition off ends the link with CBError 6 about 2 s after the stream stops (two connections, owner confirmed).
+
+**Not yet proven on the bike:** how long iOS takes to complete the pending request after the ignition comes on; whether iOS relaunches Kestrel for the bike after it was suspended or ended by the system (a force-quit cancels the request); whether a restored link still streams; whether the link holds for 10 minutes or more without a keep-alive; and the battery cost of a pending request.
 
 The owner fills these tables in after field testing.
 

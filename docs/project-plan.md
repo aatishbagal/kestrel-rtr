@@ -289,7 +289,7 @@ Recording starts from the bike, not a button; navigation only adds turn-by-turn 
 
 1. Welcome: one line on what the app does.
 2. Permissions, one screen each with the reason: Bluetooth, Location (Always), Notifications, Motion.
-3. Pair bike: "Turn the ignition on"; scan, show the found bike, connect, handshake. Clear error states (not found, handshake failed).
+3. Pair bike: "Turn the ignition on"; scan, show the found bike, connect. On a new bond iOS asks for the number shown on the bike's display in its own pop-up; the app adds no pairing screen. Clear error states (not found, pairing not completed).
 4. Bike photo: pick from Photos, background removed automatically; skippable.
 5. Done: lands on Home.
 
