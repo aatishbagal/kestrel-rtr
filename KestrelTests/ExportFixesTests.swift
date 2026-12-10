@@ -167,6 +167,15 @@ private let gatt = [
         #expect(BikeConnectionText.settings(.enablingNotify, isStalled: false).note == nil)
     }
 
+    // Choosing the real bike on a device without usable Bluetooth falls back to demo data; the note says why.
+    @Test func demoFallbackIsExplainedOnlyWhenBluetoothIsUnsupported() {
+        #expect(BikeConnectionText.demoFallbackNote(source: .mock, radio: .unsupported)?.contains("stays on demo data") == true)
+        #expect(BikeConnectionText.demoFallbackNote(source: .real, radio: .unsupported) == nil)
+        for radio: BikeRadioState? in [nil, .unknown, .poweredOn, .poweredOff, .unauthorized, .resetting] {
+            #expect(BikeConnectionText.demoFallbackNote(source: .mock, radio: radio) == nil)
+        }
+    }
+
     @Test func scenePhasesReachTheManagerAsActivity() {
         #expect(KestrelApp.activity(for: .active) == .active)
         #expect(KestrelApp.activity(for: .inactive) == .inactive)

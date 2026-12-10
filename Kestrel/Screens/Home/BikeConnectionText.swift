@@ -63,6 +63,14 @@ nonisolated enum BikeConnectionText {
         }
     }
 
+    // Why Kestrel is still on demo data after the owner chose the real bike: the connection manager switches
+    // back on its own when iOS reports no Bluetooth it can use (the Simulator always does). Without this
+    // note the switch just snaps back.
+    static func demoFallbackNote(source: BikeSource, radio: BikeRadioState?) -> String? {
+        guard source == .mock, radio == .unsupported else { return nil }
+        return "This device has no Bluetooth Kestrel can use, such as the Simulator, so Kestrel stays on demo data."
+    }
+
     static func settings(_ state: BikeConnectionManagerState?, isStalled: Bool, showsPairingPrompt: Bool = false) -> Settings {
         if showsPairingPrompt, state?.isConnecting == true {
             return Settings(status: "Connecting", note: BikeConnectionManager.pairingPromptText, isActive: false)

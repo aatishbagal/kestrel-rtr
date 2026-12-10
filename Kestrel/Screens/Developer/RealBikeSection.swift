@@ -25,6 +25,9 @@ struct RealBikeSection: View {
                 .font(.kestrelSecondaryLabel)
                 .foregroundStyle(Color.boneSecondary)
                 .padding(.bottom, 8)
+            if let fallback = BikeConnectionText.demoFallbackNote(source: source, radio: bike.radioState) {
+                note(fallback)
+            }
             if source == .real {
                 realControls
             }

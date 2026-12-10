@@ -18,6 +18,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKeys.connectsAutomatically) private var connectsAutomatically = true
 
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
+    @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
 
     @State private var isConfirmingForget = false
     @State private var isPairing = false
@@ -95,6 +96,12 @@ struct SettingsView: View {
             }
             .disabled(connection == nil)
             SettingsToggle("Use demo data", isOn: usesDemoData)
+            if let note = BikeConnectionText.demoFallbackNote(source: bikeSource, radio: bikeService?.real.radioState) {
+                Text(note)
+                    .font(.kestrelSecondaryLabel)
+                    .foregroundStyle(Color.boneSecondary)
+                    .padding(.vertical, 6)
+            }
             if isBikePaired {
                 ActionRow("Forget bike") {
                     isConfirmingForget = true
