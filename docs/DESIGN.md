@@ -41,7 +41,7 @@ Define each as a colour asset in `Assets.xcassets` and use it by name. Never har
 ### Rules
 
 - **Text is always Bone** on dark surfaces and **Ink** on Bone boxes. Never pure white, never red, never grey hex values.
-- **Red is only a glow.** No red text, icons, buttons, borders, chart lines, badges or map pins. The exceptions are the tachometer's red redline bars on the ride screen (see 10, Gauges) and the red beak of the Kestrel mark (see 5).
+- **Red is only a glow.** No red text, icons, buttons, borders, chart lines, badges or map pins. The exceptions are the tachometer's red redline bars and the fuel gauge's lowest bar when it is the only one lit (see 10, Gauges), and the red beak of the Kestrel mark (see 5).
 - **At most two glowing boxes per screen.** The glow marks what matters most on that screen (live speed, top speed, sorties, the bike itself). The one exception is the Rides list, where every sortie row glows (from the leading edge) to set sorties apart from auto-detected rides.
 - System-drawn parts (toggle knobs, keyboard, alerts, share sheet, the blue user-location dot on maps) stay as iOS draws them. Don't fight them.
 - Toggles use the system default tint.
@@ -296,7 +296,15 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
   - **Redline:** the bars from 9,000 to 12,000 rpm are themselves red, with no separate marker line. Lit redline bars are `KestrelRed`, rising from 75% to full opacity towards 12,000. Unlit redline bars keep a faint `KestrelRed` fade (15% to 40%) over `BoxRaised`, so the redline zone stays visible below it.
   - **Labels:** SF Pro caption labels every 2,000 rpm (0 to 12, in thousands) in BoneTertiary, kept inside the box edges.
 - **RPM box:** a plain wide stat box with the number and the title "RPM", with no gauge.
-- The tachometer, the slide-to-confirm control and the end-ride confirmation panel are the only hand-built controls. Everything else stays native.
+- **Fuel gauge** (`FuelGauge`): drawn like the bike's own fuel gauge and built the same way as the tachometer.
+  - **Segments:** eight equal, straight segments in one row with square corners, one per bar the bike reports, lit from the left. Unlit segments are `BoxRaised`; lit segments are Bone, revealed by a mask as on the tachometer. Rows are 8 pt tall in the compact form (Home's bike box) and 12 pt in the regular form (ride screen), with 3 pt between segments, all scaling with Dynamic Type. No glow on the gauge.
+  - **Lowest bar:** when only the first segment is lit, it is `KestrelRed` instead of Bone, like a lit tachometer redline bar. It does not blink or animate.
+  - **Labels:** a `fuelpump` SF Symbol in Bone at the left of the row. Under the row, SF Pro caption labels E at the left end and F at the right end in BoneTertiary, with a small BoneTertiary tick under the middle. At large text sizes the labels wrap below rather than shrink or truncate.
+  - **Text size:** the gauge scales with Dynamic Type up to the largest standard size and stops growing there, so at accessibility sizes it keeps its largest standard size inside Home's bike box.
+  - **Unknown:** all segments unlit and "—" in place of the caption; never shown as empty.
+  - **Freshness caption:** the bike sends its fuel level once per connection, right after start, so the gauge never presents it as live. A BoneSecondary caption sits under the gauge: "Read at start" while connected, or "As of 2 hr ago" (Home's relative time) when showing last-known values. Unknown fuel has no caption.
+  - **Motion:** a cross-fade when the count changes, none with Reduce Motion. It never loops or blinks.
+- The tachometer, the fuel gauge, the slide-to-confirm control and the end-ride confirmation panel are the only hand-built controls. Everything else stays native.
 
 **Charts (Swift Charts):**
 - Lines in Bone, 2 pt. Grid lines BoneSecondary at 20% opacity. No fills under lines, no red.
@@ -307,7 +315,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 
 ## 11. Accessibility
 
-- Dynamic Type everywhere; boxes grow vertically, never truncate numbers.
+- Dynamic Type everywhere; boxes grow vertically, never truncate numbers. The fuel gauge is the one exception: it stops growing at the largest standard text size (see 10, Gauges).
 - Every icon-only button has an accessibility label.
 - Touch targets at least 44 × 44 pt.
 - Reduce Transparency: glass falls back automatically; glows drop to 50% opacity.
