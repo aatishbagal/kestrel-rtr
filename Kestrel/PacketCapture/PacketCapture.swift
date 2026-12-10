@@ -51,6 +51,9 @@ final class PacketCapture {
     }
 
     static let entryLimit = 10_000
+    // Entries from the bike source reach the list at most this often, in one change, so the Developer screen
+    // redraws a few times a second rather than once per entry. Times, order and sequence numbers are kept.
+    static let flushInterval = Duration.milliseconds(250)
 
     private(set) var entries: [Entry] = []
     private(set) var bikeStatus: BikeStatus
@@ -63,6 +66,10 @@ final class PacketCapture {
     @ObservationIgnored private var captureTask: Task<Void, Never>?
     @ObservationIgnored private var testTask: Task<Void, Never>?
     @ObservationIgnored private var nextID = 0
+    @ObservationIgnored private var pending: [Entry] = []
+    @ObservationIgnored private var flushTask: Task<Void, Never>?
+    // How many batches have reached the list: each is one change the Developer screen redraws for.
+    @ObservationIgnored private(set) var batchCount = 0
 
     init(source: any BikeTrafficLogging, mock: MockBikeService, isMockActive: @escaping () -> Bool) {
         self.source = source
@@ -130,7 +137,25 @@ final class PacketCapture {
     }
 
     func clear() {
+        flushPendingEntries()
         entries.removeAll()
+    }
+
+    // Moves the entries waiting for the next batch into the list straight away, for an export.
+    func flushPendingEntries() {
+        flushTask?.cancel()
+        flushTask = nil
+        guard !pending.isEmpty else { return }
+        let batch = pending
+        pending = []
+        entries.append(contentsOf: batch)
+        batchCount += 1
+        trimToLimit()
+    }
+
+    // Everything recorded so far, including the batch not yet shown.
+    var allEntries: [Entry] {
+        entries + pending
     }
 
     func run(_ test: ClusterTest, hold: Duration, at date: Date = .now) {
@@ -195,7 +220,7 @@ final class PacketCapture {
         case .received: .received
         case .event: .event
         }
-        append(Entry(
+        pending.append(Entry(
             id: nextID,
             date: entry.date,
             direction: direction,
@@ -207,6 +232,18 @@ final class PacketCapture {
             maskedOffsets: entry.maskedOffsets,
             marker: entry.marker
         ))
+        nextID += 1
+        scheduleFlush()
+    }
+
+    private func scheduleFlush() {
+        guard flushTask == nil else { return }
+        flushTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.flushInterval)
+            guard !Task.isCancelled else { return }
+            self?.flushTask = nil
+            self?.flushPendingEntries()
+        }
     }
 
     private func apply(_ update: BikeStatus) {
@@ -222,9 +259,15 @@ final class PacketCapture {
         append(Entry(id: nextID, date: .now, direction: direction, packet: packet, note: note, origin: currentOrigin))
     }
 
+    // Kestrel's own lines go in at once, after any waiting batch, so sequence numbers stay in order.
     private func append(_ entry: Entry) {
+        flushPendingEntries()
         entries.append(entry)
         nextID += 1
+        trimToLimit()
+    }
+
+    private func trimToLimit() {
         if entries.count > Self.entryLimit {
             entries.removeFirst(entries.count - Self.entryLimit)
         }

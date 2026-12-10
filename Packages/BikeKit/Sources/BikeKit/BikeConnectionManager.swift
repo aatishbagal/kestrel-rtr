@@ -449,17 +449,20 @@ public final class BikeConnectionManager {
             if pairing?.isConnecting == true {
                 pairing = .sendingOpeningSequence
             }
-            if !runsOpeningSequence {
-                scheduleNoDataNotice()
+            // The bike sends nothing until START. A restored link whose sequence already ran should be streaming,
+            // so its no-data timer starts now; otherwise it starts when START is written.
+            let isManual = service.connectionMode == .manual
+            if !runsOpeningSequence, !isManual {
+                scheduleNoDataNotice(after: .notify)
             }
-            refresh(runsOpeningSequence ? "Notify on 5501 enabled; opening sequence due" : "Notify on 5501 enabled; the opening sequence already ran on this link")
+            refresh(Self.notifyCause(runsOpeningSequence: runsOpeningSequence, isManual: isManual))
 
         case .openingSequenceStarted:
             defaults.set(true, forKey: settings.sequenceRanOnLinkKey)
 
         case .startSent(let date):
             updateTiming { $0.startSentAt = date }
-            scheduleNoDataNotice()
+            scheduleNoDataNotice(after: service.isOpeningSequenceActive ? .openingSequence : .start)
 
         case .openingSequenceFinished:
             if service.connectionMode == .pairing, pairing == .sendingOpeningSequence {
@@ -625,7 +628,31 @@ public final class BikeConnectionManager {
         }
     }
 
-    private func scheduleNoDataNotice() {
+    // What the no-data timer counts from.
+    enum NoDataStart {
+        case notify
+        case openingSequence
+        case start
+
+        var cause: String {
+            switch self {
+            case .notify: "No data after notify on a link whose opening sequence already ran"
+            case .openingSequence: "No data after the opening sequence"
+            case .start: "No data after START"
+            }
+        }
+    }
+
+    nonisolated static func notifyCause(runsOpeningSequence: Bool, isManual: Bool) -> String {
+        if runsOpeningSequence {
+            return "Notify on 5501 enabled; opening sequence due"
+        }
+        return isManual
+            ? "Notify on 5501 enabled; the opening sequence was not run on this link"
+            : "Notify on 5501 enabled; the opening sequence already ran on this link"
+    }
+
+    private func scheduleNoDataNotice(after start: NoDataStart) {
         noDataTask?.cancel()
         let clock = clock
         noDataTask = Task { [weak self] in
@@ -634,7 +661,7 @@ public final class BikeConnectionManager {
             noDataTask = nil
             link = .noData
             service.log(.event, "Connected, but no record arrived within \(Self.noDataTimeout.formatted(.units(allowed: [.seconds]))). Nothing was resent.")
-            refresh("No data after the opening sequence")
+            refresh(start.cause)
         }
     }
 

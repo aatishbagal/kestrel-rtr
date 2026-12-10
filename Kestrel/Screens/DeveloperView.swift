@@ -88,7 +88,7 @@ struct DeveloperView: View {
                 ShareLink(item: export, preview: SharePreview("Packet capture")) {
                     Label("Export capture", systemImage: "square.and.arrow.up")
                 }
-                .disabled(capture.entries.isEmpty && (bikeService?.real.trialSessions.isEmpty ?? true))
+                .disabled(capture.allEntries.isEmpty && (bikeService?.real.trialSessions.isEmpty ?? true))
             }
             ToolbarItem(placement: .primaryAction) {
                 Menu {
@@ -139,7 +139,7 @@ struct DeveloperView: View {
 
     private var export: CaptureExport {
         CaptureExport(
-            entries: capture.entries,
+            entries: capture.allEntries,
             redactsIdentifiers: redactsIdentifiers,
             source: source,
             trialSessions: bikeService?.real.trialSessions ?? [],

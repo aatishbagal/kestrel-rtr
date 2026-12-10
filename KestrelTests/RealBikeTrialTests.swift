@@ -106,7 +106,7 @@ import Testing
         let capture = PacketCapture(bikeService: MockBikeService(status: .disconnected))
         let idle: [UInt8] = [0x0F, 0x5B, 0x04]
         capture.record(BikeTrafficEntry(direction: .received, bytes: idle, note: "5501 notification, 3 bytes", origin: .realBike))
-        let entry = capture.entries.last
+        let entry = capture.allEntries.last
         #expect(entry?.bytes == idle)
         #expect(entry?.packet == nil)
         #expect(entry?.origin == .realBike)
@@ -117,9 +117,9 @@ import Testing
         let capture = PacketCapture(bikeService: MockBikeService(status: .disconnected))
         let masked: [UInt8] = [0x57, 0xF0, 0x55, 0, 0, 0, 0, 0, 0, 0, 0]
         capture.record(BikeTrafficEntry(direction: .received, bytes: masked, note: "5501 notification", origin: .realBike, maskedOffsets: Set(3...10)))
-        #expect(capture.entries.last?.maskedOffsets == Set(3...10))
+        #expect(capture.allEntries.last?.maskedOffsets == Set(3...10))
         for redacts in [true, false] {
-            let entry = CaptureExport(entries: capture.entries, redactsIdentifiers: redacts).document.entries.last
+            let entry = CaptureExport(entries: capture.allEntries, redactsIdentifiers: redacts).document.entries.last
             #expect(entry?.hex == "57 F0 55 XX XX XX XX XX XX XX XX")
             #expect(entry?.redacted == false)
         }
@@ -131,7 +131,7 @@ import Testing
         capture.record(BikeTrafficEntry(direction: .received, bytes: [0x0F, 0x5B, 0x04], note: "Idle", origin: .realBike))
         capture.record(BikeTrafficEntry(direction: .received, bytes: Array("SN12345".utf8), note: "Read Serial number", origin: .realBike, isIdentifying: true))
 
-        let redacted = CaptureExport(entries: capture.entries).document
+        let redacted = CaptureExport(entries: capture.allEntries).document
         #expect(!redacted.synthetic)
         #expect(redacted.containsRealBikeData)
         #expect(redacted.identifiersRedacted)
@@ -141,19 +141,19 @@ import Testing
         #expect(redacted.entries[2].hex == nil)
         #expect(redacted.entries[2].redacted)
         #expect(redacted.entries[2].byteCount == 7)
-        #expect(CaptureExport(entries: capture.entries).fileName.contains("real bike"))
+        #expect(CaptureExport(entries: capture.allEntries).fileName.contains("real bike"))
 
-        let full = CaptureExport(entries: capture.entries, redactsIdentifiers: false).document
+        let full = CaptureExport(entries: capture.allEntries, redactsIdentifiers: false).document
         #expect(full.entries[2].hex == Packet.hex(Array("SN12345".utf8)))
 
-        let data = try CaptureExport(entries: capture.entries).data()
+        let data = try CaptureExport(entries: capture.allEntries).data()
         #expect(!String(decoding: data, as: UTF8.self).contains(Packet.hex(Array("SN12345".utf8))))
     }
 
     @Test func mockOnlyExportStaysSynthetic() {
         let capture = PacketCapture(bikeService: MockBikeService(status: .disconnected))
         capture.record(BikeTrafficEntry(direction: .received, bytes: [0x41, 0x10, 0x00], note: "Synthetic", origin: .mock))
-        let document = CaptureExport(entries: capture.entries).document
+        let document = CaptureExport(entries: capture.allEntries).document
         #expect(document.synthetic)
         #expect(!document.containsRealBikeData)
     }
@@ -164,7 +164,7 @@ import Testing
         capture.send([NavigationMessage(pictogramID: 1).packet], note: "Manual")
         capture.overrideBike(with: TelemetryMessage(speedKmh: 50, rpm: 5000, gear: 3))
         capture.run(.arrowSweep, hold: .zero)
-        #expect(capture.entries.isEmpty)
+        #expect(capture.allEntries.isEmpty)
         #expect(mock.status == .disconnected)
         #expect(capture.testRun == nil)
     }

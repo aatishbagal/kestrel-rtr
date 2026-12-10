@@ -782,3 +782,66 @@ private func isFailed(_ state: BikeConnectionManagerState, at step: BikeConnecti
         #expect(harness.defaults.integer(forKey: OpeningSequenceSettings.standard.gapKey) == 300)
     }
 }
+
+// R.3: a manual connection with the opening sequence off said "already ran" and went to connected, no data
+// 5 s after notify, before the owner had sent START.
+@MainActor
+@Suite struct ManualConnectionStateTests {
+    private func causes(_ harness: ManagerHarness) -> [String] {
+        harness.manager.history.map(\.cause)
+    }
+
+    @Test func aManualConnectionWithTheSequenceOffWaitsForStartWithoutANoDataState() async {
+        let harness = ManagerHarness(connectsAutomatically: false)
+        harness.service.reconnect()
+        harness.linkUp()
+        #expect(harness.service.connectionMode == .manual)
+        #expect(harness.manager.state == .startingStream)
+        #expect(causes(harness).contains("Notify on 5501 enabled; the opening sequence was not run on this link"))
+        #expect(!causes(harness).contains { $0.contains("already ran") })
+        await harness.clock.advance(by: .seconds(60))
+        #expect(harness.manager.state == .startingStream)
+        #expect(!harness.manager.history.contains { $0.state == .connectedNoData })
+        #expect(harness.transport.writes.isEmpty)
+        harness.transport.send(.valueUpdated(bikeID, notifyID, .success(snapshot)))
+        await harness.clock.settle()
+        #expect(harness.manager.state == .live)
+    }
+
+    @Test func aManualStartLaterStartsTheNoDataTimerThenLiveAtTheFirstRecord() async throws {
+        let harness = ManagerHarness(connectsAutomatically: false)
+        harness.service.reconnect()
+        harness.linkUp()
+        await harness.clock.advance(by: .seconds(40))
+        try harness.service.write(.start)
+        await harness.clock.advance(by: .milliseconds(4_900))
+        #expect(harness.manager.state == .startingStream)
+        await harness.clock.advance(by: .milliseconds(100))
+        #expect(harness.manager.state == .connectedNoData)
+        #expect(harness.manager.history.last?.cause == "No data after START")
+        harness.transport.send(.valueUpdated(bikeID, notifyID, .success(snapshot)))
+        await harness.clock.settle()
+        #expect(harness.manager.state == .live)
+        #expect(harness.transport.writes.map(\.bytes) == [[0x57, 0x11]])
+    }
+
+    @Test func anAutomaticConnectionWithTheSequenceKeepsItsBehaviour() async throws {
+        let harness = ManagerHarness()
+        harness.linkUp()
+        #expect(causes(harness).contains("Notify on 5501 enabled; opening sequence due"))
+        await harness.clock.advance(by: .seconds(2))
+        #expect(harness.transport.writes.map(\.bytes) == approvedRecords)
+        await harness.clock.advance(by: .seconds(5))
+        #expect(harness.manager.state == .connectedNoData)
+        #expect(harness.manager.history.last?.cause == "No data after the opening sequence")
+        harness.transport.send(.valueUpdated(bikeID, notifyID, .success(snapshot)))
+        await harness.clock.settle()
+        #expect(harness.manager.state == .live)
+    }
+
+    @Test func aRestoredLinkWhoseSequenceRanStillTimesFromNotify() {
+        #expect(BikeConnectionManager.notifyCause(runsOpeningSequence: false, isManual: false) == "Notify on 5501 enabled; the opening sequence already ran on this link")
+        #expect(BikeConnectionManager.notifyCause(runsOpeningSequence: false, isManual: true) == "Notify on 5501 enabled; the opening sequence was not run on this link")
+        #expect(BikeConnectionManager.notifyCause(runsOpeningSequence: true, isManual: true) == "Notify on 5501 enabled; opening sequence due")
+    }
+}

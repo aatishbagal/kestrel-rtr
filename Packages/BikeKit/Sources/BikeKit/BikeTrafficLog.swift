@@ -41,26 +41,53 @@ public protocol BikeTrafficLogging: BikeService {
     func trafficUpdates() -> AsyncStream<BikeTrafficEntry>
 }
 
+// Each consumer gets its own buffer. R.3 measured about 24 entries a second from the real bike with every
+// heartbeat logged; 4,000 entries cover more than 160 s of consumer lag at that rate (the 0.17.0 log lagged
+// up to 18 s). If a consumer ever falls further behind, the oldest entries are dropped and a notice with the
+// count is sent as soon as there is room again. Session chunks are recorded separately and never dropped.
 @MainActor
 final class TrafficBroadcaster {
+    nonisolated static let bufferLimit = 4_000
+
     private var continuations: [UUID: AsyncStream<BikeTrafficEntry>.Continuation] = [:]
+    private var dropped: [UUID: Int] = [:]
 
     func updates() -> AsyncStream<BikeTrafficEntry> {
-        let (stream, continuation) = AsyncStream.makeStream(of: BikeTrafficEntry.self, bufferingPolicy: .bufferingNewest(500))
+        let (stream, continuation) = AsyncStream.makeStream(of: BikeTrafficEntry.self, bufferingPolicy: .bufferingNewest(Self.bufferLimit))
         let id = UUID()
         continuations[id] = continuation
         continuation.onTermination = { [weak self] _ in
             Task { @MainActor in
                 self?.continuations[id] = nil
+                self?.dropped[id] = nil
             }
         }
         return stream
     }
 
     func send(_ entry: BikeTrafficEntry) {
-        for continuation in continuations.values {
-            continuation.yield(entry)
+        for (id, continuation) in continuations {
+            switch continuation.yield(entry) {
+            case .dropped:
+                dropped[id, default: 0] += 1
+            case .enqueued(let remaining) where remaining > 0:
+                if let count = dropped[id], count > 0 {
+                    dropped[id] = 0
+                    continuation.yield(Self.dropNotice(count, after: entry))
+                }
+            default:
+                break
+            }
         }
+    }
+
+    static func dropNotice(_ count: Int, after entry: BikeTrafficEntry) -> BikeTrafficEntry {
+        BikeTrafficEntry(
+            date: entry.date,
+            direction: .event,
+            note: "Log fell behind: \(count) earlier \(count == 1 ? "entry was" : "entries were") dropped before reaching the log. Session bytes are unaffected.",
+            origin: entry.origin
+        )
     }
 }
 

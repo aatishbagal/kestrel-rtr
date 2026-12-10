@@ -56,6 +56,7 @@ private let gatt = [
         capture.record(BikeTrafficEntry(date: start.addingTimeInterval(1), direction: .event, note: "B", origin: .realBike))
         capture.record(BikeTrafficEntry(date: start.addingTimeInterval(1), direction: .event, note: "C", origin: .realBike))
         capture.record(BikeTrafficEntry(date: start, direction: .event, note: "D", origin: .realBike))
+        capture.flushPendingEntries()
         let document = try CaptureExport.decoder.decode(CaptureExport.Document.self, from: CaptureExport(entries: capture.entries).data())
         #expect(document.entries.map(\.note) == ["D", "B", "C", "A"])
         let first = try #require(capture.entries.first?.id)
@@ -72,6 +73,7 @@ private let gatt = [
         capture.record(BikeTrafficEntry(date: start, direction: .event, note: "Scan started", origin: .realBike))
         capture.record(BikeTrafficEntry(date: start.addingTimeInterval(1), direction: .event, note: "Owner marker: Mode Rain", origin: .realBike, marker: .modeRain))
         service.mark(.clockChecked)
+        capture.flushPendingEntries()
         let document = CaptureExport(entries: capture.entries, source: .real).document
         #expect(document.entries.map(\.ownerMarker) == [nil, .modeRain])
         #expect(document.entries.last?.note == "Owner marker: Mode Rain")
