@@ -1,10 +1,12 @@
 import BikeKit
+import NavKit
 import SwiftData
 import SwiftUI
 
 struct HomeView: View {
     let session: RideRecordingService
     let openTab: (RootTabView.Destination) -> Void
+    var openRoute: (NavigationDestination) -> Void = { _ in }
 
     @State private var width: CGFloat = 370
 
@@ -24,7 +26,8 @@ struct HomeView: View {
                     bikeStatus: session.status,
                     canStartSortie: session.activeRide == nil,
                     startSortie: { session.startSortie() },
-                    openTab: openTab
+                    openTab: openTab,
+                    openRoute: openRoute
                 )
             }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }

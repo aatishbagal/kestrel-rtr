@@ -1,4 +1,5 @@
 import BikeKit
+import NavKit
 import SwiftData
 import SwiftUI
 
@@ -8,6 +9,8 @@ struct HomeParkedContent: View {
     let canStartSortie: Bool
     let startSortie: () -> Void
     let openTab: (RootTabView.Destination) -> Void
+    // Opens the Navigate tab with a route to this destination ready to start.
+    let openRoute: (NavigationDestination) -> Void
 
     @State private var isSortieExpanded = false
 
@@ -93,16 +96,17 @@ struct HomeParkedContent: View {
                     .frame(width: grid.span(pins.isEmpty ? 3 : 2), height: grid.unit)
 
                 if !pins.isEmpty {
-                    Button {
-                        openTab(.navigate)
-                    } label: {
-                        VStack(spacing: BentoGrid.spacing) {
-                            ForEach(pins) { place in
+                    VStack(spacing: BentoGrid.spacing) {
+                        ForEach(pins) { place in
+                            Button {
+                                openRoute(place.destination)
+                            } label: {
                                 PinnedPlace(name: place.name, systemImage: place.symbolName)
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Shows the route in Navigate")
                         }
                     }
-                    .buttonStyle(.plain)
                     .frame(width: grid.unit, height: grid.unit)
                 }
             }
@@ -112,8 +116,9 @@ struct HomeParkedContent: View {
     @ViewBuilder
     private func parkedBox(_ parked: Place?) -> some View {
         if let parked {
+            // Stays in Kestrel: Navigate shows the parked spot, and its card there has walking directions.
             Button {
-                parked.openWalkingDirections()
+                openTab(.navigate)
             } label: {
                 TimelineView(.everyMinute) { context in
                     ParkedPlace(
@@ -124,7 +129,7 @@ struct HomeParkedContent: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens walking directions in Maps")
+            .accessibilityHint("Opens Navigate")
         } else {
             Button {
                 openTab(.navigate)

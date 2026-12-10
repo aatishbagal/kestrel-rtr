@@ -20,6 +20,9 @@ struct RootTabView: View {
     @State private var placeSearch: PlaceSearchModel
     @State private var isShortRidePromptDeferred = false
     @State private var openedRideID: UUID?
+    // A destination chosen outside the Navigate tab, such as a pinned place on Home; Navigate plans the
+    // route and clears it.
+    @State private var requestedDestination: NavigationDestination?
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
@@ -55,7 +58,7 @@ struct RootTabView: View {
     private var tabs: some View {
         TabView(selection: $selection) {
             Tab("Home", systemImage: "house", value: .home) {
-                HomeView(session: rideSession) { selection = $0 }
+                HomeView(session: rideSession, openTab: { selection = $0 }, openRoute: openRoute)
             }
             Tab("Rides", systemImage: "road.lanes", value: .rides) {
                 RidesView(openedRideID: $openedRideID)
@@ -68,10 +71,16 @@ struct RootTabView: View {
                     places: places,
                     services: navigation,
                     recents: recentDestinations,
-                    search: placeSearch
+                    search: placeSearch,
+                    requestedDestination: $requestedDestination
                 )
             }
         }
+    }
+
+    private func openRoute(to destination: NavigationDestination) {
+        requestedDestination = destination
+        selection = .navigate
     }
 
     var body: some View {
@@ -96,7 +105,10 @@ struct RootTabView: View {
         .rideAccessory(rideSession, deletion: rideDeletion)
         .environment(rideDeletion)
         .fullScreenCover(isPresented: $rideSession.isRideScreenPresented) {
-            RideView(session: rideSession)
+            RideView(session: rideSession) {
+                rideSession.isRideScreenPresented = false
+                selection = .navigate
+            }
         }
         .alert("Short ride", isPresented: isShortRidePromptPresented, presenting: rideSession.pendingShortRide) { _ in
             Button("Save anyway") { rideSession.resolvePendingShortRide(saving: true) }

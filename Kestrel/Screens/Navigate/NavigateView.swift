@@ -9,6 +9,7 @@ struct NavigateView: View {
     let services: NavigationServices
     let recents: RecentDestinations
     @Bindable var search: PlaceSearchModel
+    @Binding var requestedDestination: NavigationDestination?
 
     static let routePadding = 0.2
     static let destinationDistance: CLLocationDistance = 3000
@@ -42,12 +43,14 @@ struct NavigateView: View {
         places: ParkedLocationService,
         services: NavigationServices,
         recents: RecentDestinations,
-        search: PlaceSearchModel
+        search: PlaceSearchModel,
+        requestedDestination: Binding<NavigationDestination?> = .constant(nil)
     ) {
         self.places = places
         self.services = services
         self.recents = recents
         _search = Bindable(search)
+        _requestedDestination = requestedDestination
         _planner = State(initialValue: RoutePlanner(provider: services.routeProvider, origin: services.currentLocation))
     }
 
@@ -78,6 +81,12 @@ struct NavigateView: View {
         }
         .task {
             search.center = await services.currentLocation()
+        }
+        .onChange(of: requestedDestination, initial: true) { _, destination in
+            // While guiding, the current route stays; setDestination ignores the request.
+            guard let destination else { return }
+            requestedDestination = nil
+            setDestination(destination)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {

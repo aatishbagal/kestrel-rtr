@@ -5,6 +5,8 @@ import SwiftUI
 
 struct RideView: View {
     let session: RideRecordingService
+    // Leaves the ride screen for the Navigate tab; the ride keeps recording.
+    var openNavigate: () -> Void = {}
 
     @State private var width: CGFloat = 370
     @State private var isConfirmingEnd = false
@@ -65,8 +67,9 @@ struct RideView: View {
             }
 
             HStack(spacing: BentoGrid.spacing) {
-                // Navigation arrives in milestone 5; this is inert until then.
-                Button {} label: {
+                Button {
+                    openNavigate()
+                } label: {
                     VStack(alignment: .leading, spacing: 0) {
                         Image(systemName: "location.fill")
                             .font(.system(size: 40, weight: .semibold))
@@ -78,6 +81,7 @@ struct RideView: View {
                 }
                 .buttonStyle(.kestrelLightBox)
                 .frame(width: grid.unit, height: grid.unit)
+                .accessibilityHint("Opens Navigate. The ride keeps recording.")
 
                 VStack(spacing: BentoGrid.spacing) {
                     CompactStatBox(title: "Time") {
