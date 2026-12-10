@@ -261,6 +261,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 **Don'ts:** no haptic on plain navigation taps, list scrolling or tab switches; never loop a haptic; no haptics fired from background events while the app is not in the foreground.
 
 **Apple Watch** turn cues use distinct `WKHapticType` patterns for left and right, one ~300 m before the turn and one at the turn.
+The Watch patterns for each cue are defined in one place, `WatchHapticPattern` in the WatchLink package.
 
 ---
 

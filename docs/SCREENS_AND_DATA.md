@@ -319,6 +319,13 @@ Pages switched with the Digital Crown:
 - **After the ride:** summary, then a compass arrow and distance to the parked bike.
 - Complications: parked location, last ride.
 
+**Phone link (8.1).** The phone is the only source; the Watch shows display values and never receives or stores coordinates. It never connects to the bike.
+- **Messages** (WatchLink package, versioned, unknown values fall back instead of failing): `WatchState` (mode idle, riding, navigating or ended; bike link; speed, gear and RPM; ride start; navigation arrow, distance, street, arrival, remaining distance and route status; whether cues are on), `WatchCue` and `WatchCommand` (repeat instruction).
+- **Update rules:** the latest state goes through the application context on mode, navigation step, route status and connection changes, and at most every 5 s while the distance changes. Live speed, gear and RPM go as messages only while the Watch is reachable, at most twice per second, coalesced, and dropped when it is not.
+- **Cue rules:** cues go as messages only, never queued; a cue older than 3 s is dropped. Approaching turn fires once per maneuver at about 300 m (at once for a shorter step), turn now at the engine's maneuver-now event, off route and arrived from engine events. Bike disconnected fires only when a connected bike drops during a ride that the rider did not end. Left and right follow the arrow; straight, U-turn, roundabout and arrive are neutral.
+- **Workout:** the Watch runs a workout session while a ride is active so it stays awake for cues with the wrist down; it is discarded when the ride ends and nothing is saved to Health.
+- **Settings:** Apple Watch group shows paired, installed and reachable, with **Send rides to Apple Watch** and **Haptic turn cues** (both on by default). Developer tools has a **Watch link** screen for sending test states and cues.
+
 ---
 
 ## 4. Features
