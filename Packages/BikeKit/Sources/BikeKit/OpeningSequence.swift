@@ -13,12 +13,12 @@ public struct BikeClock: Sendable {
     public static let system = BikeClock(now: { .now }, sleep: { try await Task.sleep(for: $0) })
 }
 
-// The already approved records, sent automatically once per connection: V, X three times with network
-// class 0, START, then H for the current time. M is never part of it: the cluster stores the M text and
-// greets the rider with it from then on.
+// The already approved records, sent automatically once per connection: V, X three times, START, then H for
+// the current time. X carries the values resolved from Settings, Cluster phone status, when the plan is built
+// (58 00 04 00 00 00 with the settings off). M is never part of it: the cluster stores the M text and greets
+// the rider with it from then on.
 public enum OpeningSequence {
     public static let steps: [BikeWriteStep] = [.deviceName, .phoneStatus, .start, .time]
-    public static let networkClass = BikeTrialNetworkClass.zero
     public static let delayAfterNotify = Duration.milliseconds(500)
     // Proven on the bike with 200 ms between the X repeats; shorter gaps are untested.
     public static let defaultGapMilliseconds = 500
@@ -58,14 +58,16 @@ public struct OpeningSequenceSettings: Sendable {
 public struct OpeningSequencePlan: Hashable, Sendable {
     public let steps: [BikeWritePlan]
     public let gap: Duration
+    public let phoneStatus: ResolvedPhoneStatus
 
-    public init?(gapMilliseconds: Int, at date: Date, calendar: Calendar = .current) {
+    public init?(gapMilliseconds: Int, phoneStatus: ResolvedPhoneStatus = .standard, at date: Date, calendar: Calendar = .current) {
         var steps: [BikeWritePlan] = []
         for step in OpeningSequence.steps {
-            guard let plan = BikeWritePlan(step: step, networkClass: OpeningSequence.networkClass, at: date, calendar: calendar) else { return nil }
+            guard let plan = BikeWritePlan(step: step, phoneStatus: phoneStatus.status, at: date, calendar: calendar) else { return nil }
             steps.append(plan)
         }
         self.steps = steps
+        self.phoneStatus = phoneStatus
         gap = .milliseconds(OpeningSequence.clampedGap(milliseconds: gapMilliseconds))
     }
 
@@ -168,6 +170,9 @@ public struct OpeningSequenceObservation: Hashable, Sendable, Codable {
     public var greetingContent = OpeningSequenceGreetingContent.unknown
     public var bluetoothIcon = OpeningSequenceSighting()
     public var batteryIndicator = OpeningSequenceSighting()
+    // Prompt 3.8: what the dash showed for the sequence's X values. Optional so that notes without it still
+    // decode; nil means every answer is unknown.
+    public var phoneStatus: PhoneStatusObservation?
 
     public init(
         connectionMessage: OpeningSequenceSighting = .init(),
@@ -175,7 +180,8 @@ public struct OpeningSequenceObservation: Hashable, Sendable, Codable {
         greetingWithoutM: BikeTrialAnswer = .unknown,
         greetingContent: OpeningSequenceGreetingContent = .unknown,
         bluetoothIcon: OpeningSequenceSighting = .init(),
-        batteryIndicator: OpeningSequenceSighting = .init()
+        batteryIndicator: OpeningSequenceSighting = .init(),
+        phoneStatus: PhoneStatusObservation? = nil
     ) {
         self.connectionMessage = connectionMessage
         self.greeting = greeting
@@ -183,6 +189,7 @@ public struct OpeningSequenceObservation: Hashable, Sendable, Codable {
         self.greetingContent = greetingContent
         self.bluetoothIcon = bluetoothIcon
         self.batteryIndicator = batteryIndicator
+        self.phoneStatus = phoneStatus
     }
 }
 
@@ -194,6 +201,8 @@ public struct OpeningSequenceRun: Hashable, Sendable {
     public let requestedAt: Date
     public internal(set) var progress = OpeningSequenceProgress.waiting
     public internal(set) var observation = OpeningSequenceObservation()
+    // The X values, resolved once when the sequence's records were built.
+    public internal(set) var phoneStatus: ResolvedPhoneStatus?
 }
 
 extension BLEBikeService {
@@ -217,10 +226,11 @@ extension BLEBikeService {
         Int((phoneStatusGap.timeInterval * 1000).rounded())
     }
 
-    // The records the button's confirmation shows, with H for now. Nil when the sequence may not run.
+    // The records the button's confirmation shows, with H for now and X from the settings, read once here.
+    // Nil when the sequence may not run.
     public func openingSequencePlan() -> OpeningSequencePlan? {
         guard canRunOpeningSequence else { return nil }
-        return OpeningSequencePlan(gapMilliseconds: openingSequenceGapMilliseconds, at: clock.now())
+        return OpeningSequencePlan(gapMilliseconds: openingSequenceGapMilliseconds, phoneStatus: resolvedPhoneStatus(), at: clock.now())
     }
 
     public func runOpeningSequence(_ plan: OpeningSequencePlan) {
@@ -271,12 +281,15 @@ extension BLEBikeService {
         if wait > 0 {
             guard await pause(.milliseconds(Int((wait * 1000).rounded(.up))), session: id) else { return }
         }
-        guard let plan = frozen ?? OpeningSequencePlan(gapMilliseconds: gapMilliseconds, at: clock.now()) else {
+        // The automatic sequence reads the settings and the phone's network here, once per connection.
+        guard let plan = frozen ?? OpeningSequencePlan(gapMilliseconds: gapMilliseconds, phoneStatus: resolvedPhoneStatus(), at: clock.now()) else {
             let reason = "the time record could not be built from the clock"
             stopOpeningSequence(reason)
             linkObserver?(.openingSequenceFailed(reason))
             return
         }
+        updateOpenSession { $0.openingSequence?.phoneStatus = plan.phoneStatus }
+        log(.event, "Opening sequence phone status: \(plan.phoneStatus.logText)", bytes: plan.phoneStatus.status.bytes)
         for (stepIndex, stepPlan) in plan.steps.enumerated() {
             if stepIndex > 0 {
                 guard await pause(plan.gap, session: id) else { return }
@@ -295,7 +308,7 @@ extension BLEBikeService {
                     return
                 }
             }
-            if let networkClass = stepPlan.networkClass {
+            if let networkClass = stepPlan.sentNetworkClass {
                 updateOpenSession { $0.networkClassesSent.append(networkClass) }
             }
         }

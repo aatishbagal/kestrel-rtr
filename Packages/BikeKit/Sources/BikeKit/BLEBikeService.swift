@@ -130,6 +130,8 @@ public final class BLEBikeService: BikeTrafficLogging {
     public internal(set) var markers: [OwnerMarkerEntry] = []
     // When the owner last asked for a rider name to be sent, kept for the 10 s wait between sends.
     public internal(set) var lastRiderNameSentAt: Date?
+    // When the Developer screen's phone status test last tried to send, kept for the 1.5 s spacing.
+    public internal(set) var lastPhoneStatusTestAt: Date?
 
     @ObservationIgnored let transport: any BikeTransport
     @ObservationIgnored let defaults: UserDefaults
@@ -142,6 +144,8 @@ public final class BLEBikeService: BikeTrafficLogging {
     @ObservationIgnored let phoneStatusGap: Duration
     @ObservationIgnored let clock: BikeClock
     @ObservationIgnored let openingSequenceSettings: OpeningSequenceSettings
+    @ObservationIgnored let phoneStatusSettings: ClusterPhoneStatusSettings
+    @ObservationIgnored let phoneNetwork: (any PhoneNetworkReading)?
     @ObservationIgnored private let statusBroadcaster = StatusBroadcaster()
     @ObservationIgnored private let trafficBroadcaster = TrafficBroadcaster()
     @ObservationIgnored private var parser = N112StreamParser()
@@ -176,7 +180,9 @@ public final class BLEBikeService: BikeTrafficLogging {
         listeningWindow: Duration = .seconds(10),
         phoneStatusGap: Duration = .milliseconds(200),
         clock: BikeClock = .system,
-        openingSequenceSettings: OpeningSequenceSettings = .standard
+        openingSequenceSettings: OpeningSequenceSettings = .standard,
+        phoneStatusSettings: ClusterPhoneStatusSettings = .standard,
+        phoneNetwork: (any PhoneNetworkReading)? = nil
     ) {
         self.transport = transport
         self.defaults = defaults
@@ -189,6 +195,8 @@ public final class BLEBikeService: BikeTrafficLogging {
         self.phoneStatusGap = phoneStatusGap
         self.clock = clock
         self.openingSequenceSettings = openingSequenceSettings
+        self.phoneStatusSettings = phoneStatusSettings
+        self.phoneNetwork = phoneNetwork
         radioState = transport.radioState
         transport.onEvent = { [weak self] event in
             self?.handle(event)
@@ -402,13 +410,21 @@ public final class BLEBikeService: BikeTrafficLogging {
     }
 
     private static func prefix(_ origin: BikeWriteOrigin) -> String {
-        origin == .openingSequence ? "Opening sequence: " : ""
+        switch origin {
+        case .openingSequence: "Opening sequence: "
+        case .phoneStatusTest: "Phone status test: "
+        case .writeTrial, .riderNameSetting: ""
+        }
     }
 
     // The owner's rider name appears only as its length: "M record sent (rider name, 5 characters)".
+    // A Developer phone status test reads "Phone status sent: signal 4, battery 4, class 0".
     static func sentNote(_ record: BikeWriteRecord, origin: BikeWriteOrigin) -> String {
         if case .riderNameSetting(let name) = record {
             return "M record sent (rider name, \(name.count) characters) to 5502, without response: \(acceptedOutcome)"
+        }
+        if origin == .phoneStatusTest, case .phoneStatus(let status) = record {
+            return "\(PhoneStatusTest.sentNote(status)). Developer test, one X to 5502, without response: \(acceptedOutcome)"
         }
         return "\(prefix(origin))Write \(record.step.code) to 5502, without response: \(acceptedOutcome)"
     }

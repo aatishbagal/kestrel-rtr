@@ -95,7 +95,8 @@ final class Harness {
         scanTimeout: Duration = .seconds(60),
         listeningWindow: Duration = .seconds(10),
         phoneStatusGap: Duration = .milliseconds(200),
-        clock: BikeClock = .system
+        clock: BikeClock = .system,
+        phoneNetwork: (any PhoneNetworkReading)? = nil
     ) {
         let suite = "BLEBikeServiceTests.\(UUID().uuidString)"
         defaults = UserDefaults(suiteName: suite)!
@@ -109,7 +110,8 @@ final class Harness {
             connectTimeout: connectTimeout,
             listeningWindow: listeningWindow,
             phoneStatusGap: phoneStatusGap,
-            clock: clock
+            clock: clock,
+            phoneNetwork: phoneNetwork
         )
         let stream = service.trafficUpdates()
         trafficTask = Task { [weak self] in
@@ -438,7 +440,10 @@ final class Harness {
         #expect(!received.isEmpty)
         #expect(logged.allSatisfy { $0.origin == .mock })
         #expect(received.allSatisfy { ($0.bytes?.count ?? 0) <= MockN112Pipeline.maxChunkLength })
-        #expect(logged.filter { $0.direction != .received }.allSatisfy { $0.direction == .event && $0.note == N112TelemetryAccumulator.fuelAnomalyNote })
+        // Besides the chunks: fuel anomalies, and one phone status line per simulated connection (prompt 3.8).
+        #expect(logged.filter { $0.direction != .received }.allSatisfy {
+            $0.direction == .event && ($0.note == N112TelemetryAccumulator.fuelAnomalyNote || $0.note.hasPrefix("Opening sequence phone status:"))
+        })
     }
 }
 

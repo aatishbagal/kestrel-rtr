@@ -115,7 +115,7 @@ private func reconnect(_ harness: Harness) {
         #expect(harness.service.openingSequenceProgress == .finished)
         let session = harness.service.openSession
         #expect(session?.writes.allSatisfy { $0.origin == .openingSequence && $0.accepted } == true)
-        #expect(session?.networkClassesSent == [.zero])
+        #expect(session?.networkClassesSent == [PhoneNetworkClass.none])
         #expect(session?.openingSequence?.trigger == .automatic)
         #expect(session?.runsOpeningSequenceAfterConnecting == true)
         #expect(OpeningSequence.steps == [.deviceName, .phoneStatus, .start, .time])

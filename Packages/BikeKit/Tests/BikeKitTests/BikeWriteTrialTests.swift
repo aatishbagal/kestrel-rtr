@@ -39,8 +39,8 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
 @Suite struct BikeWriteRecordTests {
     @Test func everyRecordMatchesTheApprovedBytes() throws {
         #expect(BikeWriteRecord.deviceName.bytes == [0x56, 0x4B, 0x65, 0x73, 0x74, 0x72, 0x65, 0x6C, 0x24])
-        #expect(BikeWriteRecord.phoneStatus(.zero).bytes == [0x58, 0x00, 0x04, 0x00, 0x00, 0x00])
-        #expect(BikeWriteRecord.phoneStatus(.three).bytes == [0x58, 0x00, 0x04, 0x00, 0x00, 0x03])
+        #expect(BikeWriteRecord.phoneStatus(.standard).bytes == [0x58, 0x00, 0x04, 0x00, 0x00, 0x00])
+        #expect(BikeWriteRecord.phoneStatus(BikeTrialNetworkClass.three.phoneStatus).bytes == [0x58, 0x00, 0x04, 0x00, 0x00, 0x03])
         #expect(BikeWriteRecord.start.bytes == [0x57, 0x11])
         #expect(BikeWriteRecord.riderName.bytes == [0x4D, 0x52, 0x69, 0x64, 0x65, 0x72, 0x24])
         #expect(BikeWriteRecord.time(try #require(BikeClockTime(hour: 14, minute: 35))).bytes == [0x48, 0x02, 0x23, 0x01])
@@ -69,7 +69,7 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
 
     @Test func networkClassIsTheLastPhoneStatusByte() {
         for value in BikeTrialNetworkClass.allCases {
-            #expect(BikeWriteRecord.phoneStatus(value).bytes.last == value.rawValue)
+            #expect(BikeWriteRecord.phoneStatus(value.phoneStatus).bytes.last == value.rawValue)
         }
         #expect(BikeTrialNetworkClass.allCases.map(\.rawValue) == [0, 3])
     }
@@ -77,7 +77,7 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
     @Test func plansHoldOnlyTheirStepsRecords() throws {
         let date = try #require(Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 9, hour: 18, minute: 7)))
         let phone = try #require(BikeWritePlan(step: .phoneStatus, networkClass: .three, at: date, calendar: .current))
-        #expect(phone.records == Array(repeating: .phoneStatus(.three), count: 3))
+        #expect(phone.records == Array(repeating: .phoneStatus(BikeTrialNetworkClass.three.phoneStatus), count: 3))
         #expect(phone.networkClass == .three)
         let time = try #require(BikeWritePlan(step: .time, networkClass: .three, at: date, calendar: .current))
         #expect(time.records.map(\.bytes) == [[0x48, 0x06, 0x07, 0x01]])
@@ -194,7 +194,7 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
         }
         await sendAndWait(harness, .phoneStatus, networkClass: .three)
         for id in forbidden {
-            for record in [BikeWriteRecord.deviceName, .phoneStatus(.zero), .start, .riderName] {
+            for record in [BikeWriteRecord.deviceName, .phoneStatus(.standard), .start, .riderName] {
                 _ = try? harness.service.write(record, to: id)
             }
         }
@@ -230,7 +230,7 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
         let sent = harness.transport.writes.map(\.bytes)
         #expect(sent.count == 7)
         #expect(sent[0] == BikeWriteRecord.deviceName.bytes)
-        #expect(Array(sent[1...3]) == Array(repeating: BikeWriteRecord.phoneStatus(.zero).bytes, count: 3))
+        #expect(Array(sent[1...3]) == Array(repeating: BikeWriteRecord.phoneStatus(.standard).bytes, count: 3))
         #expect(sent[4] == [0x57, 0x11])
         #expect(sent[5].first == 0x48 && sent[5].count == 4)
         #expect(sent[6] == BikeWriteRecord.riderName.bytes)
@@ -273,7 +273,7 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
         #expect(harness.service.canSend(.phoneStatus, networkClass: .three))
         await sendAndWait(harness, .phoneStatus, networkClass: .three)
         #expect(!harness.service.canSend(.phoneStatus, networkClass: .three))
-        #expect(harness.service.openSession?.networkClassesSent == [.zero, .three])
+        #expect(harness.service.openSession?.networkClassesSent == [PhoneNetworkClass.none, .fourG])
         #expect(harness.transport.writes.filter { $0.bytes.first == 0x58 }.map { $0.bytes[5] } == [0, 0, 0, 3, 3, 3])
 
         harness.service.disconnect()
@@ -345,7 +345,7 @@ private func sendAndWait(_ harness: Harness, _ step: BikeWriteStep, networkClass
         #expect(BikeWriteStep.allCases.allSatisfy { !harness.service.canSend($0, networkClass: .three) })
         #expect(harness.service.failure?.contains("CBError 6, timed out (the bike went silent or ignition was turned off)") == true)
         #expect(harness.service.trialSessions.last?.disconnectReason == "Disconnected by the bike: CBError 6, timed out (the bike went silent or ignition was turned off)")
-        #expect(throws: BikeWriteError.notConnected) { try harness.service.write(.phoneStatus(.zero)) }
+        #expect(throws: BikeWriteError.notConnected) { try harness.service.write(.phoneStatus(.standard)) }
     }
 
     @Test func aRejectedWriteStopsTheTrial() async {

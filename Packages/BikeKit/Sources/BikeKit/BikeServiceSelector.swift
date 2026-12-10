@@ -130,4 +130,20 @@ extension BikeServiceSelector where Mock == MockBikeService, Real == BLEBikeServ
         case .real: try real.sendRiderName(name)
         }
     }
+
+    // The Developer screen's phone status test: the mock only logs it; the real bike gets one X write.
+    public var phoneStatusTestRefusal: BikeWriteError? {
+        source == .mock ? mock.phoneStatusTestRefusal : real.phoneStatusTestRefusal
+    }
+
+    public func sendPhoneStatusTest(_ status: PhoneStatus) throws(BikeWriteError) {
+        switch source {
+        case .mock: try mock.sendPhoneStatusTest(status)
+        case .real: try real.sendPhoneStatusTest(status)
+        }
+    }
+
+    public func currentPhoneNetworkClass() -> PhoneNetworkClass {
+        source == .mock ? mock.currentPhoneNetworkClass() : real.currentPhoneNetworkClass()
+    }
 }

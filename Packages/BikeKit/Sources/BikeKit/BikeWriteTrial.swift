@@ -24,19 +24,23 @@ public struct BikeTrialObservation: Hashable, Sendable, Codable {
     public var connectionMessage = BikeTrialAnswer.unknown
     public var greeting = BikeTrialAnswer.unknown
     public var batteryIndicator = BikeTrialAnswer.unknown
+    // Prompt 3.8, optional so that notes without it still decode. Nil means unknown.
+    public var bluetoothIconSeenAfter: BluetoothIconMoment?
 
     public init(
         bluetoothIcon: BikeTrialAnswer = .unknown,
         telemetryStarted: BikeTrialAnswer = .unknown,
         connectionMessage: BikeTrialAnswer = .unknown,
         greeting: BikeTrialAnswer = .unknown,
-        batteryIndicator: BikeTrialAnswer = .unknown
+        batteryIndicator: BikeTrialAnswer = .unknown,
+        bluetoothIconSeenAfter: BluetoothIconMoment? = nil
     ) {
         self.bluetoothIcon = bluetoothIcon
         self.telemetryStarted = telemetryStarted
         self.connectionMessage = connectionMessage
         self.greeting = greeting
         self.batteryIndicator = batteryIndicator
+        self.bluetoothIconSeenAfter = bluetoothIconSeenAfter
     }
 }
 
@@ -112,7 +116,8 @@ public struct BikeWriteTrialSession: Hashable, Sendable, Identifiable {
     public let id: Int
     public let startedAt: Date
     public internal(set) var endedAt: Date?
-    public internal(set) var networkClassesSent: [BikeTrialNetworkClass] = []
+    // The class byte of every X step sent in this connection, by the opening sequence or the write trial.
+    public internal(set) var networkClassesSent: [PhoneNetworkClass] = []
     public internal(set) var writes: [BikeTrialWrite] = []
     public internal(set) var windows: [BikeListeningWindow] = []
     public internal(set) var received: [BikeTrialChunk] = []
@@ -129,6 +134,8 @@ public struct BikeWriteTrialSession: Hashable, Sendable, Identifiable {
     public internal(set) var lastRecordAt: Date?
     // Present once a rider name was sent from Settings in this connection, for the owner's notes.
     public internal(set) var riderNameObservation: RiderNameObservation?
+    // Every X sent from the Developer screen's phone status test in this connection, with the owner's notes.
+    public internal(set) var phoneStatusTests: [PhoneStatusTestSend] = []
 
     public var stepsSent: Set<BikeWriteStep> {
         Set(writes.filter(\.accepted).map(\.step))
@@ -181,7 +188,7 @@ extension BLEBikeService {
         }
         if step == .phoneStatus {
             guard let networkClass else { return false }
-            return !session.networkClassesSent.contains(networkClass)
+            return !session.networkClassesSent.contains(networkClass.networkClass)
         }
         return !session.stepsSent.contains(step)
     }
@@ -198,7 +205,7 @@ extension BLEBikeService {
         }
         sendingStep = plan.step
         if let networkClass = plan.networkClass {
-            updateOpenSession { $0.networkClassesSent.append(networkClass) }
+            updateOpenSession { $0.networkClassesSent.append(networkClass.networkClass) }
             log(.event, "\(plan.step.title) with network class \(networkClass.rawValue)")
         }
         trialTask = Task { [weak self] in

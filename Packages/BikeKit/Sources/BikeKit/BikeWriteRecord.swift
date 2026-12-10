@@ -5,9 +5,11 @@ import Foundation
 // N112 builder; there is no way to write arbitrary bytes. Every byte is unverified on the RTR 200 4V.
 // riderNameSetting (prompt 3.7) carries the owner's validated name and is sent only from the Settings
 // screen's confirmed action, never by the write trial, the opening sequence or any automatic path.
+// phoneStatus (prompt 3.8) carries a PhoneStatus, which cannot hold a value outside 58 SS BB 00 00 CC with
+// SS 0 to 4, BB 0 to 5 and CC 0 to 3.
 public enum BikeWriteRecord: Hashable, Sendable {
     case deviceName
-    case phoneStatus(BikeTrialNetworkClass)
+    case phoneStatus(PhoneStatus)
     case start
     case time(BikeClockTime)
     case riderName
@@ -15,13 +17,11 @@ public enum BikeWriteRecord: Hashable, Sendable {
 
     public static let deviceNameText = "Kestrel"
     public static let riderNameText = "Rider"
-    // Signal 0 and battery 4, as in the community capture of the official app's opening sequence.
-    public static let trialPhoneStatus = N112PhoneStatus(signalBars: 0, batteryBars: 4, network: .fiveG)
 
     public var bytes: [UInt8] {
         switch self {
         case .deviceName: N112Builders.deviceName(Self.deviceNameText)
-        case .phoneStatus(let networkClass): N112Builders.phoneStatus(Self.trialPhoneStatus, policy: networkClass.policy)
+        case .phoneStatus(let status): N112Builders.phoneStatus(status)
         case .start: N112Builders.startTelemetry
         case .time(let clock): clock.bytes
         case .riderName: N112Builders.riderName(Self.riderNameText)
@@ -58,18 +58,23 @@ public enum BikeWriteRecord: Hashable, Sendable {
 }
 
 // The phone-status network byte the trial may send: 0 is the official app's N112 helper on a 5G phone,
-// 3 is one community driver's choice for 5G.
+// 3 is one community driver's choice for 5G. Signal 0 and battery 4, as in the community capture of the
+// official app's opening sequence.
 public enum BikeTrialNetworkClass: UInt8, CaseIterable, Hashable, Sendable, Identifiable, Codable {
     case zero = 0
     case three = 3
 
     public var id: Self { self }
 
-    var policy: N112NetworkPolicy {
+    public var networkClass: PhoneNetworkClass {
         switch self {
-        case .zero: .officialApp
-        case .three: .topClassForLTEAndFiveG
+        case .zero: .none
+        case .three: .fourG
         }
+    }
+
+    public var phoneStatus: PhoneStatus {
+        PhoneStatus(signal: 0, networkClass: networkClass) ?? .standard
     }
 }
 
@@ -131,14 +136,25 @@ public enum BikeWriteStep: Int, CaseIterable, Comparable, Hashable, Sendable, Id
 public struct BikeWritePlan: Hashable, Sendable {
     public let step: BikeWriteStep
     public let records: [BikeWriteRecord]
+    // The write trial's class choice, for its X step only. Nil for every opening sequence step.
     public let networkClass: BikeTrialNetworkClass?
 
+    // A write trial step.
     init?(step: BikeWriteStep, networkClass: BikeTrialNetworkClass, at date: Date, calendar: Calendar) {
+        self.init(step: step, trialClass: networkClass, phoneStatus: networkClass.phoneStatus, at: date, calendar: calendar)
+    }
+
+    // An opening sequence step, whose X carries the values resolved from the settings.
+    init?(step: BikeWriteStep, phoneStatus: PhoneStatus, at date: Date, calendar: Calendar) {
+        self.init(step: step, trialClass: nil, phoneStatus: phoneStatus, at: date, calendar: calendar)
+    }
+
+    private init?(step: BikeWriteStep, trialClass: BikeTrialNetworkClass?, phoneStatus: PhoneStatus, at date: Date, calendar: Calendar) {
         self.step = step
-        self.networkClass = step == .phoneStatus ? networkClass : nil
+        networkClass = step == .phoneStatus ? trialClass : nil
         switch step {
         case .deviceName: records = [.deviceName]
-        case .phoneStatus: records = Array(repeating: .phoneStatus(networkClass), count: BikeWriteStep.phoneStatusRepeats)
+        case .phoneStatus: records = Array(repeating: .phoneStatus(phoneStatus), count: BikeWriteStep.phoneStatusRepeats)
         case .start: records = [.start]
         case .time:
             guard let clock = BikeClockTime(date, calendar: calendar) else { return nil }
@@ -146,12 +162,19 @@ public struct BikeWritePlan: Hashable, Sendable {
         case .riderName: records = [.riderName]
         }
     }
+
+    // The class byte of this step's X records, or nil for any other step.
+    public var sentNetworkClass: PhoneNetworkClass? {
+        guard case .phoneStatus(let status) = records.first else { return nil }
+        return status.networkClass
+    }
 }
 
 public enum BikeWriteOrigin: String, Hashable, Sendable, Codable {
     case writeTrial
     case openingSequence
     case riderNameSetting
+    case phoneStatusTest
 }
 
 public enum BikeWriteType: Hashable, Sendable {
@@ -171,6 +194,7 @@ public enum BikeWriteError: Error, Hashable, Sendable {
     case notLive
     case busy
     case tooSoon
+    case phoneStatusTooSoon
 
     public var message: String {
         switch self {
@@ -185,6 +209,7 @@ public enum BikeWriteError: Error, Hashable, Sendable {
         case .notLive: "Refused: the bike is connected but its data has not started yet."
         case .busy: "Refused: another write to the bike is in progress."
         case .tooSoon: "Refused: wait 10 seconds after a send before sending again."
+        case .phoneStatusTooSoon: "Refused: wait 1.5 seconds between phone status sends."
         }
     }
 }
