@@ -43,6 +43,7 @@ struct SettingsView: View {
                     ClusterGreetingSection()
                     ClusterPhoneStatusSection()
                     rides
+                    FuelSettingsSection()
                     navigation
                     general
                     watch

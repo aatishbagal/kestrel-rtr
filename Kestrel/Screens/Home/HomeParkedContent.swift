@@ -11,6 +11,7 @@ struct HomeParkedContent: View {
     let openTab: (RootTabView.Destination) -> Void
     // Opens the Navigate tab with a route to this destination ready to start.
     let openRoute: (NavigationDestination) -> Void
+    let openFuelLog: () -> Void
 
     @State private var isSortieExpanded = false
 
@@ -45,15 +46,20 @@ struct HomeParkedContent: View {
 
     private var fuelBox: some View {
         let values = BikeStatusBox.Values(status: bikeStatus, lastKnown: lastKnownBike?.value(for: bikeSource), connection: connection?.state)
-        return TimelineView(.everyMinute) { context in
-            VStack(spacing: BentoGrid.spacing) {
-                FuelGauge(reading: values.fuel, now: context.date)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                RidingModeStrip(mode: RidingModeStrip.mode(bikeStatus, connection: connection?.state))
+        return Button(action: openFuelLog) {
+            TimelineView(.everyMinute) { context in
+                VStack(spacing: BentoGrid.spacing) {
+                    FuelGauge(reading: values.fuel, now: context.date)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    RidingModeStrip(mode: RidingModeStrip.mode(bikeStatus, connection: connection?.state))
+                }
+                .padding(.vertical, BentoGrid.spacing)
+                .kestrelBox()
             }
-            .padding(.vertical, BentoGrid.spacing)
-            .kestrelBox()
+            .contentShape(RoundedRectangle(cornerRadius: KestrelRadius.box, style: .continuous))
         }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the fuel log")
     }
 
     private var lifetime: some View {

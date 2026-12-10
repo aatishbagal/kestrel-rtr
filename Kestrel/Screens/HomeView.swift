@@ -9,6 +9,7 @@ struct HomeView: View {
     var openRoute: (NavigationDestination) -> Void = { _ in }
 
     @State private var width: CGFloat = 370
+    @State private var isShowingFuelLog = false
 
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
     @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
@@ -17,27 +18,34 @@ struct HomeView: View {
     @ScaledMetric(relativeTo: .largeTitle) private var markHeight: CGFloat = 28
 
     var body: some View {
-        PullRevealScrollView {
-            VStack(alignment: .leading, spacing: BentoGrid.spacing) {
-                mark
-                header
-                HomeParkedContent(
-                    grid: BentoGrid(width: width),
-                    bikeStatus: session.status,
-                    canStartSortie: session.activeRide == nil,
-                    startSortie: { session.startSortie() },
-                    openTab: openTab,
-                    openRoute: openRoute
-                )
+        NavigationStack {
+            PullRevealScrollView {
+                VStack(alignment: .leading, spacing: BentoGrid.spacing) {
+                    mark
+                    header
+                    HomeParkedContent(
+                        grid: BentoGrid(width: width),
+                        bikeStatus: session.status,
+                        canStartSortie: session.activeRide == nil,
+                        startSortie: { session.startSortie() },
+                        openTab: openTab,
+                        openRoute: openRoute,
+                        openFuelLog: { isShowingFuelLog = true }
+                    )
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
+                .animation(.smooth, value: session.activeRide == nil)
+            } reveal: { progress in
+                KestrelMarkReveal(progress: progress)
             }
-            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-            .padding(.horizontal, 16)
-            .padding(.bottom, 16)
-            .animation(.smooth, value: session.activeRide == nil)
-        } reveal: { progress in
-            KestrelMarkReveal(progress: progress)
+            .background(Color.background)
+            .toolbar(.hidden, for: .navigationBar)
+            .navigationDestination(isPresented: $isShowingFuelLog) {
+                FuelLogScreen()
+            }
         }
-        .background(Color.background)
     }
 
     private var mark: some View {
