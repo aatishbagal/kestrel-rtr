@@ -31,6 +31,7 @@ final class PacketCapture {
         var origin = Origin.mock
         var isIdentifying = false
         var maskedOffsets: Set<Int> = []
+        var marker: OwnerMarker?
 
         var bytes: [UInt8]? {
             packet?.bytes ?? rawBytes
@@ -203,7 +204,8 @@ final class PacketCapture {
             note: entry.note,
             origin: entry.origin == .mock ? .mock : .realBike,
             isIdentifying: entry.isIdentifying,
-            maskedOffsets: entry.maskedOffsets
+            maskedOffsets: entry.maskedOffsets,
+            marker: entry.marker
         ))
     }
 

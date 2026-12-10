@@ -21,9 +21,13 @@ nonisolated enum BikeConnectionText {
         status: BikeStatus,
         lastKnown: LastKnownBike?,
         isStalled: Bool,
+        showsPairingPrompt: Bool = false,
         now: Date
     ) -> Home {
         let seen = seenText(lastKnown, now: now)
+        if showsPairingPrompt, state?.isConnecting == true {
+            return Home(title: BikeConnectionManager.pairingPromptText, detail: seen, isActive: false)
+        }
         switch state {
         case nil, .demoData:
             let isLive = status.connection == .connected
@@ -59,7 +63,10 @@ nonisolated enum BikeConnectionText {
         }
     }
 
-    static func settings(_ state: BikeConnectionManagerState?, isStalled: Bool) -> Settings {
+    static func settings(_ state: BikeConnectionManagerState?, isStalled: Bool, showsPairingPrompt: Bool = false) -> Settings {
+        if showsPairingPrompt, state?.isConnecting == true {
+            return Settings(status: "Connecting", note: BikeConnectionManager.pairingPromptText, isActive: false)
+        }
         switch state {
         case nil, .demoData:
             return Settings(status: "Demo data", note: nil, isActive: false)

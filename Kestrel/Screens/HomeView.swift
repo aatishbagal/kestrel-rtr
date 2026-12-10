@@ -65,6 +65,7 @@ struct HomeView: View {
             status: session.status,
             lastKnown: lastKnownBike?.value(for: bikeSource),
             isStalled: connection?.isStreamStalled ?? false,
+            showsPairingPrompt: connection?.showsPairingPrompt ?? false,
             now: .now
         )
     }

@@ -28,6 +28,7 @@ public final class BLEBikeService: BikeTrafficLogging {
     enum LinkEvent {
         case radioChanged(BikeRadioState)
         case restored([BikeRestoredPeripheral])
+        case connectRequested(Date)
         case linked(Date)
         case discovered(Date)
         case notifyEnabled(Date, runsOpeningSequence: Bool)
@@ -36,7 +37,33 @@ public final class BLEBikeService: BikeTrafficLogging {
         case openingSequenceFinished
         case openingSequenceFailed(String)
         case firstRecord(Date)
-        case ended(BikeDisconnectCause, mode: ConnectionMode, phase: Phase, at: Date)
+        case ended(BikeDisconnectCause, mode: ConnectionMode, phase: Phase, at: Date, lastRecordAt: Date?)
+    }
+
+    public enum ScanStopReason: Hashable, Sendable {
+        case timeout
+        case connect
+        case owner
+        case sourceSwitch
+        case bluetoothOff
+
+        var text: String {
+            switch self {
+            case .timeout: "timeout"
+            case .connect: "connect"
+            case .owner: "owner"
+            case .sourceSwitch: "source switch"
+            case .bluetoothOff: "Bluetooth off"
+            }
+        }
+    }
+
+    // The latest value of a record whose changes are logged, and when it last changed. Kept raw.
+    public struct WatchedValue: Hashable, Sendable {
+        public let payload: [UInt8]
+        public let changedAt: Date
+
+        public var hex: String { BikeIdentifierMask.hex(payload, masking: []) }
     }
 
     public struct InfoReading: Hashable, Sendable, Identifiable {
@@ -99,6 +126,8 @@ public final class BLEBikeService: BikeTrafficLogging {
     public internal(set) var trialSessions: [BikeWriteTrialSession] = []
     public internal(set) var sendingStep: BikeWriteStep?
     public internal(set) var activeWindow: BikeListeningWindow?
+    public private(set) var watchedValues: [N112Tag: WatchedValue] = [:]
+    public internal(set) var markers: [OwnerMarkerEntry] = []
 
     @ObservationIgnored let transport: any BikeTransport
     @ObservationIgnored let defaults: UserDefaults
@@ -106,6 +135,7 @@ public final class BLEBikeService: BikeTrafficLogging {
     @ObservationIgnored private let scanTimeout: Duration
     @ObservationIgnored private let connectTimeout: Duration
     @ObservationIgnored let setupTimeout: Duration
+    @ObservationIgnored let pairingSetupTimeout: Duration
     @ObservationIgnored let listeningWindowDuration: Duration
     @ObservationIgnored let phoneStatusGap: Duration
     @ObservationIgnored let clock: BikeClock
@@ -119,6 +149,10 @@ public final class BLEBikeService: BikeTrafficLogging {
     @ObservationIgnored private var scanTimer: Task<Void, Never>?
     @ObservationIgnored private var connectTimer: Task<Void, Never>?
     @ObservationIgnored private var setupTimer: Task<Void, Never>?
+    @ObservationIgnored private var setupLinkedAt: Date?
+    @ObservationIgnored private(set) var isSetupLimitExtended = false
+    @ObservationIgnored private var lastRecordAt: Date?
+    @ObservationIgnored var nextMarkerID = 1
     @ObservationIgnored var linkObserver: ((LinkEvent) -> Void)?
     @ObservationIgnored private var runsSequenceOnThisLink = true
     @ObservationIgnored private var hasReceivedRecord = false
@@ -136,6 +170,7 @@ public final class BLEBikeService: BikeTrafficLogging {
         scanTimeout: Duration = .seconds(20),
         connectTimeout: Duration = .seconds(15),
         setupTimeout: Duration = BikeConnectionManager.notifyTimeout,
+        pairingSetupTimeout: Duration = BikeConnectionManager.pairingNotifyTimeout,
         listeningWindow: Duration = .seconds(10),
         phoneStatusGap: Duration = .milliseconds(200),
         clock: BikeClock = .system,
@@ -147,6 +182,7 @@ public final class BLEBikeService: BikeTrafficLogging {
         self.scanTimeout = scanTimeout
         self.connectTimeout = connectTimeout
         self.setupTimeout = setupTimeout
+        self.pairingSetupTimeout = pairingSetupTimeout
         listeningWindowDuration = listeningWindow
         self.phoneStatusGap = phoneStatusGap
         self.clock = clock
@@ -189,7 +225,7 @@ public final class BLEBikeService: BikeTrafficLogging {
     func stopEndingConnection() -> BikeDisconnectCause? {
         guard isActive else { return nil }
         isActive = false
-        stopScan()
+        stopScan(.sourceSwitch)
         guard phase != .idle else { return nil }
         let cause = BikeDisconnectCause.sourceSwitched(to: .mock)
         end(cause)
@@ -207,22 +243,27 @@ public final class BLEBikeService: BikeTrafficLogging {
         scanTimer = Task { [weak self] in
             try? await Task.sleep(for: timeout)
             guard !Task.isCancelled, let self, isScanning else { return }
-            log(.event, "Scan stopped after \(timeout.formatted(.units(allowed: [.seconds]))): \(advertisements.count) bike(s) found")
-            stopScan()
+            stopScan(.timeout, after: timeout)
         }
     }
 
     public func stopScan() {
+        stopScan(.owner)
+    }
+
+    func stopScan(_ reason: ScanStopReason, after timeout: Duration? = nil) {
         scanTimer?.cancel()
         scanTimer = nil
         guard isScanning else { return }
         isScanning = false
         transport.stopScan()
+        let after = timeout.map { " after \($0.formatted(.units(allowed: [.seconds])))" } ?? ""
+        log(.event, "Scan stopped (\(reason.text))\(after): \(advertisements.count) bike(s) found")
     }
 
     public func connect(to advertisement: BikeAdvertisement) {
         guard isActive, phase == .idle else { return }
-        stopScan()
+        stopScan(.connect)
         guard transport.connect(advertisement.id) else {
             fail("Could not connect: the bike is no longer known to iOS. Scan again.")
             return
@@ -234,7 +275,7 @@ public final class BLEBikeService: BikeTrafficLogging {
     // BikeConnectionManager stores it once the sequence has gone out.
     func connectForPairing(to advertisement: BikeAdvertisement) -> Bool {
         guard isActive, phase == .idle else { return false }
-        stopScan()
+        stopScan(.connect)
         guard transport.connect(advertisement.id) else {
             failure = "Could not connect: the bike is no longer known to iOS. Scan again."
             log(.event, "Pairing: could not connect, iOS no longer knows that bike. Not retrying.")
@@ -248,7 +289,7 @@ public final class BLEBikeService: BikeTrafficLogging {
     // bike appears. Refused unless nothing else is connecting or connected.
     func requestAutomaticConnection(to id: UUID) -> Bool {
         guard isActive, phase == .idle, radioState == .poweredOn else { return false }
-        stopScan()
+        stopScan(.connect)
         guard transport.retrieve(id), transport.connect(id) else {
             log(.event, "Pending connection request refused: iOS does not know the paired bike. Not retrying.")
             return false
@@ -303,7 +344,7 @@ public final class BLEBikeService: BikeTrafficLogging {
 
     public func reconnect() {
         guard isActive, phase == .idle, radioState == .poweredOn, let remembered = rememberedPeripheral else { return }
-        stopScan()
+        stopScan(.connect)
         guard transport.retrieve(remembered), transport.connect(remembered) else {
             fail("Reconnect failed: iOS does not know the remembered bike any more. Scan again.")
             return
@@ -362,6 +403,8 @@ public final class BLEBikeService: BikeTrafficLogging {
         origin == .openingSequence ? "Opening sequence: " : ""
     }
 
+    nonisolated public static let pairingNeededMessage = "The bike needs to be paired. Enter the number shown on the bike's display when iOS asks."
+
     nonisolated public static let acceptedOutcome = "accepted by CoreBluetooth (write without response has no acknowledgement)"
 
     private var hasWritableCharacteristic: Bool {
@@ -416,6 +459,10 @@ public final class BLEBikeService: BikeTrafficLogging {
         accumulator = N112TelemetryAccumulator()
         runsSequenceOnThisLink = true
         hasReceivedRecord = false
+        lastRecordAt = nil
+        watchedValues = [:]
+        setupLinkedAt = nil
+        isSetupLimitExtended = false
     }
 
     private func beginConnecting(_ id: UUID, name: String?, mode: ConnectionMode) {
@@ -423,6 +470,9 @@ public final class BLEBikeService: BikeTrafficLogging {
         phase = .connecting
         publish(BikeStatus(connection: .connecting))
         log(.event, "Connecting to \(name ?? "the remembered bike")")
+        if mode == .manual {
+            linkObserver?(.connectRequested(clock.now()))
+        }
         let timeout = connectTimeout
         connectTimer = Task { [weak self] in
             try? await Task.sleep(for: timeout)
@@ -431,17 +481,36 @@ public final class BLEBikeService: BikeTrafficLogging {
         }
     }
 
-    // Automatic and pairing connections: from the link coming up to notify on 5501 confirmed. The first
-    // connection after a launch took up to 10.5 s on the bike.
+    // Automatic and pairing connections: from the link coming up to notify on 5501 confirmed. On a new bond
+    // iOS shows its passkey pop-up while notify is being enabled, which took 9.5 s from link up on the bike,
+    // so pairing connections, and any setup the app went inactive in, get the longer limit.
     private func startSetupTimer() {
+        setupLinkedAt = clock.now()
+        isSetupLimitExtended = connectionMode == .pairing
+        scheduleSetupTimer()
+    }
+
+    private func scheduleSetupTimer() {
         setupTimer?.cancel()
-        let timeout = setupTimeout
+        guard let linkedAt = setupLinkedAt else { return }
+        let limit = isSetupLimitExtended ? pairingSetupTimeout : setupTimeout
+        let isExtended = isSetupLimitExtended
+        let remaining = linkedAt.addingTimeInterval(limit.timeInterval).timeIntervalSince(clock.now())
         let clock = clock
         setupTimer = Task { [weak self] in
-            try? await clock.sleep(timeout)
+            try? await clock.sleep(.milliseconds(max(Int((remaining * 1000).rounded(.up)), 0)))
             guard !Task.isCancelled, let self, phase == .discovering || phase == .enablingNotifications else { return }
-            abort("Notify on 5501 was not confirmed within \(timeout.formatted(.units(allowed: [.seconds])))")
+            let within = limit.formatted(.units(allowed: [.seconds]))
+            abort(isExtended ? "The pairing process was not completed within \(within)" : "Notify on 5501 was not confirmed within \(within)")
         }
+    }
+
+    // Allows the longer limit, counted from link up, for the setup under way. Nothing is retried or resent.
+    func extendSetupLimit() {
+        guard setupTimer != nil, !isSetupLimitExtended, phase == .discovering || phase == .enablingNotifications else { return }
+        isSetupLimitExtended = true
+        log(.event, "Setup limit extended to \(pairingSetupTimeout.formatted(.units(allowed: [.seconds]))) from link up while iOS pairing may be under way")
+        scheduleSetupTimer()
     }
 
     private func handle(_ event: BikeTransportEvent) {
@@ -450,7 +519,7 @@ public final class BLEBikeService: BikeTrafficLogging {
             radioState = state
             log(.event, "Bluetooth: \(Self.describe(state))")
             if state != .poweredOn {
-                stopScan()
+                stopScan(.bluetoothOff)
                 if phase != .idle {
                     if connectionMode == .manual {
                         failure = "Bluetooth turned \(Self.describe(state).lowercased())."
@@ -514,7 +583,8 @@ public final class BLEBikeService: BikeTrafficLogging {
             guard id == peripheral, characteristic == Self.notifyCharacteristic else { return }
             switch result {
             case .failure(let error) where error.requiresPairing:
-                abort("iOS asked to pair with the bike (\(error.message)). Kestrel does not pair at the iOS level.")
+                log(.event, "Enabling notifications on 5501 failed: \(error.message)")
+                abort(Self.pairingNeededMessage)
             case .failure(let error):
                 abort("Enabling notifications on 5501 failed: \(error.message)")
             case .success(false):
@@ -601,6 +671,7 @@ public final class BLEBikeService: BikeTrafficLogging {
                 let reading = FieldReading(tag: record.tag, bytes: bytes, value: record.summary, updatedAt: now, maskedOffsets: recordMask)
                 fields[record.tag] = reading
                 updateOpenSession { $0.decoded[record.tag] = reading }
+                watch(record, at: now)
                 switch record {
                 case .raw(let tag, _):
                     log(.event, "Raw record \(N112Record.tagHex(tag))", bytes: bytes, maskedOffsets: recordMask)
@@ -612,6 +683,10 @@ public final class BLEBikeService: BikeTrafficLogging {
             }
         }
         let recordCount = events.filter { if case .record = $0 { true } else { false } }.count
+        if recordCount > 0 {
+            lastRecordAt = now
+            updateOpenSession { $0.lastRecordAt = now }
+        }
         recordStreamRecords(recordCount, at: now)
         publishTelemetry()
         if recordCount > 0, !hasReceivedRecord {
@@ -619,6 +694,24 @@ public final class BLEBikeService: BikeTrafficLogging {
             linkObserver?(.firstRecord(now))
         }
     }
+
+    // One line per change of value, not per record, without interpreting the value.
+    private func watch(_ record: N112Record, at date: Date) {
+        guard let label = Self.watchedLabels[record.tag] else { return }
+        let payload = Array(record.bytes.dropFirst())
+        let previous = watchedValues[record.tag]
+        guard previous?.payload != payload else { return }
+        watchedValues[record.tag] = WatchedValue(payload: payload, changedAt: date)
+        if let previous {
+            log(.event, "\(label) \(previous.hex) to \(BikeIdentifierMask.hex(payload, masking: []))")
+        }
+    }
+
+    nonisolated public static let watchedLabels: [N112Tag: String] = [
+        .heartbeat: "Heartbeat",
+        .clusterEvent: "Cluster event",
+        .gear: "Gear",
+    ]
 
     private func finishInfoRead(_ current: (name: String, id: BikeCharacteristicID, isIdentifying: Bool), result: Result<[UInt8], BikeTransportError>) {
         pendingInfoReads.removeFirst()
@@ -665,9 +758,10 @@ public final class BLEBikeService: BikeTrafficLogging {
         }
         let mode = connectionMode ?? .manual
         let endedPhase = phase
+        let lastRecord = lastRecordAt
         log(.event, Self.logNote(for: cause, mode: mode, phase: endedPhase))
         resetConnection(cause)
-        linkObserver?(.ended(cause, mode: mode, phase: endedPhase, at: clock.now()))
+        linkObserver?(.ended(cause, mode: mode, phase: endedPhase, at: clock.now(), lastRecordAt: lastRecord))
     }
 
     private static func logNote(for cause: BikeDisconnectCause, mode: ConnectionMode, phase: Phase) -> String {
@@ -698,6 +792,7 @@ public final class BLEBikeService: BikeTrafficLogging {
         connectTimer = nil
         setupTimer?.cancel()
         setupTimer = nil
+        setupLinkedAt = nil
         peripheral = nil
         connectionMode = nil
         phase = .idle
@@ -727,8 +822,8 @@ public final class BLEBikeService: BikeTrafficLogging {
         }
     }
 
-    func log(_ direction: BikeTrafficEntry.Direction, _ note: String, bytes: [UInt8]? = nil, isIdentifying: Bool = false, maskedOffsets: Set<Int> = []) {
-        trafficBroadcaster.send(BikeTrafficEntry(direction: direction, bytes: bytes, note: note, origin: .realBike, isIdentifying: isIdentifying, maskedOffsets: maskedOffsets))
+    func log(_ direction: BikeTrafficEntry.Direction, _ note: String, bytes: [UInt8]? = nil, isIdentifying: Bool = false, maskedOffsets: Set<Int> = [], date: Date = .now, marker: OwnerMarker? = nil) {
+        trafficBroadcaster.send(BikeTrafficEntry(date: date, direction: direction, bytes: bytes, note: note, origin: .realBike, isIdentifying: isIdentifying, maskedOffsets: maskedOffsets, marker: marker))
     }
 
     nonisolated public static func withoutFinalPeriod(_ text: String) -> String {

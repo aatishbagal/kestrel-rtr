@@ -21,8 +21,10 @@ public struct BikeTrafficEntry: Hashable, Sendable {
     public let isIdentifying: Bool
     // Offsets of unique ID bytes, zeroed before the entry was made, so their true values never reach the log.
     public let maskedOffsets: Set<Int>
+    // Set only for an owner marker, which records what the owner did and is never sent to the bike.
+    public let marker: OwnerMarker?
 
-    public init(date: Date = .now, direction: Direction, bytes: [UInt8]? = nil, note: String, origin: Origin, isIdentifying: Bool = false, maskedOffsets: Set<Int> = []) {
+    public init(date: Date = .now, direction: Direction, bytes: [UInt8]? = nil, note: String, origin: Origin, isIdentifying: Bool = false, maskedOffsets: Set<Int> = [], marker: OwnerMarker? = nil) {
         self.date = date
         self.direction = direction
         self.bytes = bytes
@@ -30,6 +32,7 @@ public struct BikeTrafficEntry: Hashable, Sendable {
         self.origin = origin
         self.isIdentifying = isIdentifying
         self.maskedOffsets = maskedOffsets
+        self.marker = marker
     }
 }
 

@@ -40,6 +40,7 @@ private final class RecordingTransport: BikeTransport {
         let suite = "WriteTrialExportTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.set(runsOpeningSequence, forKey: OpeningSequenceSettings.standard.runsAfterConnectingKey)
+        defaults.set(250, forKey: OpeningSequenceSettings.standard.gapKey)
         let service = BLEBikeService(
             transport: transport,
             defaults: defaults,
@@ -167,6 +168,7 @@ private final class RecordingTransport: BikeTransport {
                 connectionMessage: .init(answer: .yes, timing: .withStart),
                 greeting: .init(answer: .yes, timing: .afterStart),
                 greetingWithoutM: .yes,
+                greetingContent: .appText,
                 bluetoothIcon: .init(answer: .no),
                 batteryIndicator: .init(answer: .yes, timing: .beforeStart)
             ),
@@ -195,6 +197,12 @@ private final class RecordingTransport: BikeTransport {
         #expect(sequence.ownerNotes.connectionMessageOnCluster == .init(seen: .yes, timing: .withStart))
         #expect(sequence.ownerNotes.greetingOnCluster == .init(seen: .yes, timing: .afterStart))
         #expect(sequence.ownerNotes.greetingWithoutM == .yes)
+        #expect(sequence.ownerNotes.greetingShows == .appText)
+        #expect(written.defaultGapMilliseconds == 500)
+        #expect(written.usedGapMilliseconds == 250)
+        #expect(written.app == export.app)
+        #expect(written.lastRecordAt != nil)
+        #expect(written.secondsFromLastRecordToDisconnect == 0)
         #expect(sequence.ownerNotes.bluetoothIconOnCluster == .init(seen: .no, timing: .unknown))
         #expect(sequence.ownerNotes.batteryIndicatorOnCluster == .init(seen: .yes, timing: .beforeStart))
 

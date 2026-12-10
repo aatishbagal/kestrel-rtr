@@ -41,6 +41,7 @@ private final class ManagerHarness {
         defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
         defaults.set(false, forKey: OpeningSequenceSettings.standard.runsAfterConnectingKey)
+        defaults.set(250, forKey: OpeningSequenceSettings.standard.gapKey)
         if paired {
             defaults.set(bikeID.uuidString, forKey: "bike")
             defaults.set(true, forKey: settings.pairedKey)
@@ -87,6 +88,11 @@ private final class ManagerHarness {
         transport.send(.connected(bikeID))
         transport.send(.discoveredGATT(bikeID, .success(gatt)))
         transport.send(.notifyStateChanged(bikeID, notifyID, .success(true)))
+    }
+
+    func linkUpWithoutNotify() {
+        transport.send(.connected(bikeID))
+        transport.send(.discoveredGATT(bikeID, .success(gatt)))
     }
 
     func goLive() async {
@@ -258,17 +264,21 @@ private func isFailed(_ state: BikeConnectionManagerState, at step: BikeConnecti
         #expect(harness.manager.state == .connectedNoData)
     }
 
-    @Test func notifyMustBeConfirmedWithinTheNamedTimeout() async {
+    @Test func setupMustFinishWithinTheNormalTimeoutWhenNothingPointsToPairing() async {
         let harness = ManagerHarness()
         harness.transport.send(.connected(bikeID))
-        harness.transport.send(.discoveredGATT(bikeID, .success(gatt)))
         await harness.clock.advance(by: .seconds(19))
-        #expect(harness.manager.state == .enablingNotify)
+        #expect(harness.manager.state == .discovering)
+        #expect(!harness.manager.showsPairingPrompt)
         await harness.clock.advance(by: .seconds(1))
-        #expect(isFailed(harness.manager.state, at: .notify))
+        #expect(isFailed(harness.manager.state, at: .discovery))
+        if case .failed(let reason, _) = harness.manager.state {
+            #expect(reason == "Notify on 5501 was not confirmed within \(BikeConnectionManager.notifyTimeout.formatted(.units(allowed: [.seconds])))")
+        }
         #expect(harness.cancels == 1)
         await harness.clock.advance(by: .seconds(120))
         #expect(harness.connects == 1)
+        #expect(harness.transport.writes.isEmpty)
     }
 
     @Test func ignitionOffIsBikeOffAndTheRequestIsReissuedAfterTheDelayOnlyOnce() async {
@@ -579,5 +589,196 @@ private func isFailed(_ state: BikeConnectionManagerState, at step: BikeConnecti
         #expect(harness.selectedSources == [.mock])
         #expect(harness.manager.state == .demoData)
         #expect(harness.connects == 0)
+    }
+}
+
+@MainActor
+@Suite struct PairingLeftToIOSTests {
+    private func failureReason(_ state: BikeConnectionManagerState) -> String? {
+        if case .failed(let reason, _) = state { reason } else { nil }
+    }
+
+    @Test func theLineAppearsAfterTheNamedDelayAndGoesWhenNotifyIsConfirmed() async {
+        let harness = ManagerHarness()
+        harness.transport.send(.connected(bikeID))
+        harness.transport.send(.discoveredGATT(bikeID, .success(gatt)))
+        await harness.clock.advance(by: BikeConnectionManager.pairingPromptDelay - .milliseconds(100))
+        #expect(!harness.manager.showsPairingPrompt)
+        await harness.clock.advance(by: .milliseconds(100))
+        #expect(harness.manager.showsPairingPrompt)
+        #expect(harness.manager.state == .enablingNotify)
+        harness.transport.send(.notifyStateChanged(bikeID, notifyID, .success(true)))
+        #expect(!harness.manager.showsPairingPrompt)
+        await harness.clock.advance(by: .seconds(5))
+        #expect(harness.transport.writes.map(\.bytes) == approvedRecords)
+    }
+
+    @Test func theLineAppearsAtOnceWhenTheAppGoesInactiveDuringSetup() async {
+        let harness = ManagerHarness()
+        harness.transport.send(.connected(bikeID))
+        harness.transport.send(.discoveredGATT(bikeID, .success(gatt)))
+        harness.manager.appActivityChanged(.inactive)
+        #expect(harness.manager.showsPairingPrompt)
+        harness.manager.appActivityChanged(.active)
+        #expect(harness.manager.showsPairingPrompt)
+        harness.transport.send(.notifyStateChanged(bikeID, notifyID, .success(true)))
+        #expect(!harness.manager.showsPairingPrompt)
+    }
+
+    @Test func theLineGoesWhenSetupEnds() async {
+        let harness = ManagerHarness()
+        harness.transport.send(.connected(bikeID))
+        harness.transport.send(.discoveredGATT(bikeID, .success(gatt)))
+        harness.manager.appActivityChanged(.inactive)
+        #expect(harness.manager.showsPairingPrompt)
+        harness.transport.send(.disconnected(bikeID, bikeEnded))
+        #expect(!harness.manager.showsPairingPrompt)
+    }
+
+    @Test func inactivityOutsideSetupShowsNothing() async {
+        let harness = ManagerHarness()
+        harness.manager.appActivityChanged(.background)
+        #expect(!harness.manager.showsPairingPrompt)
+        harness.manager.appActivityChanged(.active)
+        await harness.goLive()
+        harness.manager.appActivityChanged(.inactive)
+        #expect(!harness.manager.showsPairingPrompt)
+        #expect(harness.manager.state == .live)
+    }
+
+    @Test func inactivityDuringSetupExtendsTheLimitFromLinkUp() async {
+        let harness = ManagerHarness()
+        harness.transport.send(.connected(bikeID))
+        harness.manager.appActivityChanged(.inactive)
+        harness.transport.send(.discoveredGATT(bikeID, .success(gatt)))
+        await harness.clock.advance(by: .seconds(59))
+        #expect(harness.manager.state == .enablingNotify)
+        #expect(harness.cancels == 0)
+        await harness.clock.advance(by: .seconds(1))
+        #expect(isFailed(harness.manager.state, at: .notify))
+        #expect(failureReason(harness.manager.state) == "The pairing process was not completed within \(BikeConnectionManager.pairingNotifyTimeout.formatted(.units(allowed: [.seconds])))")
+        #expect(!harness.manager.showsPairingPrompt)
+        await harness.clock.advance(by: .seconds(600))
+        #expect(harness.connects == 1)
+        #expect(harness.transport.writes.isEmpty)
+    }
+
+    @Test func anAppAlreadyInTheBackgroundAtLinkUpGetsTheLongerLimit() async {
+        let harness = ManagerHarness()
+        harness.manager.appActivityChanged(.background)
+        harness.transport.send(.connected(bikeID))
+        #expect(harness.manager.showsPairingPrompt)
+        await harness.clock.advance(by: .seconds(30))
+        #expect(harness.manager.state == .discovering)
+        await harness.clock.advance(by: .seconds(30))
+        #expect(isFailed(harness.manager.state, at: .discovery))
+    }
+
+    @Test func pairingAlwaysAllowsTheLongerLimit() async {
+        let harness = ManagerHarness(paired: false, source: .mock)
+        harness.manager.startPairing()
+        harness.transport.send(.discovered(BikeAdvertisement(id: bikeID, name: "TVS123456", rssi: -55)))
+        harness.manager.pair(with: harness.service.advertisements[0])
+        harness.transport.send(.connected(bikeID))
+        await harness.clock.advance(by: .seconds(59))
+        #expect(harness.manager.pairing == .settingUp)
+        #expect(!harness.manager.showsPairingPrompt)
+        await harness.clock.advance(by: .seconds(1))
+        #expect(harness.manager.pairing == .failed("The pairing process was not completed within \(BikeConnectionManager.pairingNotifyTimeout.formatted(.units(allowed: [.seconds])))."))
+        #expect(harness.defaults.string(forKey: "bike") == nil)
+        #expect(harness.transport.writes.isEmpty)
+    }
+
+    @Test func aPairingCodeTypedWithinTheLongerLimitPairs() async {
+        let harness = ManagerHarness(paired: false, source: .mock)
+        harness.manager.startPairing()
+        harness.transport.send(.discovered(BikeAdvertisement(id: bikeID, name: "TVS123456", rssi: -55)))
+        harness.manager.pair(with: harness.service.advertisements[0])
+        harness.transport.send(.connected(bikeID))
+        harness.transport.send(.discoveredGATT(bikeID, .success(gatt)))
+        harness.manager.appActivityChanged(.inactive)
+        #expect(harness.manager.showsPairingPrompt)
+        await harness.clock.advance(by: .seconds(40))
+        harness.manager.appActivityChanged(.active)
+        harness.transport.send(.notifyStateChanged(bikeID, notifyID, .success(true)))
+        #expect(!harness.manager.showsPairingPrompt)
+        await harness.clock.advance(by: .seconds(5))
+        #expect(harness.manager.pairing == .paired)
+        #expect(harness.transport.writes.map(\.bytes) == approvedRecords)
+        #expect(!harness.transport.writes.contains { $0.bytes.first == 0x4D })
+    }
+
+    @Test func aPairingErrorStopsWithThePlainWordingAndNoRetry() async {
+        let harness = ManagerHarness()
+        harness.transport.send(.connected(bikeID))
+        harness.transport.send(.discoveredGATT(bikeID, .success(gatt)))
+        harness.manager.appActivityChanged(.inactive)
+        harness.transport.send(.notifyStateChanged(bikeID, notifyID, .failure(BikeTransportError(message: "CBATTErrorDomain 5: Authentication is insufficient.", requiresPairing: true))))
+        harness.manager.appActivityChanged(.active)
+        #expect(isFailed(harness.manager.state, at: .notify))
+        #expect(failureReason(harness.manager.state) == BLEBikeService.pairingNeededMessage)
+        #expect(BLEBikeService.pairingNeededMessage == "The bike needs to be paired. Enter the number shown on the bike's display when iOS asks.")
+        #expect(!harness.manager.showsPairingPrompt)
+        #expect(harness.cancels == 1)
+        await harness.clock.advance(by: .seconds(600))
+        #expect(harness.connects == 1)
+        #expect(harness.transport.writes.isEmpty)
+    }
+
+    @Test func aPairingErrorWhilePairingSaysTheSame() async {
+        let harness = ManagerHarness(paired: false, source: .mock)
+        harness.manager.startPairing()
+        harness.transport.send(.discovered(BikeAdvertisement(id: bikeID, name: "TVS123456", rssi: -55)))
+        harness.manager.pair(with: harness.service.advertisements[0])
+        harness.linkUpWithoutNotify()
+        harness.transport.send(.notifyStateChanged(bikeID, notifyID, .failure(BikeTransportError(message: "CBATTErrorDomain 15: Encryption is insufficient.", requiresPairing: true))))
+        #expect(harness.manager.pairing == .failed(BLEBikeService.pairingNeededMessage))
+        #expect(harness.defaults.string(forKey: "bike") == nil)
+        await harness.clock.advance(by: .seconds(120))
+        #expect(harness.connects == 1)
+    }
+
+    @Test func aManualConnectionGetsATimingRowLikeTheOthers() async throws {
+        let harness = ManagerHarness(connectsAutomatically: false)
+        #expect(harness.connects == 0)
+        harness.service.reconnect()
+        await harness.clock.advance(by: .milliseconds(800))
+        await harness.goLive()
+        await harness.clock.advance(by: .seconds(10))
+        harness.transport.send(.valueUpdated(bikeID, notifyID, .success([0x56, 0x01])))
+        await harness.clock.advance(by: .seconds(2))
+        harness.transport.send(.disconnected(bikeID, ignitionOff))
+        let timing = try #require(harness.manager.timings.last)
+        #expect(timing.kind == .manual)
+        #expect(timing.linkedAt != nil)
+        #expect(timing.discoveredAt != nil)
+        #expect(timing.notifyAt != nil)
+        #expect(timing.startSentAt == nil)
+        #expect(timing.firstRecordAt != nil)
+        #expect(timing.lastRecordAt.map { abs(harness.clock.now.timeIntervalSince($0) - 2) < 0.001 } == true)
+        #expect(timing.endedAt == harness.clock.now)
+        #expect(timing.requestedAt < (timing.linkedAt ?? .distantPast))
+        #expect(timing.endNote?.contains("CBError 6") == true)
+        #expect(harness.manager.timings.count == 1)
+    }
+
+    @Test func theDefaultGapIsUsedOnAutomaticConnectionsUnlessTheOwnerChangedIt() async throws {
+        let harness = ManagerHarness()
+        harness.defaults.removeObject(forKey: OpeningSequenceSettings.standard.gapKey)
+        harness.linkUp()
+        await harness.clock.advance(by: .seconds(5))
+        #expect(harness.service.trialSessions.last?.openingSequence?.gap == .milliseconds(500))
+        let writes = try #require(harness.service.trialSessions.last?.writes)
+        #expect(writes.map(\.bytes) == approvedRecords)
+        #expect(abs(writes[1].date.timeIntervalSince(writes[0].date) - 0.5) < 0.001)
+        #expect(abs(writes[4].date.timeIntervalSince(writes[3].date) - 0.5) < 0.001)
+
+        harness.transport.send(.disconnected(bikeID, ignitionOff))
+        harness.defaults.set(300, forKey: OpeningSequenceSettings.standard.gapKey)
+        await harness.clock.advance(by: BikeConnectionManager.minimumReconnectDelay)
+        harness.linkUp()
+        await harness.clock.advance(by: .seconds(5))
+        #expect(harness.service.trialSessions.last?.openingSequence?.gap == .milliseconds(300))
+        #expect(harness.defaults.integer(forKey: OpeningSequenceSettings.standard.gapKey) == 300)
     }
 }

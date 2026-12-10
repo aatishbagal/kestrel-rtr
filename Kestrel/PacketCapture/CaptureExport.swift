@@ -6,10 +6,12 @@ import UniformTypeIdentifiers
 
 // The traffic log and the write trial sessions as a JSON file, written only when the share sheet asks for
 // it. Bytes that may identify the bike are left out unless the developer turns redaction off. Unique ID
-// bytes are masked as XX before they reach the log, so they never appear, whatever the setting.
+// bytes are masked as XX before they reach the log, so they never appear, whatever the setting. Entries are
+// sorted by time; sequence keeps the order they reached the log in.
 nonisolated struct CaptureExport: Transferable {
     struct Document: Codable, Equatable {
         struct Entry: Codable, Equatable {
+            let sequence: Int
             let timestamp: Date
             let direction: PacketCapture.Direction
             let source: PacketCapture.Origin
@@ -18,6 +20,7 @@ nonisolated struct CaptureExport: Transferable {
             let byteCount: Int?
             let redacted: Bool
             let note: String
+            let ownerMarker: OwnerMarker?
         }
 
         struct App: Codable, Equatable {
@@ -86,6 +89,7 @@ nonisolated struct CaptureExport: Transferable {
                 struct OwnerNotes: Codable, Equatable {
                     let connectionMessageOnCluster: Sighting
                     let greetingOnCluster: Sighting
+                    let greetingShows: OpeningSequenceGreetingContent
                     let greetingWithoutM: BikeTrialAnswer
                     let bluetoothIconOnCluster: Sighting
                     let batteryIndicatorOnCluster: Sighting
@@ -122,9 +126,14 @@ nonisolated struct CaptureExport: Transferable {
 
             let session: Int
             let source: PacketCapture.Origin
+            let app: App
             let startedAt: Date
             let endedAt: Date?
             let connectedSeconds: Double
+            let lastRecordAt: Date?
+            let secondsFromLastRecordToDisconnect: Double?
+            let defaultGapMilliseconds: Int
+            let usedGapMilliseconds: Int?
             let networkClassSent: [UInt8]
             let writes: [Write]
             let windows: [Window]
@@ -155,15 +164,20 @@ nonisolated struct CaptureExport: Transferable {
                 let notifyAt: Date?
                 let startSentAt: Date?
                 let firstRecordAt: Date?
+                let lastRecordAt: Date?
                 let endedAt: Date?
                 let secondsRequestToLink: Double?
                 let secondsLinkToDiscovery: Double?
                 let secondsDiscoveryToNotify: Double?
                 let secondsStartToFirstRecord: Double?
+                let secondsConnected: Double?
+                let secondsFromLastRecordToDisconnect: Double?
                 let endedBecause: String?
             }
 
             let notifyTimeoutSeconds: Double
+            let pairingNotifyTimeoutSeconds: Double
+            let pairingPromptDelaySeconds: Double
             let noDataTimeoutSeconds: Double
             let minimumReconnectDelaySeconds: Double
             let states: [StateChange]
@@ -222,9 +236,10 @@ nonisolated struct CaptureExport: Transferable {
             exportedAt: exportedAt,
             app: app,
             source: source == .mock ? .mock : .realBike,
-            entries: entries.map { entry in
+            entries: entries.sorted { ($0.date, $0.id) < ($1.date, $1.id) }.map { entry in
                 let redacted = redactsIdentifiers && entry.isIdentifying
                 return Document.Entry(
+                    sequence: entry.id,
                     timestamp: entry.date,
                     direction: entry.direction,
                     source: entry.origin,
@@ -232,7 +247,8 @@ nonisolated struct CaptureExport: Transferable {
                     hex: redacted ? nil : entry.bytes.map { BikeIdentifierMask.hex($0, masking: entry.maskedOffsets) },
                     byteCount: entry.bytes?.count,
                     redacted: redacted,
-                    note: entry.note
+                    note: entry.note,
+                    ownerMarker: entry.marker
                 )
             },
             writeTrial: trialSessions.map(exported),
@@ -245,6 +261,8 @@ nonisolated struct CaptureExport: Transferable {
         guard !connectionHistory.isEmpty || !connectionTimings.isEmpty else { return nil }
         return .init(
             notifyTimeoutSeconds: Double(Self.milliseconds(BikeConnectionManager.notifyTimeout)) / 1000,
+            pairingNotifyTimeoutSeconds: Double(Self.milliseconds(BikeConnectionManager.pairingNotifyTimeout)) / 1000,
+            pairingPromptDelaySeconds: Double(Self.milliseconds(BikeConnectionManager.pairingPromptDelay)) / 1000,
             noDataTimeoutSeconds: Double(Self.milliseconds(BikeConnectionManager.noDataTimeout)) / 1000,
             minimumReconnectDelaySeconds: Double(Self.milliseconds(BikeConnectionManager.minimumReconnectDelay)) / 1000,
             states: connectionHistory.map { .init(time: $0.date, state: $0.state.summary, cause: $0.cause) },
@@ -258,11 +276,14 @@ nonisolated struct CaptureExport: Transferable {
                     notifyAt: timing.notifyAt,
                     startSentAt: timing.startSentAt,
                     firstRecordAt: timing.firstRecordAt,
+                    lastRecordAt: timing.lastRecordAt,
                     endedAt: timing.endedAt,
                     secondsRequestToLink: Self.seconds(from: timing.requestedAt, to: timing.linkedAt),
                     secondsLinkToDiscovery: Self.seconds(from: timing.linkedAt, to: timing.discoveredAt),
                     secondsDiscoveryToNotify: Self.seconds(from: timing.discoveredAt, to: timing.notifyAt),
                     secondsStartToFirstRecord: Self.seconds(from: timing.startSentAt, to: timing.firstRecordAt),
+                    secondsConnected: Self.seconds(from: timing.notifyAt, to: timing.notifyAt == nil ? nil : timing.endedAt ?? exportedAt),
+                    secondsFromLastRecordToDisconnect: Self.seconds(from: timing.lastRecordAt, to: timing.endedAt),
                     endedBecause: timing.endNote
                 )
             }
@@ -278,9 +299,14 @@ nonisolated struct CaptureExport: Transferable {
         Document.WriteTrialSession(
             session: session.id,
             source: .realBike,
+            app: app,
             startedAt: session.startedAt,
             endedAt: session.endedAt,
             connectedSeconds: (session.connectedSeconds(at: exportedAt) * 1000).rounded() / 1000,
+            lastRecordAt: session.lastRecordAt,
+            secondsFromLastRecordToDisconnect: session.secondsFromLastRecordToDisconnect.map(Self.roundedSeconds),
+            defaultGapMilliseconds: OpeningSequence.defaultGapMilliseconds,
+            usedGapMilliseconds: session.openingSequence.map { Self.milliseconds($0.gap) },
             networkClassSent: session.networkClassesSent.map(\.rawValue),
             writes: session.writes.map {
                 .init(
@@ -353,6 +379,7 @@ nonisolated struct CaptureExport: Transferable {
             ownerNotes: .init(
                 connectionMessageOnCluster: .init(notes.connectionMessage),
                 greetingOnCluster: .init(notes.greeting),
+                greetingShows: notes.greetingContent,
                 greetingWithoutM: notes.greetingWithoutM,
                 bluetoothIconOnCluster: .init(notes.bluetoothIcon),
                 batteryIndicatorOnCluster: .init(notes.batteryIndicator)

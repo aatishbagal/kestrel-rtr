@@ -3,7 +3,8 @@ import SwiftUI
 
 // One-time pairing: asks for Bluetooth only now, lists bikes whose names start with TVS, connects to the
 // one the owner picks and sends the opening sequence once so the cluster reacts. The bike is remembered only
-// once the sequence has gone out.
+// once the sequence has gone out. On a new bond iOS shows its own pop-up for the number on the bike's
+// display; Kestrel only says that pairing is waiting to be completed.
 struct BikePairingSheet: View {
     let manager: BikeConnectionManager
 
@@ -83,6 +84,9 @@ struct BikePairingSheet: View {
             SettingsRow("Pairing") {
                 Text(pairingText)
                     .foregroundStyle(manager.pairing == .paired ? Color.bone : Color.boneSecondary)
+            }
+            if manager.showsPairingPrompt, manager.pairing?.isConnecting == true {
+                note(BikeConnectionManager.pairingPromptText)
             }
             if case .failed(let reason) = manager.pairing {
                 note(reason)

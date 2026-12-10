@@ -82,8 +82,9 @@ private let approved: [[UInt8]] = [
     [0x48, 0x07, 0x25, 0x01],
 ]
 
+// The timing tests pin the gap they were written for; the default has its own test.
 @MainActor
-private func makeHarness(runsAfterConnecting: Bool = true, gap: Int? = nil) -> (Harness, FakeClock) {
+private func makeHarness(runsAfterConnecting: Bool = true, gap: Int? = 250) -> (Harness, FakeClock) {
     let clock = FakeClock(now: start)
     let harness = Harness(listeningWindow: .seconds(30), phoneStatusGap: .milliseconds(200), clock: clock.bikeClock)
     harness.defaults.set(runsAfterConnecting, forKey: settings.runsAfterConnectingKey)
@@ -327,7 +328,7 @@ private func reconnect(_ harness: Harness) {
     }
 
     @Test func theButtonSendsTheFrozenPlanItShowed() async throws {
-        let (harness, clock) = makeHarness(runsAfterConnecting: false)
+        let (harness, clock) = makeHarness(runsAfterConnecting: false, gap: nil)
         harness.connect()
         await clock.advance(by: .seconds(2))
         let plan = try #require(harness.service.openingSequencePlan())
@@ -347,10 +348,10 @@ private func reconnect(_ harness: Harness) {
         #expect(OpeningSequence.clampedGap(milliseconds: 99) == 100)
         #expect(OpeningSequence.clampedGap(milliseconds: 250) == 250)
         #expect(OpeningSequence.clampedGap(milliseconds: 1001) == 1000)
-        #expect(OpeningSequence.defaultGapMilliseconds == 250)
+        #expect(OpeningSequence.defaultGapMilliseconds == 500)
         #expect(OpeningSequence.delayAfterNotify == .milliseconds(500))
         let defaults = try #require(UserDefaults(suiteName: "OpeningSequenceTests.\(UUID().uuidString)"))
-        #expect(settings.gapMilliseconds(in: defaults) == 250)
+        #expect(settings.gapMilliseconds(in: defaults) == 500)
         defaults.set(20, forKey: settings.gapKey)
         #expect(settings.gapMilliseconds(in: defaults) == 100)
         defaults.set(5000, forKey: settings.gapKey)

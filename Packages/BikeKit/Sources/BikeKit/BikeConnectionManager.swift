@@ -88,6 +88,14 @@ public enum BikePairingState: Hashable, Sendable {
     }
 }
 
+// The app's foreground state, fed in by the app from its scene phase. The iOS pairing pop-up makes the app
+// inactive while it is open.
+public enum BikeAppActivity: Hashable, Sendable {
+    case active
+    case inactive
+    case background
+}
+
 public struct BikeConnectionSettings: Sendable {
     public let pairedKey: String
     public let connectsAutomaticallyKey: String
@@ -115,6 +123,11 @@ public struct BikeConnectionSettings: Sendable {
 @Observable
 public final class BikeConnectionManager {
     nonisolated public static let notifyTimeout = Duration.seconds(20)
+    // From link up, once the app went inactive during setup or the pairing line was shown, and always when
+    // pairing: iOS shows its passkey pop-up while notify on 5501 is being enabled on a new bond.
+    nonisolated public static let pairingNotifyTimeout = Duration.seconds(60)
+    nonisolated public static let pairingPromptDelay = Duration.seconds(3)
+    nonisolated public static let pairingPromptText = "Complete the pairing process"
     nonisolated public static let noDataTimeout = Duration.seconds(5)
     nonisolated public static let minimumReconnectDelay = Duration.seconds(5)
     nonisolated public static let historyLimit = 500
@@ -130,6 +143,7 @@ public final class BikeConnectionManager {
             case automatic
             case pairing
             case restored
+            case manual
         }
 
         public let id: Int
@@ -140,6 +154,7 @@ public final class BikeConnectionManager {
         public internal(set) var notifyAt: Date?
         public internal(set) var startSentAt: Date?
         public internal(set) var firstRecordAt: Date?
+        public internal(set) var lastRecordAt: Date?
         public internal(set) var endedAt: Date?
         public internal(set) var endNote: String?
     }
@@ -169,6 +184,8 @@ public final class BikeConnectionManager {
     public private(set) var pairing: BikePairingState?
     public private(set) var history: [StateChange] = []
     public private(set) var timings: [ConnectionTiming] = []
+    // True while setup waits for notify on 5501 and iOS may be showing its pairing pop-up.
+    public private(set) var showsPairingPrompt = false
 
     @ObservationIgnored public var onSelectSource: ((BikeSource) -> Void)?
     @ObservationIgnored private let defaults: UserDefaults
@@ -185,6 +202,8 @@ public final class BikeConnectionManager {
     @ObservationIgnored private var startedServiceForPairing = false
     @ObservationIgnored private var reissueTask: Task<Void, Never>?
     @ObservationIgnored private var noDataTask: Task<Void, Never>?
+    @ObservationIgnored private var pairingPromptTask: Task<Void, Never>?
+    @ObservationIgnored private var appActivity = BikeAppActivity.active
     @ObservationIgnored private var nextTimingID = 1
 
     public init(
@@ -246,6 +265,14 @@ public final class BikeConnectionManager {
             return
         }
         evaluate()
+    }
+
+    public func appActivityChanged(_ activity: BikeAppActivity) {
+        guard activity != appActivity else { return }
+        appActivity = activity
+        if activity != .active, isSettingUp {
+            showPairingPrompt(because: "the app became inactive during setup")
+        }
     }
 
     public func connectsAutomaticallyChanged() {
@@ -395,6 +422,9 @@ public final class BikeConnectionManager {
             restored = peripherals
             evaluate()
 
+        case .connectRequested:
+            beginTiming(.manual)
+
         case .linked(let date):
             link = .discovering
             updateTiming { $0.linkedAt = date }
@@ -402,13 +432,18 @@ public final class BikeConnectionManager {
                 pairing = .settingUp
             }
             refresh("Link up")
+            if appActivity != .active {
+                showPairingPrompt(because: "the app was inactive when the link came up")
+            }
 
         case .discovered(let date):
             link = .enablingNotify
             updateTiming { $0.discoveredAt = date }
             refresh("Services discovered")
+            schedulePairingPrompt()
 
         case .notifyEnabled(let date, let runsOpeningSequence):
+            hidePairingPrompt()
             link = .startingStream
             updateTiming { $0.notifyAt = date }
             if pairing?.isConnecting == true {
@@ -447,21 +482,21 @@ public final class BikeConnectionManager {
             updateTiming { $0.firstRecordAt = date }
             refresh("First record received")
 
-        case .ended(let cause, let mode, let phase, let date):
-            ended(cause, mode: mode, phase: phase, at: date)
+        case .ended(let cause, let mode, let phase, let date, let lastRecordAt):
+            ended(cause, mode: mode, phase: phase, at: date, lastRecordAt: lastRecordAt)
         }
     }
 
-    private func ended(_ cause: BikeDisconnectCause, mode: BLEBikeService.ConnectionMode, phase: BLEBikeService.Phase, at date: Date) {
+    private func ended(_ cause: BikeDisconnectCause, mode: BLEBikeService.ConnectionMode, phase: BLEBikeService.Phase, at date: Date, lastRecordAt: Date?) {
         link = nil
+        hidePairingPrompt()
         noDataTask?.cancel()
         noDataTask = nil
         defaults.set(false, forKey: settings.sequenceRanOnLinkKey)
-        if mode != .manual {
-            updateTiming {
-                $0.endedAt = date
-                $0.endNote = cause.note
-            }
+        updateTiming {
+            $0.lastRecordAt = lastRecordAt
+            $0.endedAt = date
+            $0.endNote = cause.note
         }
         notBefore = date.addingTimeInterval(Self.minimumReconnectDelay.timeInterval)
 
@@ -608,6 +643,39 @@ public final class BikeConnectionManager {
         reissueTask = nil
         noDataTask?.cancel()
         noDataTask = nil
+    }
+
+    // MARK: Pairing left to iOS
+
+    private var isSettingUp: Bool {
+        link == .discovering || link == .enablingNotify
+    }
+
+    private func schedulePairingPrompt() {
+        pairingPromptTask?.cancel()
+        let clock = clock
+        pairingPromptTask = Task { [weak self] in
+            try? await clock.sleep(Self.pairingPromptDelay)
+            guard !Task.isCancelled, let self, link == .enablingNotify else { return }
+            pairingPromptTask = nil
+            showPairingPrompt(because: "notify on 5501 was not confirmed within \(Self.pairingPromptDelay.formatted(.units(allowed: [.seconds])))")
+        }
+    }
+
+    // Shows the plain line only. iOS shows its own pop-up for the number on the bike's display.
+    private func showPairingPrompt(because reason: String) {
+        pairingPromptTask?.cancel()
+        pairingPromptTask = nil
+        guard !showsPairingPrompt else { return }
+        showsPairingPrompt = true
+        service.log(.event, "Waiting for iOS pairing: \(reason). Showing \"\(Self.pairingPromptText)\"")
+        service.extendSetupLimit()
+    }
+
+    private func hidePairingPrompt() {
+        pairingPromptTask?.cancel()
+        pairingPromptTask = nil
+        showsPairingPrompt = false
     }
 
     // MARK: State

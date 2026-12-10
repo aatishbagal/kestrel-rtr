@@ -92,6 +92,7 @@ public struct BikeWriteTrialSession: Hashable, Sendable, Identifiable {
     public internal(set) var runsOpeningSequenceAfterConnecting = false
     public internal(set) var openingSequence: OpeningSequenceRun?
     public internal(set) var streamHealth: BikeStreamHealth?
+    public internal(set) var lastRecordAt: Date?
 
     public var stepsSent: Set<BikeWriteStep> {
         Set(writes.filter(\.accepted).map(\.step))
@@ -103,6 +104,12 @@ public struct BikeWriteTrialSession: Hashable, Sendable, Identifiable {
 
     public var isOpen: Bool {
         endedAt == nil
+    }
+
+    // How long the bike had been silent when the link ended. Nil while connected or when no record came.
+    public var secondsFromLastRecordToDisconnect: TimeInterval? {
+        guard let endedAt, let lastRecordAt else { return nil }
+        return max(endedAt.timeIntervalSince(lastRecordAt), 0)
     }
 
     // From notify on 5501 confirmed to the disconnect, or to now while still connected.

@@ -102,61 +102,106 @@ struct WriteTrialBlock: View {
     }
 }
 
-// The owner's notes for each step sent by hand in the latest session, and once for its opening sequence,
-// kept after a disconnect so they can be ticked once the bike is parked, and exported with the capture.
+// The owner's notes for every connection of this app run: once for its opening sequence and for each step
+// sent by hand. They stay editable after the disconnect, so they can be filled in after the ride, and are
+// exported with the capture.
 struct WriteTrialResults: View {
     let bike: BLEBikeService
-    let session: BikeWriteTrialSession
+
+    @State private var selectedSession: Int?
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    static func hasNotes(_ session: BikeWriteTrialSession) -> Bool {
+        hasSequenceNotes(session) || !session.manualStepsSent.isEmpty
+    }
+
+    private static func hasSequenceNotes(_ session: BikeWriteTrialSession) -> Bool {
+        session.openingSequence != nil && session.writes.contains { $0.origin == .openingSequence && $0.accepted }
+    }
+
+    private var sessions: [BikeWriteTrialSession] {
+        bike.trialSessions.filter(Self.hasNotes).reversed()
+    }
+
+    private var session: BikeWriteTrialSession? {
+        sessions.first { $0.id == selectedSession } ?? sessions.first
+    }
 
     var body: some View {
         SettingsGroup("Write trial results") {
-            Text("Tick what the cluster showed after each step. These go into the export as owner notes.")
+            Text("Tick what the cluster showed. Notes for every connection since Kestrel started stay editable and go into the export as owner notes.")
                 .font(.kestrelSecondaryLabel)
                 .foregroundStyle(Color.boneSecondary)
                 .padding(.vertical, 6)
-            if let run = session.openingSequence, session.writes.contains(where: { $0.origin == .openingSequence && $0.accepted }) {
-                sequenceNotes(run.observation)
+            if sessions.count > 1 {
+                picker("Connection", selection: sessionBinding, options: sessions.map(\.id), stacksAtAccessibilitySizes: true) { id in
+                    sessions.first { $0.id == id }.map(Self.sessionTitle) ?? ""
+                }
             }
-            ForEach(session.manualStepsSent.sorted()) { step in
-                Text("After \(step.code)")
-                    .font(.kestrelSecondaryLabel)
-                    .foregroundStyle(Color.boneSecondary)
-                    .padding(.top, 6)
-                answerRow("Bluetooth icon on cluster", step: step, answer: \.bluetoothIcon)
-                answerRow("Telemetry started", step: step, answer: \.telemetryStarted)
-                answerRow("Connection message on cluster", step: step, answer: \.connectionMessage)
-                answerRow("Greeting on cluster", step: step, answer: \.greeting)
-                answerRow("Battery indicator on cluster", step: step, answer: \.batteryIndicator)
+            if let session {
+                notes(for: session)
             }
         }
     }
 
+    private var sessionBinding: Binding<Int> {
+        Binding {
+            session?.id ?? 0
+        } set: { newValue in
+            selectedSession = newValue
+        }
+    }
+
+    static func sessionTitle(_ session: BikeWriteTrialSession) -> String {
+        let time = session.startedAt.formatted(date: .omitted, time: .shortened)
+        return session.isOpen ? "\(session.id), connected" : "\(session.id) at \(time)"
+    }
+
     @ViewBuilder
-    private func sequenceNotes(_ observation: OpeningSequenceObservation) -> some View {
+    private func notes(for session: BikeWriteTrialSession) -> some View {
+        if let run = session.openingSequence, Self.hasSequenceNotes(session) {
+            sequenceNotes(run.observation, in: session)
+        }
+        ForEach(session.manualStepsSent.sorted()) { step in
+            Text("After \(step.code)")
+                .font(.kestrelSecondaryLabel)
+                .foregroundStyle(Color.boneSecondary)
+                .padding(.top, 6)
+            answerRow("Bluetooth icon on cluster", step: step, session: session, answer: \.bluetoothIcon)
+            answerRow("Telemetry started", step: step, session: session, answer: \.telemetryStarted)
+            answerRow("Connection message on cluster", step: step, session: session, answer: \.connectionMessage)
+            answerRow("Greeting on cluster", step: step, session: session, answer: \.greeting)
+            answerRow("Battery indicator on cluster", step: step, session: session, answer: \.batteryIndicator)
+        }
+    }
+
+    @ViewBuilder
+    private func sequenceNotes(_ observation: OpeningSequenceObservation, in session: BikeWriteTrialSession) -> some View {
         Text("During the opening sequence")
             .font(.kestrelSecondaryLabel)
             .foregroundStyle(Color.boneSecondary)
             .padding(.top, 6)
-        sightingRows("Connection message on cluster", observation: observation, sighting: \.connectionMessage)
-        sightingRows("Greeting on cluster", observation: observation, sighting: \.greeting)
+        sightingRows("Connection message on cluster", observation: observation, sighting: \.connectionMessage, in: session)
+        sightingRows("Greeting on cluster", observation: observation, sighting: \.greeting, in: session)
         if observation.greeting.answer == .yes {
-            picker("Greeting appeared without M", selection: sequenceBinding(\.greetingWithoutM), options: BikeTrialAnswer.allCases) { $0.title }
+            picker("Greeting shows", selection: sequenceBinding(\.greetingContent, in: session), options: OpeningSequenceGreetingContent.allCases) { $0.title }
+            picker("Greeting appeared without M", selection: sequenceBinding(\.greetingWithoutM, in: session), options: BikeTrialAnswer.allCases) { $0.title }
         }
-        sightingRows("Bluetooth icon on cluster", observation: observation, sighting: \.bluetoothIcon)
-        sightingRows("Battery indicator on cluster", observation: observation, sighting: \.batteryIndicator)
+        sightingRows("Bluetooth icon on cluster", observation: observation, sighting: \.bluetoothIcon, in: session)
+        sightingRows("Battery indicator on cluster", observation: observation, sighting: \.batteryIndicator, in: session)
     }
 
     @ViewBuilder
-    private func sightingRows(_ title: String, observation: OpeningSequenceObservation, sighting: WritableKeyPath<OpeningSequenceObservation, OpeningSequenceSighting>) -> some View {
-        picker(title, selection: sequenceBinding(sighting.appending(path: \.answer)), options: BikeTrialAnswer.allCases) { $0.title }
+    private func sightingRows(_ title: String, observation: OpeningSequenceObservation, sighting: WritableKeyPath<OpeningSequenceObservation, OpeningSequenceSighting>, in session: BikeWriteTrialSession) -> some View {
+        picker(title, selection: sequenceBinding(sighting.appending(path: \.answer), in: session), options: BikeTrialAnswer.allCases) { $0.title }
         if observation[keyPath: sighting].answer == .yes {
-            picker("When", selection: sequenceBinding(sighting.appending(path: \.timing)), options: OpeningSequenceTiming.allCases) { $0.title }
+            picker("When", selection: sequenceBinding(sighting.appending(path: \.timing), in: session), options: OpeningSequenceTiming.allCases) { $0.title }
         }
     }
 
-    private func sequenceBinding<Value>(_ path: WritableKeyPath<OpeningSequenceObservation, Value>) -> Binding<Value> {
+    private func sequenceBinding<Value>(_ path: WritableKeyPath<OpeningSequenceObservation, Value>, in session: BikeWriteTrialSession) -> Binding<Value> {
         Binding {
             (session.openingSequence?.observation ?? OpeningSequenceObservation())[keyPath: path]
         } set: { newValue in
@@ -166,11 +211,15 @@ struct WriteTrialResults: View {
         }
     }
 
-    private func picker<Value: Hashable>(_ title: String, selection: Binding<Value>, options: [Value], label: @escaping (Value) -> String) -> some View {
-        HStack {
+    private func picker<Value: Hashable>(_ title: String, selection: Binding<Value>, options: [Value], stacksAtAccessibilitySizes: Bool = false, label: @escaping (Value) -> String) -> some View {
+        let stacks = stacksAtAccessibilitySizes && dynamicTypeSize.isAccessibilitySize
+        let layout = stacks ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+        return layout {
             Text(title)
                 .accessibilityHidden(true)
-            Spacer(minLength: 8)
+            if !stacks {
+                Spacer(minLength: 8)
+            }
             Picker(title, selection: selection) {
                 ForEach(options, id: \.self) { option in
                     Text(label(option)).tag(option)
@@ -183,7 +232,7 @@ struct WriteTrialResults: View {
         }
     }
 
-    private func answerRow(_ title: String, step: BikeWriteStep, answer: WritableKeyPath<BikeTrialObservation, BikeTrialAnswer>) -> some View {
+    private func answerRow(_ title: String, step: BikeWriteStep, session: BikeWriteTrialSession, answer: WritableKeyPath<BikeTrialObservation, BikeTrialAnswer>) -> some View {
         let selection = Binding {
             session.observations[step]?[keyPath: answer] ?? .unknown
         } set: { newValue in

@@ -53,7 +53,11 @@ struct SettingsView: View {
     }
 
     private var bike: some View {
-        let text = BikeConnectionText.settings(connection?.state, isStalled: connection?.isStreamStalled ?? false)
+        let text = BikeConnectionText.settings(
+            connection?.state,
+            isStalled: connection?.isStreamStalled ?? false,
+            showsPairingPrompt: connection?.showsPairingPrompt ?? false
+        )
         return SettingsGroup("My bike") {
             SettingsRow(isBikePaired ? bikeName : "No bike paired") {
                 Text(text.status)

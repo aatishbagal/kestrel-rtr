@@ -34,6 +34,8 @@ struct RealBikeSection: View {
         if source == .real {
             OpeningSequenceBlock(bike: bike)
                 .kestrelListRow()
+            OwnerMarkersBlock(bike: bike)
+                .kestrelListRow()
             if !bike.advertisements.isEmpty, bike.phase == .idle {
                 foundBikes
                     .kestrelListRow()
@@ -54,8 +56,8 @@ struct RealBikeSection: View {
                 WriteTrialBlock(bike: bike)
                     .kestrelListRow()
             }
-            if let session = bike.trialSessions.last, !session.stepsSent.isEmpty {
-                WriteTrialResults(bike: bike, session: session)
+            if bike.trialSessions.contains(where: WriteTrialResults.hasNotes) {
+                WriteTrialResults(bike: bike)
                     .kestrelListRow()
             }
             if bike.phase == .connected || !bike.fields.isEmpty {
@@ -207,6 +209,16 @@ struct RealBikeSection: View {
                     } else {
                         HexDump(bytes: field.bytes)
                             .foregroundStyle(Color.boneSecondary)
+                    }
+                    if let watched = bike.watchedValues[field.tag] {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text("Value \(watched.hex)")
+                            Spacer(minLength: 8)
+                            Text("Since \(watched.changedAt.formatted(PacketLogRow.timeFormat))")
+                                .monospacedDigit()
+                        }
+                        .font(.kestrelMeta)
+                        .foregroundStyle(Color.boneSecondary)
                     }
                 }
                 .padding(.vertical, 6)

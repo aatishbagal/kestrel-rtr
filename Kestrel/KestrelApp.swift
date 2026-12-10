@@ -136,6 +136,7 @@ struct KestrelApp: App {
                 }
                 .onChange(of: scenePhase) { _, phase in
                     bikeService.real.logLifecycle(Self.lifecycleNote(for: phase))
+                    connectionManager.appActivityChanged(Self.activity(for: phase))
                     if phase == .active {
                         liveActivity.appBecameActive()
                     }
@@ -153,6 +154,15 @@ struct KestrelApp: App {
         case .inactive: "App inactive"
         case .background: "App in background"
         @unknown default: "App state unknown"
+        }
+    }
+
+    static func activity(for phase: ScenePhase) -> BikeAppActivity {
+        switch phase {
+        case .active: .active
+        case .background: .background
+        case .inactive: .inactive
+        @unknown default: .inactive
         }
     }
 

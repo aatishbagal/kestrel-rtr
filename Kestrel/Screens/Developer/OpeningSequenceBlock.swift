@@ -23,8 +23,9 @@ struct OpeningSequenceBlock: View {
             }
             .settingsRowHeight()
             .disabled(bike.isOpeningSequenceActive)
+            OpeningSequenceNote(text: Self.gapNote)
             OpeningSequenceStatus(progress: bike.openingSequenceProgress)
-            OpeningSequenceNote(text: "M is not part of the sequence, so the name the cluster greets with is left as it is.")
+            OpeningSequenceNote(text: "M is not part of the sequence. The cluster stores the M text and greets with it, so the name is left as it is.")
             ActionRow("Run opening sequence") {
                 pendingPlan = bike.openingSequencePlan()
             }
@@ -44,6 +45,8 @@ struct OpeningSequenceBlock: View {
             Text(Self.confirmationMessage(for: plan, repeatGapMilliseconds: bike.phoneStatusGapMilliseconds))
         }
     }
+
+    static let gapNote = "500 ms is proven on this bike; shorter gaps are untested."
 
     // Never stores a gap outside 100 to 1000 ms.
     private var gap: Binding<Int> {

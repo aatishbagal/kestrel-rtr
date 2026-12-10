@@ -14,13 +14,14 @@ public struct BikeClock: Sendable {
 }
 
 // The already approved records, sent automatically once per connection: V, X three times with network
-// class 0, START, then H for the current time. M is never part of it: whether M changes the name the
-// cluster greets the rider with is not known.
+// class 0, START, then H for the current time. M is never part of it: the cluster stores the M text and
+// greets the rider with it from then on.
 public enum OpeningSequence {
     public static let steps: [BikeWriteStep] = [.deviceName, .phoneStatus, .start, .time]
     public static let networkClass = BikeTrialNetworkClass.zero
     public static let delayAfterNotify = Duration.milliseconds(500)
-    public static let defaultGapMilliseconds = 250
+    // Proven on the bike with 200 ms between the X repeats; shorter gaps are untested.
+    public static let defaultGapMilliseconds = 500
     public static let gapRange = 100...1000
     public static let gapStep = 50
 
@@ -130,6 +131,25 @@ public enum OpeningSequenceTiming: String, CaseIterable, Hashable, Sendable, Ide
     }
 }
 
+// What the greeting said, as a choice so that no name is ever typed in.
+public enum OpeningSequenceGreetingContent: String, CaseIterable, Hashable, Sendable, Identifiable, Codable {
+    case unknown
+    case appText
+    case anotherName
+    case none
+
+    public var id: Self { self }
+
+    public var title: String {
+        switch self {
+        case .unknown: "Unknown"
+        case .appText: "Kestrel's last M text"
+        case .anotherName: "Another name"
+        case .none: "None"
+        }
+    }
+}
+
 public struct OpeningSequenceSighting: Hashable, Sendable, Codable {
     public var answer = BikeTrialAnswer.unknown
     public var timing = OpeningSequenceTiming.unknown
@@ -145,6 +165,7 @@ public struct OpeningSequenceObservation: Hashable, Sendable, Codable {
     public var connectionMessage = OpeningSequenceSighting()
     public var greeting = OpeningSequenceSighting()
     public var greetingWithoutM = BikeTrialAnswer.unknown
+    public var greetingContent = OpeningSequenceGreetingContent.unknown
     public var bluetoothIcon = OpeningSequenceSighting()
     public var batteryIndicator = OpeningSequenceSighting()
 
@@ -152,12 +173,14 @@ public struct OpeningSequenceObservation: Hashable, Sendable, Codable {
         connectionMessage: OpeningSequenceSighting = .init(),
         greeting: OpeningSequenceSighting = .init(),
         greetingWithoutM: BikeTrialAnswer = .unknown,
+        greetingContent: OpeningSequenceGreetingContent = .unknown,
         bluetoothIcon: OpeningSequenceSighting = .init(),
         batteryIndicator: OpeningSequenceSighting = .init()
     ) {
         self.connectionMessage = connectionMessage
         self.greeting = greeting
         self.greetingWithoutM = greetingWithoutM
+        self.greetingContent = greetingContent
         self.bluetoothIcon = bluetoothIcon
         self.batteryIndicator = batteryIndicator
     }
