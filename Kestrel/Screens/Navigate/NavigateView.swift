@@ -35,6 +35,7 @@ struct NavigateView: View {
     @State private var navigationStarts = 0
     @State private var isSearchPresented = false
     @State private var voice: VoiceGuide?
+    @Environment(WatchSyncService.self) private var watchSync: WatchSyncService?
     @State private var simulatedLocations: SimulatedLocationProvider?
     @State private var rerouteRetry = RerouteRetry.idle
     @State private var idleTimerWasDisabled: Bool?
@@ -269,6 +270,7 @@ struct NavigateView: View {
             route = fixture.route
         }
         voice = VoiceGuide(synthesizer: SystemSpeechSynthesizer())
+        watchSync?.voiceGuide = voice
         guard startGuidance(on: route) else { return }
         recents.add(destination)
         navigationStarts += 1
@@ -292,6 +294,7 @@ struct NavigateView: View {
     private func finishNavigation() {
         voice?.stop()
         voice = nil
+        watchSync?.voiceGuide = nil
         planner.clear()
         simulatedLocations = nil
         rerouteRetry = .idle

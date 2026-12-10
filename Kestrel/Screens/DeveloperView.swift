@@ -24,10 +24,12 @@ struct DeveloperView: View {
     @State private var redactsIdentifiers = true
     @State private var isSimulatorPresented = false
     @State private var isLiveActivityPresented = false
+    @State private var isWatchLinkPresented = false
     @State private var isOnScreen = false
     @State private var screenAwake = ScreenAwakeHold()
 
     @Environment(LiveActivityController.self) private var liveActivity: LiveActivityController?
+    @Environment(WatchSyncService.self) private var watchSync: WatchSyncService?
     @Environment(\.scenePhase) private var scenePhase
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
@@ -54,6 +56,10 @@ struct DeveloperView: View {
                 .kestrelListRow()
             if liveActivity != nil {
                 liveActivityRow
+                    .kestrelListRow()
+            }
+            if watchSync != nil {
+                watchLinkRow
                     .kestrelListRow()
             }
             Picker("Section", selection: $section) {
@@ -119,6 +125,11 @@ struct DeveloperView: View {
                 LiveActivityTestView(controller: liveActivity)
             }
         }
+        .navigationDestination(isPresented: $isWatchLinkPresented) {
+            if let watchSync {
+                WatchLinkTestView(sync: watchSync)
+            }
+        }
         .onAppear {
             capture.start()
             isOnScreen = true
@@ -169,6 +180,12 @@ struct DeveloperView: View {
     private var liveActivityRow: some View {
         screenRow("Live Activity") {
             isLiveActivityPresented = true
+        }
+    }
+
+    private var watchLinkRow: some View {
+        screenRow("Watch link") {
+            isWatchLinkPresented = true
         }
     }
 

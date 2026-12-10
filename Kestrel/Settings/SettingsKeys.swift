@@ -7,6 +7,8 @@ enum SettingsKeys {
     static let avoidsTolls = "settings.navigation.avoidTolls"
     static let avoidsHighways = "settings.navigation.avoidHighways"
     static let haptics = "settings.general.haptics"
+    static let watchSendsRides = "settings.watch.sendRides"
+    static let watchHapticCues = "settings.watch.hapticCues"
     static let appearance = "settings.general.appearance"
     static let bikeSource = "settings.developer.bikeSource"
     static let runsOpeningSequence = "settings.developer.openingSequence.runAfterConnecting"

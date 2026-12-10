@@ -90,6 +90,13 @@ final class VoiceGuide {
         enqueue(instruction)
     }
 
+    // Speaks the next maneuver again on request (Double Tap on the Watch), with the same setting and mute as guidance.
+    func repeatInstruction(for state: GuidanceState?) {
+        guard let state, state.status != .arrived, let next = state.nextManeuver else { return }
+        guard isActive else { return }
+        enqueue(Instruction(text: GuidancePhrasing.approaching(next.maneuver, distance: next.distance, locale: locale), kind: .reminder))
+    }
+
     private func instruction(for event: GuidanceEvent.Kind, status: RouteStatus?) -> Instruction? {
         let text = GuidancePhrasing.spokenLine(for: event, locale: locale) ?? ""
         switch event {

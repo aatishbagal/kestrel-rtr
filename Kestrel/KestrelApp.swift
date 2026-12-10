@@ -62,6 +62,7 @@ struct KestrelApp: App {
     @State private var packetCapture: PacketCapture
     @State private var navigationSession: NavigationSession
     @State private var liveActivity: LiveActivityController
+    @State private var watchSync: WatchSyncService
     @State private var recentDestinations = RecentDestinations()
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
     @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
@@ -87,6 +88,7 @@ struct KestrelApp: App {
         let liveActivity = LiveActivityController(host: SystemActivityHost())
         liveActivity.connect(ride: rideRecording, navigation: navigationSession)
         RideActivityRegistry.shared.handler = liveActivity
+        let watchSync = WatchSyncService(host: SystemWatchSession())
         let connectionManager = BikeConnectionManager.make(for: bikeService)
         let lastKnownBike = LastKnownBikeStore()
         _bikeService = State(initialValue: bikeService)
@@ -95,6 +97,7 @@ struct KestrelApp: App {
         _rideRecording = State(initialValue: rideRecording)
         _navigationSession = State(initialValue: navigationSession)
         _liveActivity = State(initialValue: liveActivity)
+        _watchSync = State(initialValue: watchSync)
         _rideDeletion = State(initialValue: RideDeletion(modelContext: modelContainer.mainContext))
         _packetCapture = State(initialValue: PacketCapture(
             source: bikeService,
@@ -117,8 +120,9 @@ struct KestrelApp: App {
             async let recording: Void = rideRecording.run()
             async let parking: Void = parkedLocation.run()
             async let activity: Void = liveActivity.run(ride: rideRecording, navigation: navigationSession)
+            async let watch: Void = watchSync.run(ride: rideRecording, navigation: navigationSession, bike: bikeService)
             async let lastKnown: Void = Self.follow(bikeService, into: lastKnownBike)
-            _ = await (recording, parking, activity, lastKnown)
+            _ = await (recording, parking, activity, watch, lastKnown)
         }
     }
 
@@ -134,6 +138,7 @@ struct KestrelApp: App {
             )
             .environment(navigationSession)
             .environment(liveActivity)
+            .environment(watchSync)
             .environment(lastKnownBike)
             .environment(bikeService)
             .environment(connectionManager)

@@ -16,9 +16,12 @@ struct SettingsView: View {
     @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
     @AppStorage(SettingsKeys.bikePaired) private var isBikePaired = false
     @AppStorage(SettingsKeys.connectsAutomatically) private var connectsAutomatically = true
+    @AppStorage(SettingsKeys.watchSendsRides) private var watchSendsRides = true
+    @AppStorage(SettingsKeys.watchHapticCues) private var watchHapticCues = true
 
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
     @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
+    @Environment(WatchSyncService.self) private var watchSync: WatchSyncService?
 
     @State private var isConfirmingForget = false
     @State private var isPairing = false
@@ -42,6 +45,7 @@ struct SettingsView: View {
                     rides
                     navigation
                     general
+                    watch
                     more
                 }
                 .padding(.horizontal, 16)
@@ -169,10 +173,23 @@ struct SettingsView: View {
             .sensoryFeedback(trigger: appearance) { _, _ in
                 isHapticsEnabled ? .selection : nil
             }
-            // The Watch app arrives in milestone 8.
-            SettingsRow("Apple Watch") {
-                Text("Not set up")
+        }
+    }
+
+    private var watch: some View {
+        let status = watchSync?.linkStatus ?? .unknown
+        return SettingsGroup("Apple Watch") {
+            SettingsRow("Watch") {
+                Text(status.pairedText)
             }
+            SettingsRow("Kestrel on Watch") {
+                Text(status.installedText)
+            }
+            SettingsRow("Link") {
+                Text(status.reachableText)
+            }
+            SettingsToggle("Send rides to Apple Watch", isOn: $watchSendsRides)
+            SettingsToggle("Haptic turn cues", isOn: $watchHapticCues)
         }
     }
 
