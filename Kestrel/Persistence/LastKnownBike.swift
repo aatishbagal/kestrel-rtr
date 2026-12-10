@@ -5,6 +5,8 @@ import Observation
 // The last values the bike reported, kept on this device only so Home can show them while parked.
 nonisolated struct LastKnownBike: Codable, Hashable, Sendable {
     var odometerKm: Double?
+    // When the odometer was last received. Optional so values stored before it existed still decode.
+    var odometerReadAt: Date?
     // Bars on the cluster's fuel gauge, 1 to BikeTelemetry.fuelBarCount.
     var fuelBars: Int?
     // Optional so values stored before it existed still decode.
@@ -20,6 +22,7 @@ nonisolated struct LastKnownBike: Codable, Hashable, Sendable {
     func merging(_ telemetry: BikeTelemetry, at date: Date) -> LastKnownBike {
         LastKnownBike(
             odometerKm: telemetry.odometerKm ?? odometerKm,
+            odometerReadAt: telemetry.odometerKm == nil ? odometerReadAt : date,
             fuelBars: telemetry.fuelBars ?? fuelBars,
             fuelReadAt: telemetry.fuelBars == nil ? fuelReadAt : telemetry.fuelReadAt,
             topSpeedKmh: telemetry.topSpeedKmh ?? topSpeedKmh,

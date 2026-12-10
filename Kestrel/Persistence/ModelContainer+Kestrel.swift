@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 extension Schema {
-    static let kestrel = Schema([Ride.self, Place.self, Bike.self])
+    static let kestrel = Schema([Ride.self, Place.self, Bike.self, FuelFill.self])
 }
 
 extension ModelConfiguration {

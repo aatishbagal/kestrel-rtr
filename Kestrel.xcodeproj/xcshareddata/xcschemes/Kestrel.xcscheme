@@ -80,6 +80,16 @@
                ReferencedContainer = "container:Packages/RideActivity">
             </BuildableReference>
          </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "FuelKitTests"
+               BuildableName = "FuelKitTests"
+               BlueprintName = "FuelKitTests"
+               ReferencedContainer = "container:Packages/FuelKit">
+            </BuildableReference>
+         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction

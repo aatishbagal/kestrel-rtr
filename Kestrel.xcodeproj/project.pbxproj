@@ -10,6 +10,7 @@
 		0DA81C7830CB2B1F00CA6357 /* KestrelWatch Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 0DA8192930CB274500CA6357 /* KestrelWatch Watch App.app */; };
 		0DA81C7B30CB2B8D00CA6357 /* WatchLink in Frameworks */ = {isa = PBXBuildFile; productRef = 0DA81C7A30CB2B8D00CA6357 /* WatchLink */; };
 		0DA81C7D30CB2BC700CA6357 /* WatchLink in Frameworks */ = {isa = PBXBuildFile; productRef = 0DA81C7C30CB2BC700CA6357 /* WatchLink */; };
+		5F0000000000000000000003 /* FuelKit in Frameworks */ = {isa = PBXBuildFile; productRef = 5F0000000000000000000002 /* FuelKit */; };
 		0DA81C7F30CB2BCE00CA6357 /* RideActivity in Frameworks */ = {isa = PBXBuildFile; productRef = 0DA81C7E30CB2BCE00CA6357 /* RideActivity */; };
 		0DC07FC130C9289000C3CC54 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0DC07FC030C9289000C3CC54 /* WidgetKit.framework */; };
 		0DC07FC330C9289000C3CC54 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0DC07FC230C9289000C3CC54 /* SwiftUI.framework */; };
@@ -184,6 +185,7 @@
 				4B0000000000000000000042 /* NavKit in Frameworks */,
 				4B0000000000000000000043 /* RideActivity in Frameworks */,
 				0DA81C7B30CB2B8D00CA6357 /* WatchLink in Frameworks */,
+				5F0000000000000000000003 /* FuelKit in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -306,6 +308,7 @@
 				4B0000000000000000000032 /* NavKit */,
 				4B0000000000000000000033 /* RideActivity */,
 				0DA81C7A30CB2B8D00CA6357 /* WatchLink */,
+				5F0000000000000000000002 /* FuelKit */,
 			);
 			productName = Kestrel;
 			productReference = 4B000000000000000000001A /* Kestrel.app */;
@@ -372,6 +375,7 @@
 				4B0000000000000000000022 /* XCLocalSwiftPackageReference "Packages/NavKit" */,
 				4B0000000000000000000023 /* XCLocalSwiftPackageReference "Packages/RideActivity" */,
 				0DA81C7930CB2B8D00CA6357 /* XCLocalSwiftPackageReference "Packages/WatchLink" */,
+				5F0000000000000000000001 /* XCLocalSwiftPackageReference "Packages/FuelKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 4B0000000000000000000003 /* Products */;
@@ -977,6 +981,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/RideActivity;
 		};
+		5F0000000000000000000001 /* XCLocalSwiftPackageReference "Packages/FuelKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/FuelKit;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -1013,6 +1021,10 @@
 		4B0000000000000000000034 /* RideActivity */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = RideActivity;
+		};
+		5F0000000000000000000002 /* FuelKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FuelKit;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
