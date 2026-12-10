@@ -222,6 +222,36 @@ private func connectionChanges(in history: [BikeStatus]) -> [BikeConnectionState
         #expect(Set(telemetry.compactMap(\.fuelBars)) == Set(BikeTelemetry.fuelBarRange))
     }
 
+    @Test func coversEveryFuelGaugeState() {
+        let history = seeds.flatMap { simulateReadings(seed: $0, minutes: 15) }
+        let connected = history.filter { $0.status.telemetry != nil }
+        #expect(Set(connected.compactMap(\.reading.unreadableFuel)) == Set(MockRideSimulator.unreadableFuelBytes))
+        #expect(connected.contains { $0.reading.unreadableFuel != nil && $0.status.telemetry?.fuelBars == nil })
+        for bars in [8, 7, 4, 2, 1] {
+            #expect(connected.contains { $0.status.telemetry?.fuelBars == bars && $0.status.telemetry?.fuelReadAt != nil })
+        }
+    }
+
+    @Test(arguments: seeds)
+    func fuelIsReadOnceRightAfterStart(seed: UInt64) {
+        let history = simulate(seed: seed, minutes: 15)
+        var sessionStart: Date?
+        for (index, status) in history.enumerated() {
+            guard let telemetry = status.telemetry else {
+                sessionStart = nil
+                continue
+            }
+            let tickTime = index == 0 ? startTime : time(ofTick: index - 1)
+            let start = sessionStart ?? tickTime
+            sessionStart = start
+            if telemetry.fuelBars != nil {
+                #expect(telemetry.fuelReadAt == start)
+            } else {
+                #expect(telemetry.fuelReadAt == nil)
+            }
+        }
+    }
+
     @Test func fuelStartsAtVariedLevelsIncludingLow() {
         let startingBars = seeds.compactMap { simulate(seed: $0, minutes: 2).compactMap(\.telemetry?.fuelBars).first }
         #expect(Set(startingBars).count >= 4)
@@ -333,6 +363,28 @@ private func connectionChanges(in history: [BikeStatus]) -> [BikeConnectionState
         pipeline.reset()
         _ = pipeline.decode(reading(speed: 0), at: startTime)
         #expect(pipeline.lastChunks.flatMap { $0 }.first == N112Tag.tlTr.rawValue)
+    }
+
+    @Test func fuelReadTimeStaysFromTheSnapshot() {
+        var pipeline = MockN112Pipeline(seed: 1)
+        _ = pipeline.decode(reading(speed: 0), at: startTime)
+        #expect(pipeline.decode(reading(speed: 10), at: startTime.addingTimeInterval(60))?.fuelReadAt == startTime)
+        pipeline.reset()
+        let reconnected = startTime.addingTimeInterval(600)
+        #expect(pipeline.decode(reading(speed: 0), at: reconnected)?.fuelReadAt == reconnected)
+    }
+
+    @Test(arguments: MockRideSimulator.unreadableFuelBytes)
+    func unreadableFuelIsUnknownAndReportedOnce(raw: UInt8) {
+        var pipeline = MockN112Pipeline(seed: 1)
+        var unreadable = reading(speed: 0)
+        unreadable.unreadableFuel = raw
+        let telemetry = pipeline.decode(unreadable, at: startTime)
+        #expect(telemetry?.fuelBars == nil)
+        #expect(telemetry?.fuelReadAt == nil)
+        #expect(pipeline.lastFuelAnomalies == [[N112Tag.fuel.rawValue, raw]])
+        _ = pipeline.decode(unreadable, at: startTime.addingTimeInterval(1))
+        #expect(pipeline.lastFuelAnomalies.isEmpty)
     }
 
     @Test func resetForgetsTheLastSpeed() {

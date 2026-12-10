@@ -66,6 +66,33 @@ import Testing
         #expect(value.odometerKm == 1234.5)
     }
 
+    @Test func decodesValuesStoredBeforeTheFuelReadTimeExisted() throws {
+        let (_, defaults) = makeStore()
+        let old = #"{"real":{"odometerKm":1234.5,"fuelBars":4,"topSpeedKmh":100,"averageSpeedKmh":30,"seenAt":0}}"#
+        defaults.set(Data(old.utf8), forKey: "lastKnown")
+        let value = try #require(LastKnownBikeStore(defaults: defaults, key: "lastKnown").value(for: .real))
+        #expect(value.fuelBars == 4)
+        #expect(value.fuelReadAt == nil)
+        #expect(value.seenAt == Date(timeIntervalSinceReferenceDate: 0))
+    }
+
+    @Test func keepsTheFuelReadTimeWithItsBarsAndPersistsIt() {
+        let (store, defaults) = makeStore()
+        let start = Date(timeIntervalSince1970: 3_000_000)
+        let readAt = start.addingTimeInterval(-1)
+        store.record(BikeStatus(connection: .connected, telemetry: BikeTelemetry(speedKmh: 0, rpm: 1400, gear: nil, fuelBars: 5, fuelReadAt: readAt)), from: .real, at: start)
+        store.record(BikeStatus(connection: .connected, telemetry: BikeTelemetry(speedKmh: 20, rpm: 3000, gear: nil, odometerKm: 100)), from: .real, at: start.addingTimeInterval(60))
+        #expect(store.value(for: .real)?.fuelReadAt == readAt)
+        #expect(store.value(for: .real)?.seenAt == start.addingTimeInterval(60))
+
+        let nextConnection = start.addingTimeInterval(3_600)
+        store.record(BikeStatus(connection: .connected, telemetry: BikeTelemetry(speedKmh: 0, rpm: 1400, gear: nil, fuelBars: 4, fuelReadAt: nextConnection)), from: .real, at: nextConnection)
+        store.record(.disconnected, from: .real, at: nextConnection.addingTimeInterval(5))
+        let reloaded = LastKnownBikeStore(defaults: defaults, key: "lastKnown").value(for: .real)
+        #expect(reloaded?.fuelBars == 4)
+        #expect(reloaded?.fuelReadAt == nextConnection)
+    }
+
     @Test func ignoresTelemetryWithNoClusterValues() {
         let (store, _) = makeStore()
         store.record(BikeStatus(connection: .connected, telemetry: BikeTelemetry(speedKmh: 30, rpm: 3000, gear: .engaged(2))), from: .real)

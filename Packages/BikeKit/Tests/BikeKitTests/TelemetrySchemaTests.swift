@@ -81,6 +81,28 @@ private extension Array where Element == UInt8 {
         #expect(accumulate([speedAndRPM, [0x46, 0x08], [0x46, raw]])?.fuelBars == nil)
     }
 
+    @Test func fuelReadTimeIsWhenTheFuelRecordArrived() {
+        let telemetry = accumulate([(readTime, speedAndRPM), (readTime.addingTimeInterval(1), [0x46, 0x07]), (readTime.addingTimeInterval(30), speedAndRPM)])
+        #expect(telemetry?.fuelBars == 7)
+        #expect(telemetry?.fuelReadAt == readTime.addingTimeInterval(1))
+    }
+
+    @Test func eachFuelRecordSetsItsOwnReadTime() {
+        let later = readTime.addingTimeInterval(90)
+        #expect(accumulate([(readTime, snapshot), (readTime, speedAndRPM), (later, [0x46, 0x05])])?.fuelReadAt == later)
+    }
+
+    @Test func noFuelRecordMeansNoReadTime() {
+        #expect(accumulate([speedAndRPM, [0x4F, 0x00, 0x30, 0x39, 0x00]])?.fuelReadAt == nil)
+    }
+
+    @Test(arguments: [UInt8(0), 9, 0xFF])
+    func unreadableFuelClearsTheReadTime(raw: UInt8) {
+        let telemetry = accumulate([speedAndRPM, [0x46, 0x08], [0x46, raw]])
+        #expect(telemetry?.fuelBars == nil)
+        #expect(telemetry?.fuelReadAt == nil)
+    }
+
     @Test func distanceToEmptyStillDecodesIfABikeSendsIt() {
         #expect(accumulate([speedAndRPM, [0x43, 0x00, 0x96]])?.distanceToEmptyKm == 150)
         #expect(accumulate([snapshot, speedAndRPM])?.distanceToEmptyKm == nil)
@@ -89,6 +111,15 @@ private extension Array where Element == UInt8 {
 
 @MainActor
 @Suite struct RealBikeTelemetryTests {
+    @Test func fuelReadTimeComesFromTheInjectedClock() {
+        let harness = Harness(clock: BikeClock(now: { readTime }, sleep: { _ in try await Task.sleep(for: .seconds(3_600)) }))
+        harness.connect()
+        harness.notify(snapshot)
+        harness.notify(speedAndRPM)
+        #expect(harness.service.status.telemetry?.fuelBars == 6)
+        #expect(harness.service.status.telemetry?.fuelReadAt == readTime)
+    }
+
     @Test func telemetryArrivesBeforeAnyGearRecord() {
         let harness = Harness()
         harness.connect()
