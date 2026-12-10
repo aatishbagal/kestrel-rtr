@@ -84,6 +84,7 @@
 		0DA8193730CB294200CA6357 /* Exceptions for "Kestrel" folder in "KestrelWatch Watch App" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				AppIcon.icon,
 				Assets.xcassets,
 				"DesignSystem/Font+Kestrel.swift",
 			);
