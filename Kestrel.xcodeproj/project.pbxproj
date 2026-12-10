@@ -7,6 +7,10 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		0DA81C7830CB2B1F00CA6357 /* KestrelWatch Watch App.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 0DA8192930CB274500CA6357 /* KestrelWatch Watch App.app */; };
+		0DA81C7B30CB2B8D00CA6357 /* WatchLink in Frameworks */ = {isa = PBXBuildFile; productRef = 0DA81C7A30CB2B8D00CA6357 /* WatchLink */; };
+		0DA81C7D30CB2BC700CA6357 /* WatchLink in Frameworks */ = {isa = PBXBuildFile; productRef = 0DA81C7C30CB2BC700CA6357 /* WatchLink */; };
+		0DA81C7F30CB2BCE00CA6357 /* RideActivity in Frameworks */ = {isa = PBXBuildFile; productRef = 0DA81C7E30CB2BCE00CA6357 /* RideActivity */; };
 		0DC07FC130C9289000C3CC54 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0DC07FC030C9289000C3CC54 /* WidgetKit.framework */; };
 		0DC07FC330C9289000C3CC54 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0DC07FC230C9289000C3CC54 /* SwiftUI.framework */; };
 		0DC07FD430C9289100C3CC54 /* KestrelLiveActivityExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 0DC07FBE30C9289000C3CC54 /* KestrelLiveActivityExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -18,6 +22,13 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		0DA81C7530CB2AB500CA6357 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4B0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0DA8192830CB274500CA6357;
+			remoteInfo = "KestrelWatch Watch App";
+		};
 		0DC07FD230C9289100C3CC54 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 4B0000000000000000000001 /* Project object */;
@@ -35,6 +46,17 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
+		0DA81C7730CB2AC300CA6357 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				0DA81C7830CB2B1F00CA6357 /* KestrelWatch Watch App.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0DC07FD530C9289100C3CC54 /* Embed Foundation Extensions */ = {
 			isa = PBXCopyFilesBuildPhase;
 			buildActionMask = 2147483647;
@@ -49,6 +71,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0DA8192930CB274500CA6357 /* KestrelWatch Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "KestrelWatch Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		0DA8193530CB27D000CA6357 /* KestrelWatch-Watch-App-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "KestrelWatch-Watch-App-Info.plist"; sourceTree = "<group>"; };
 		0DC07FBE30C9289000C3CC54 /* KestrelLiveActivityExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KestrelLiveActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		0DC07FC030C9289000C3CC54 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
 		0DC07FC230C9289000C3CC54 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
@@ -57,12 +81,27 @@
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		0DA8193730CB294200CA6357 /* Exceptions for "Kestrel" folder in "KestrelWatch Watch App" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Assets.xcassets,
+				"DesignSystem/Font+Kestrel.swift",
+			);
+			target = 0DA8192830CB274500CA6357 /* KestrelWatch Watch App */;
+		};
 		0DC07FD930C9289100C3CC54 /* Exceptions for "KestrelLiveActivity" folder in "KestrelLiveActivityExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
 			);
 			target = 0DC07FBD30C9289000C3CC54 /* KestrelLiveActivityExtension */;
+		};
+		4B000000000000000000005D /* Exceptions for "Kestrel" folder in "Kestrel" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 4B0000000000000000000010 /* Kestrel */;
 		};
 		4B000000000000000000005E /* Exceptions for "Kestrel" folder in "KestrelLiveActivityExtension" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
@@ -81,21 +120,19 @@
 			);
 			target = 4B0000000000000000000010 /* Kestrel */;
 		};
-		4B000000000000000000005D /* Exceptions for "Kestrel" folder in "Kestrel" target */ = {
-			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
-			membershipExceptions = (
-				Info.plist,
-			);
-			target = 4B0000000000000000000010 /* Kestrel */;
-		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
+		0DA8192A30CB274500CA6357 /* KestrelWatch Watch App */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = "KestrelWatch Watch App";
+			sourceTree = "<group>";
+		};
 		0DC07FC430C9289000C3CC54 /* KestrelLiveActivity */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
-				0DC07FD930C9289100C3CC54 /* Exceptions for "KestrelLiveActivity" folder in "KestrelLiveActivityExtension" target */,
 				4B000000000000000000005F /* Exceptions for "KestrelLiveActivity" folder in "Kestrel" target */,
+				0DC07FD930C9289100C3CC54 /* Exceptions for "KestrelLiveActivity" folder in "KestrelLiveActivityExtension" target */,
 			);
 			path = KestrelLiveActivity;
 			sourceTree = "<group>";
@@ -105,6 +142,7 @@
 			exceptions = (
 				4B000000000000000000005D /* Exceptions for "Kestrel" folder in "Kestrel" target */,
 				4B000000000000000000005E /* Exceptions for "Kestrel" folder in "KestrelLiveActivityExtension" target */,
+				0DA8193730CB294200CA6357 /* Exceptions for "Kestrel" folder in "KestrelWatch Watch App" target */,
 			);
 			path = Kestrel;
 			sourceTree = "<group>";
@@ -117,6 +155,15 @@
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		0DA8192630CB274500CA6357 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0DA81C7D30CB2BC700CA6357 /* WatchLink in Frameworks */,
+				0DA81C7F30CB2BCE00CA6357 /* RideActivity in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0DC07FBB30C9289000C3CC54 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -135,6 +182,7 @@
 				4B0000000000000000000041 /* BikeKit in Frameworks */,
 				4B0000000000000000000042 /* NavKit in Frameworks */,
 				4B0000000000000000000043 /* RideActivity in Frameworks */,
+				0DA81C7B30CB2B8D00CA6357 /* WatchLink in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -160,9 +208,11 @@
 		4B0000000000000000000002 = {
 			isa = PBXGroup;
 			children = (
+				0DA8193530CB27D000CA6357 /* KestrelWatch-Watch-App-Info.plist */,
 				4B0000000000000000000004 /* Kestrel */,
 				4B0000000000000000000054 /* KestrelTests */,
 				0DC07FC430C9289000C3CC54 /* KestrelLiveActivity */,
+				0DA8192A30CB274500CA6357 /* KestrelWatch Watch App */,
 				0DC07FBF30C9289000C3CC54 /* Frameworks */,
 				4B0000000000000000000003 /* Products */,
 			);
@@ -174,6 +224,7 @@
 				4B000000000000000000001A /* Kestrel.app */,
 				4B000000000000000000005A /* KestrelTests.xctest */,
 				0DC07FBE30C9289000C3CC54 /* KestrelLiveActivityExtension.appex */,
+				0DA8192930CB274500CA6357 /* KestrelWatch Watch App.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -181,6 +232,30 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		0DA8192830CB274500CA6357 /* KestrelWatch Watch App */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 0DA8193330CB274600CA6357 /* Build configuration list for PBXNativeTarget "KestrelWatch Watch App" */;
+			buildPhases = (
+				0DA8192530CB274500CA6357 /* Sources */,
+				0DA8192630CB274500CA6357 /* Frameworks */,
+				0DA8192730CB274500CA6357 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				0DA8192A30CB274500CA6357 /* KestrelWatch Watch App */,
+			);
+			name = "KestrelWatch Watch App";
+			packageProductDependencies = (
+				0DA81C7C30CB2BC700CA6357 /* WatchLink */,
+				0DA81C7E30CB2BCE00CA6357 /* RideActivity */,
+			);
+			productName = "KestrelWatch Watch App";
+			productReference = 0DA8192930CB274500CA6357 /* KestrelWatch Watch App.app */;
+			productType = "com.apple.product-type.application";
+		};
 		0DC07FBD30C9289000C3CC54 /* KestrelLiveActivityExtension */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 0DC07FD830C9289100C3CC54 /* Build configuration list for PBXNativeTarget "KestrelLiveActivityExtension" */;
@@ -212,10 +287,12 @@
 				4B0000000000000000000012 /* Frameworks */,
 				4B0000000000000000000013 /* Resources */,
 				0DC07FD530C9289100C3CC54 /* Embed Foundation Extensions */,
+				0DA81C7730CB2AC300CA6357 /* Embed Watch Content */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				0DA81C7630CB2AB500CA6357 /* PBXTargetDependency */,
 				0DC07FD330C9289100C3CC54 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
@@ -227,6 +304,7 @@
 				4B0000000000000000000031 /* BikeKit */,
 				4B0000000000000000000032 /* NavKit */,
 				4B0000000000000000000033 /* RideActivity */,
+				0DA81C7A30CB2B8D00CA6357 /* WatchLink */,
 			);
 			productName = Kestrel;
 			productReference = 4B000000000000000000001A /* Kestrel.app */;
@@ -263,6 +341,9 @@
 				LastSwiftUpdateCheck = 2720;
 				LastUpgradeCheck = 2700;
 				TargetAttributes = {
+					0DA8192830CB274500CA6357 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 					0DC07FBD30C9289000C3CC54 = {
 						CreatedOnToolsVersion = 27.2;
 					};
@@ -289,6 +370,7 @@
 				4B0000000000000000000021 /* XCLocalSwiftPackageReference "Packages/BikeKit" */,
 				4B0000000000000000000022 /* XCLocalSwiftPackageReference "Packages/NavKit" */,
 				4B0000000000000000000023 /* XCLocalSwiftPackageReference "Packages/RideActivity" */,
+				0DA81C7930CB2B8D00CA6357 /* XCLocalSwiftPackageReference "Packages/WatchLink" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 4B0000000000000000000003 /* Products */;
@@ -298,11 +380,19 @@
 				4B0000000000000000000010 /* Kestrel */,
 				4B0000000000000000000050 /* KestrelTests */,
 				0DC07FBD30C9289000C3CC54 /* KestrelLiveActivityExtension */,
+				0DA8192830CB274500CA6357 /* KestrelWatch Watch App */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		0DA8192730CB274500CA6357 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0DC07FBC30C9289000C3CC54 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -327,6 +417,13 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		0DA8192530CB274500CA6357 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		0DC07FBA30C9289000C3CC54 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -351,6 +448,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		0DA81C7630CB2AB500CA6357 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0DA8192830CB274500CA6357 /* KestrelWatch Watch App */;
+			targetProxy = 0DA81C7530CB2AB500CA6357 /* PBXContainerItemProxy */;
+		};
 		0DC07FD330C9289100C3CC54 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 0DC07FBD30C9289000C3CC54 /* KestrelLiveActivityExtension */;
@@ -364,6 +466,138 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
+		0DA8193130CB274600CA6357 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_ENTITLEMENTS = "KestrelWatch Watch App/KestrelWatch Watch App.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 2AKT9FNM69;
+				ENABLE_PREVIEWS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "KestrelWatch-Watch-App-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Kestrel;
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Kestrel starts a workout while you ride so your Watch stays awake for turn cues with your wrist down. The workout is discarded when the ride ends, and nothing is saved to Health.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.aatish.kestrel;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Debug;
+		};
+		0DA8193230CB274600CA6357 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_ENTITLEMENTS = "KestrelWatch Watch App/KestrelWatch Watch App.entitlements";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 2AKT9FNM69;
+				ENABLE_PREVIEWS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "KestrelWatch-Watch-App-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Kestrel;
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Kestrel starts a workout while you ride so your Watch stays awake for turn cues with your wrist down. The workout is discarded when the ride ends, and nothing is saved to Health.";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.aatish.kestrel;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
 		0DC07FD630C9289100C3CC54 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -674,6 +908,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		0DA8193330CB274600CA6357 /* Build configuration list for PBXNativeTarget "KestrelWatch Watch App" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				0DA8193130CB274600CA6357 /* Debug */,
+				0DA8193230CB274600CA6357 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		0DC07FD830C9289100C3CC54 /* Build configuration list for PBXNativeTarget "KestrelLiveActivityExtension" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -713,6 +956,10 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
+		0DA81C7930CB2B8D00CA6357 /* XCLocalSwiftPackageReference "Packages/WatchLink" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/WatchLink;
+		};
 		4B0000000000000000000020 /* XCLocalSwiftPackageReference "Packages/BikeProtocol" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/BikeProtocol;
@@ -732,6 +979,20 @@
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		0DA81C7A30CB2B8D00CA6357 /* WatchLink */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = WatchLink;
+		};
+		0DA81C7C30CB2BC700CA6357 /* WatchLink */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 0DA81C7930CB2B8D00CA6357 /* XCLocalSwiftPackageReference "Packages/WatchLink" */;
+			productName = WatchLink;
+		};
+		0DA81C7E30CB2BCE00CA6357 /* RideActivity */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 4B0000000000000000000023 /* XCLocalSwiftPackageReference "Packages/RideActivity" */;
+			productName = RideActivity;
+		};
 		4B0000000000000000000030 /* BikeProtocol */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = BikeProtocol;
