@@ -425,6 +425,10 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 - The odometer on a new fill-up comes from the last value the bike sent, or the last fill-up plus recorded rides, and can always be typed.
 - Export: a CSV of all fields, and a Fuelly CSV whose columns are not verified against Fuelly's import page.
 - Calculations and CSV writing are in the FuelKit package.
+- Service log (6.6): service entries hold date, odometer, one or more service names (presets for this oil-cooled bike, so no coolant, plus the rider's own) with one shared total cost, and notes. Intervals per service, in km and months, both optional and with no defaults; "Last done", "Next due" and a Due soon or Overdue chip from the current odometer (the bike's last value, else the highest in any record).
+- Costs: total spent on fuel and service, this year, cost per km over the odometer span of all records, and the fuel and service split, on both segments of the Fuel log.
+- Service export: a CSV with every field, names joined by semicolons.
+- Import: fill-ups and service entries from another app's CSV export or Kestrel's own, with a column mapping step, unit and format options, duplicate skipping, a preview and undo per import. Details in `docs/IMPORT.md`. The service and import logic is in FuelKit (`Service/` and `Import/`), not a separate package, so the Xcode project gains no new package reference.
 
 **Installing on iPhone (no App Store):**
 
@@ -451,4 +455,4 @@ These depend on how often the bike actually sends speed, RPM and gear; revisit o
 - **Effort:** heart rate against riding intensity across a ride.
 - **Unused bike data:** anything extra found in captures (e.g. engine temperature, riding mode) gets its own tiles and charts.
 
-**Fuel log:** built; see the milestone 6 notes under Roadmap and repo. Still open: economy compared by RPM.
+**Fuel log:** built, with the service log, costs and CSV import; see the milestone 6 notes under Roadmap and repo. Still open: economy compared by RPM; service reminders as notifications.
