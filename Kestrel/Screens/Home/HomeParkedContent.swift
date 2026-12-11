@@ -19,7 +19,7 @@ struct HomeParkedContent: View {
     @Environment(RideDeletion.self) private var deletion: RideDeletion?
     @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
-    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
+    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
     @Query(sort: [SortDescriptor(\Place.sortOrder), SortDescriptor(\Place.createdAt)]) private var places: [Place]
 
     var body: some View {

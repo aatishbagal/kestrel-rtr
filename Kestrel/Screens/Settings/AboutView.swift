@@ -1,7 +1,14 @@
+import BikeKit
 import SwiftUI
 
 struct AboutView: View {
     private static let repositoryURL = URL(string: "https://github.com/aatishbagal/kestrel-rtr")!
+
+    @Environment(DeveloperMode.self) private var developerMode: DeveloperMode?
+    @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
+    @State private var tapCounter = DeveloperModeTapCounter()
+    @State private var developerModeMessage: String?
+    @State private var turnedOnCount = 0
 
     var body: some View {
         ScrollView {
@@ -20,7 +27,18 @@ struct AboutView: View {
                             .font(.kestrelSecondaryLabel)
                             .foregroundStyle(Color.boneSecondary)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                    .onTapGesture(perform: versionTapped)
                     .accessibilityElement(children: .combine)
+                    .sensoryFeedback(trigger: turnedOnCount) { _, _ in
+                        isHapticsEnabled ? .success : nil
+                    }
+                    if let developerModeMessage {
+                        Text(developerModeMessage)
+                            .font(.kestrelSecondaryLabel)
+                            .foregroundStyle(Color.bone)
+                    }
                     Text("Kestrel is an independent project and is not affiliated with, endorsed by, or connected to TVS Motor Company.")
                         .font(.kestrelSecondaryLabel)
                         .foregroundStyle(Color.boneSecondary)
@@ -68,6 +86,24 @@ struct AboutView: View {
         }
         .background(Color.background)
         .navigationBarTitleDisplayMode(.inline)
+    }
+
+    // Seven taps in a row on the version row turn Developer mode on. Nothing is shown while counting.
+    private func versionTapped() {
+        guard let developerMode else { return }
+        let message: String
+        switch tapCounter.tap(at: .now, isOn: developerMode.isOn) {
+        case .counting:
+            return
+        case .turnedOn:
+            developerMode.turnOn()
+            turnedOnCount += 1
+            message = "Developer mode is on. Its tools are at the end of Settings."
+        case .alreadyOn:
+            message = "Developer mode is already on."
+        }
+        developerModeMessage = message
+        AccessibilityNotification.Announcement(message).post()
     }
 
     private var appName: String {

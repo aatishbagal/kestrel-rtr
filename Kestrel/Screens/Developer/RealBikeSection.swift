@@ -6,7 +6,7 @@ import SwiftUI
 struct RealBikeSection: View {
     let bike: BLEBikeService
 
-    @AppStorage(SettingsKeys.bikeSource) private var source = BikeSource.mock
+    @AppStorage(SettingsKeys.bikeSource) private var source = BikeSource.real
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
     var body: some View {

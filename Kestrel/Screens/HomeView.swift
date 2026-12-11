@@ -13,7 +13,7 @@ struct HomeView: View {
 
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
     @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
-    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
+    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
 
     @ScaledMetric(relativeTo: .largeTitle) private var markHeight: CGFloat = 28
 

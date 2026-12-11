@@ -13,7 +13,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKeys.avoidsHighways) private var avoidsHighways = false
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
-    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
+    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
     @AppStorage(SettingsKeys.bikePaired) private var isBikePaired = false
     @AppStorage(SettingsKeys.connectsAutomatically) private var connectsAutomatically = true
     @AppStorage(SettingsKeys.watchSendsRides) private var watchSendsRides = true
@@ -22,6 +22,7 @@ struct SettingsView: View {
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
     @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
     @Environment(WatchSyncService.self) private var watchSync: WatchSyncService?
+    @Environment(DeveloperMode.self) private var developerMode: DeveloperMode?
 
     @State private var isConfirmingForget = false
     @State private var isPairing = false
@@ -48,6 +49,9 @@ struct SettingsView: View {
                     general
                     watch
                     more
+                    if developerMode?.isOn == true {
+                        developer
+                    }
                 }
                 .padding(.horizontal, 16)
                 .padding(.bottom, 16)
@@ -64,7 +68,8 @@ struct SettingsView: View {
         let text = BikeConnectionText.settings(
             connection?.state,
             isStalled: connection?.isStreamStalled ?? false,
-            showsPairingPrompt: connection?.showsPairingPrompt ?? false
+            showsPairingPrompt: connection?.showsPairingPrompt ?? false,
+            showsDetails: isDeveloperModeOn
         )
         return SettingsGroup("My bike") {
             SettingsRow(isBikePaired ? bikeName : "No bike paired") {
@@ -101,13 +106,6 @@ struct SettingsView: View {
                 isPairing = true
             }
             .disabled(connection == nil)
-            SettingsToggle("Use demo data", isOn: usesDemoData)
-            if let note = BikeConnectionText.demoFallbackNote(source: bikeSource, radio: bikeService?.real.radioState) {
-                Text(note)
-                    .font(.kestrelSecondaryLabel)
-                    .foregroundStyle(Color.boneSecondary)
-                    .padding(.vertical, 6)
-            }
             if isBikePaired {
                 ActionRow("Forget bike") {
                     isConfirmingForget = true
@@ -117,7 +115,9 @@ struct SettingsView: View {
                         connection?.forget()
                     }
                 } message: {
-                    Text("Kestrel stops connecting to this bike until you pair it again, and switches to demo data.")
+                    Text(isDeveloperModeOn
+                        ? "Kestrel stops connecting to this bike until you pair it again, and switches to demo data."
+                        : "Kestrel stops connecting to this bike until you pair it again.")
                 }
             }
         }
@@ -126,6 +126,10 @@ struct SettingsView: View {
                 BikePairingSheet(manager: connection)
             }
         }
+    }
+
+    private var isDeveloperModeOn: Bool {
+        developerMode?.isOn ?? false
     }
 
     private var usesDemoData: Binding<Bool> {
@@ -199,11 +203,41 @@ struct SettingsView: View {
             NavigationRow("About and licences") {
                 AboutView()
             }
+        }
+    }
+
+    // Shown only in Developer mode, which is turned on from the version row in About.
+    private var developer: some View {
+        SettingsGroup("Developer") {
+            SettingsToggle("Developer mode", isOn: developerModeIsOn)
+            SettingsToggle("Use demo data", isOn: usesDemoData)
+            if let note = BikeConnectionText.demoFallbackNote(source: bikeSource, radio: bikeService?.real.radioState) {
+                Text(note)
+                    .font(.kestrelSecondaryLabel)
+                    .foregroundStyle(Color.boneSecondary)
+                    .padding(.vertical, 6)
+            }
             ActionRow("Developer") {
                 showDeveloperCard($isDeveloperCardPresented)
             }
             NavigationRow("Developer tools") {
                 DeveloperView(capture: packetCapture)
+            }
+            Text("Turning Developer mode off hides these tools and demo data and puts Kestrel back on the real bike.")
+                .font(.kestrelSecondaryLabel)
+                .foregroundStyle(Color.boneSecondary)
+                .padding(.vertical, 6)
+        }
+    }
+
+    private var developerModeIsOn: Binding<Bool> {
+        Binding {
+            developerMode?.isOn ?? false
+        } set: { isOn in
+            if isOn {
+                developerMode?.turnOn()
+            } else {
+                developerMode?.turnOff()
             }
         }
     }

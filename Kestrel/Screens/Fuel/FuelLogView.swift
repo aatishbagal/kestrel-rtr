@@ -3,15 +3,16 @@ import FuelKit
 import SwiftData
 import SwiftUI
 
-// Opens the rider's fuel log, or the demo one while Kestrel runs on demo data. The demo log has its own
-// in-memory store, so nothing fake is ever saved with the rider's data.
+// Opens the rider's fuel log, or the demo one while Kestrel runs on demo data, which only Developer mode
+// offers. The demo log has its own in-memory store, so nothing fake is ever saved with the rider's data.
 struct FuelLogScreen: View {
-    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
+    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
     @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
     @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
+    @Environment(DeveloperMode.self) private var developerMode: DeveloperMode?
 
     var body: some View {
-        switch bikeSource {
+        switch BikeSourceRule.effective(stored: bikeSource, isDeveloperModeOn: developerMode?.isOn ?? false) {
         case .real:
             FuelLogView(isDemo: false)
         case .mock:
@@ -54,7 +55,7 @@ struct FuelLogView: View {
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
     @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
 
-    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
+    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
     @AppStorage(SettingsKeys.fuelTankCapacityLitres) private var tankCapacity = FuelPreferences.tankCapacityLitres
     @AppStorage(SettingsKeys.fuelReserveLitres) private var reserve: Double?
     @AppStorage(SettingsKeys.fuelCurrencyCode) private var currencyCode = FuelPreferences.defaultCurrencyCode

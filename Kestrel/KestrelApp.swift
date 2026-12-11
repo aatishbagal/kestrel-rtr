@@ -32,18 +32,26 @@ extension KestrelBikeService {
 }
 
 extension BikeConnectionManager {
-    static func make(for bikeService: KestrelBikeService) -> BikeConnectionManager {
+    static func make(for bikeService: KestrelBikeService, developerMode: DeveloperMode, defaults: UserDefaults = .standard) -> BikeConnectionManager {
         let manager = BikeConnectionManager(
             service: bikeService.real,
             source: bikeService.source,
+            defaults: defaults,
             settings: BikeConnectionSettings(
                 pairedKey: SettingsKeys.bikePaired,
                 connectsAutomaticallyKey: SettingsKeys.connectsAutomatically,
                 sequenceRanOnLinkKey: SettingsKeys.openingSequenceRanOnLink
             )
         )
-        manager.onSelectSource = { [weak bikeService, weak manager] source in
-            UserDefaults.standard.set(source.rawValue, forKey: SettingsKeys.bikeSource)
+        // Developer mode is held strongly: it keeps no reference back to the manager.
+        manager.onSelectSource = { [weak bikeService, weak manager, developerMode] source in
+            // Outside Developer mode the manager's own switch to demo data (no usable Bluetooth, or the bike
+            // was forgotten) is not applied: Kestrel stays on the real bike and shows the real state.
+            guard developerMode.allowsAutomaticSwitch(to: source) else {
+                bikeService?.real.logLifecycle("Demo data is only available in Developer mode: staying on the real bike")
+                return
+            }
+            defaults.set(source.rawValue, forKey: SettingsKeys.bikeSource)
             bikeService?.select(source)
             manager?.sourceChanged(to: source)
         }
@@ -64,8 +72,9 @@ struct KestrelApp: App {
     @State private var liveActivity: LiveActivityController
     @State private var watchSync: WatchSyncService
     @State private var recentDestinations = RecentDestinations()
+    @State private var developerMode: DeveloperMode
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
-    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
+    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
     @Environment(\.scenePhase) private var scenePhase
     private let modelContainer: ModelContainer
     private let navigationServices: NavigationServices
@@ -76,8 +85,8 @@ struct KestrelApp: App {
         } catch {
             fatalError("Could not open the ride store: \(error)")
         }
-        let storedSource = UserDefaults.standard.string(forKey: SettingsKeys.bikeSource).flatMap(BikeSource.init(rawValue:)) ?? .mock
-        let bikeService = KestrelBikeService.make(source: storedSource)
+        let developerMode = DeveloperMode()
+        let bikeService = KestrelBikeService.make(source: developerMode.enforceSource())
         let locationProvider = CoreLocationProvider()
         let rideRecording = RideRecordingService(
             bikeService: bikeService,
@@ -89,8 +98,13 @@ struct KestrelApp: App {
         liveActivity.connect(ride: rideRecording, navigation: navigationSession)
         RideActivityRegistry.shared.handler = liveActivity
         let watchSync = WatchSyncService(host: SystemWatchSession())
-        let connectionManager = BikeConnectionManager.make(for: bikeService)
+        let connectionManager = BikeConnectionManager.make(for: bikeService, developerMode: developerMode)
+        developerMode.onSourceRequired = { [weak bikeService, weak connectionManager] source in
+            bikeService?.select(source)
+            connectionManager?.sourceChanged(to: source)
+        }
         let lastKnownBike = LastKnownBikeStore()
+        _developerMode = State(initialValue: developerMode)
         _bikeService = State(initialValue: bikeService)
         _connectionManager = State(initialValue: connectionManager)
         _lastKnownBike = State(initialValue: lastKnownBike)
@@ -142,8 +156,14 @@ struct KestrelApp: App {
             .environment(lastKnownBike)
             .environment(bikeService)
             .environment(connectionManager)
+            .environment(developerMode)
             .preferredColorScheme(appearance.colorScheme)
-                .onChange(of: bikeSource) { _, source in
+                .onChange(of: bikeSource) { _, stored in
+                    // A stored demo choice outside Developer mode is put back to the real bike at once.
+                    let source = BikeSourceRule.effective(stored: stored, isDeveloperModeOn: developerMode.isOn)
+                    if source != stored {
+                        developerMode.enforceSource()
+                    }
                     bikeService.select(source)
                     connectionManager.sourceChanged(to: source)
                 }

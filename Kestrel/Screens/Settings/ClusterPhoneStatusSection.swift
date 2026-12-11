@@ -10,6 +10,7 @@ struct ClusterPhoneStatusSection: View {
     @AppStorage(SettingsKeys.clusterNetworkType) private var networkType = ClusterNetworkTypeSetting.off
     @AppStorage(SettingsKeys.clusterFiveGPolicy) private var fiveGPolicy = FiveGNetworkPolicy.standard
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
+    @Environment(DeveloperMode.self) private var developerMode: DeveloperMode?
 
     var body: some View {
         SettingsGroup("Cluster phone status") {
@@ -20,7 +21,10 @@ struct ClusterPhoneStatusSection: View {
                 pickerRow("On 5G", selection: $fiveGPolicy, options: FiveGNetworkPolicy.allCases, label: Self.fiveGTitle)
             }
             note("Shows 4G or 3G on the cluster from your phone's network. Takes effect next time the bike connects.")
-            note("Not yet confirmed on every cluster. Use the test on the Developer screen first.")
+            // The Developer screen is only reachable in Developer mode, so only then does the note point to it.
+            note(developerMode?.isOn == true
+                ? "Not yet confirmed on every cluster. Use the test on the Developer screen first."
+                : "Not yet confirmed on every cluster.")
         }
     }
 

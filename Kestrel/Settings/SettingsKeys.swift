@@ -13,6 +13,8 @@ enum SettingsKeys {
     static let watchSendsRides = "settings.watch.sendRides"
     static let watchHapticCues = "settings.watch.hapticCues"
     static let appearance = "settings.general.appearance"
+    static let developerMode = "settings.developer.isOn"
+    // Demo data ("mock") is only honoured while Developer mode is on; otherwise Kestrel uses the real bike.
     static let bikeSource = "settings.developer.bikeSource"
     static let runsOpeningSequence = "settings.developer.openingSequence.runAfterConnecting"
     static let openingSequenceGap = "settings.developer.openingSequence.gapMilliseconds"

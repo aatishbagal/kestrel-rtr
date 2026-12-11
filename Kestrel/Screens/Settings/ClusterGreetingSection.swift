@@ -8,7 +8,7 @@ import SwiftUI
 struct ClusterGreetingSection: View {
     @AppStorage(SettingsKeys.riderName) private var typedName = ""
     @AppStorage(SettingsKeys.riderNameLastSentAt) private var lastSentStamp: Double = 0
-    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.mock
+    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
 
     @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?

@@ -33,7 +33,7 @@ struct DeveloperView: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
-    @AppStorage(SettingsKeys.bikeSource) private var source = BikeSource.mock
+    @AppStorage(SettingsKeys.bikeSource) private var source = BikeSource.real
     @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
     @Environment(BikeConnectionManager.self) private var connectionManager: BikeConnectionManager?
 
