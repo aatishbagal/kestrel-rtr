@@ -415,7 +415,8 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 **Milestone 9 notes, production readiness (started):**
 
 - 9.1 Developer mode: development tools and demo data are hidden unless Developer mode is turned on (seven taps on the version row in About). Without it the bike source is always the real bike and Kestrel shows the real Bluetooth and pairing states instead of demo data. Details in `docs/SCREENS_AND_DATA.md` 3.9.2.
-- Later: first-run onboarding, privacy manifest, App Store text and a release checklist; ride log export (9.2).
+- 9.2 Ride log export: each ride as CSV (one row per sample: time, position, speeds, RPM, gear, riding mode, heart rate and the phone sensors) and JSON (summary, mode changes, compact samples, heart rate), next to the unchanged GPX on the ride detail menu; Export all rides in Settings builds one zip of every ride's CSV, JSON and GPX with a README. Nothing about the bike's identity or the rider is exported. Formats in `docs/EXPORT.md`; the formatters are in FuelKit (`RideLog/`), so the Xcode project gains no new package reference.
+- Later: first-run onboarding, privacy manifest, App Store text and a release checklist.
 
 **Milestone 6 notes, fuel log:**
 

@@ -234,7 +234,7 @@ Dark boxes: total distance, total rides (split sorties / auto), total time, aver
 - **Map** dark box: route line in Bone, start and end markers.
 - **Stats grid**, 3 × 3 small tiles, Panchang numbers: Distance 10.3 km · Duration 32:59 · Top speed 74 km/h (glow) · 0–60 9.9 s · Max RPM 5000 · Max lean 19° · G-force 1.11 · Altitude · Avg heart. Lean and g-force tiles hidden when the phone wasn't mounted; missing values show "—".
 - **Chart** dark box: segmented control Speed / RPM / Lean / Heart / Gears, one Swift Charts line in Bone, a vertical scrubber that moves a marker on the map.
-- Toolbar menu: Rename, Share as image, Export GPX, Delete. Delete asks first (a confirmation dialog), returns to Rides, then offers the same 8-second Undo.
+- Toolbar menu: Rename, Share as image, then a section captioned "The export contains your route and ride data." with Export GPX, Export ride log (CSV) and Export ride log (JSON) (formats in `docs/EXPORT.md`), Delete. Delete asks first (a confirmation dialog), returns to Rides, then offers the same 8-second Undo.
 
 ### 3.8 Places (inside Navigate)
 
@@ -251,7 +251,7 @@ Places is part of the Navigate tab, not a tab of its own. The map is the screen;
 
 Grouped dark boxes, no divider lines:
 - **Bike:** bike name ("Connected" / "Disconnected" as trailing text), Bike photo, Re-pair, Forget bike.
-- **Rides:** Detect rides automatically (toggle), Phone mounted (toggle), Calibrate sensors.
+- **Rides:** Detect rides automatically (toggle), Phone mounted (toggle), Calibrate sensors, Export all rides (a zip of every ride as CSV, JSON and GPX, with progress and Cancel; see `docs/EXPORT.md`).
 - **Navigation:** Voice guidance (toggle), Avoid tolls (toggle), Avoid highways (toggle), Units (Kilometres).
 - **General:** Haptics (toggle), Appearance (Dark / Follow system), Apple Watch.
 - **More:** About and licences (includes the TVS disclaimer and font credits).
