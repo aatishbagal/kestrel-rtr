@@ -298,7 +298,7 @@ Recording starts from the bike, not a button; navigation only adds turn-by-turn 
 
 | Screen | Shows | Actions |
 | --- | --- | --- |
-| Home (parked) | Bike photo; status text (Connected / Disconnected / Bluetooth off); lifetime box: total rides, distance, top speed; Start sortie light box; pinned places with the parked spot first | Open last ride; walking directions to the bike; open lifetime stats |
+| Home (parked) | Bike photo; status text (Connected / Disconnected / Bluetooth is off / No bike paired yet); lifetime box: total rides, distance, top speed; Start sortie light box; pinned places with the parked spot first | Open last ride; walking directions to the bike; open lifetime stats |
 | Home (riding) | Same screen, top card becomes live: speed, gear, RPM, heart rate, ride time, distance | Start navigation; end ride manually |
 | Lifetime stats | Total distance, rides, total time, average speed, top speed, best 0–60, gear shift pattern across all rides (speed / RPM toggle) | View all rides |
 | Navigate: search | Full-screen map, glass search field, saved places (Home, Work), recents | Search, pick a result or a pin on the map |
@@ -410,6 +410,12 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 | 6 | Ride recording, parked location | UI | Rides saved and replayable |
 | 7 | Live Activity | UI | Next turn on lock screen and Dynamic Island |
 | 8 | Watch app | UI | Haptic turn cues on the wrist |
+| 9 | Production readiness | UI | Development tools and demo data hidden by default; onboarding, privacy manifest and release checklist done |
+
+**Milestone 9 notes, production readiness (started):**
+
+- 9.1 Developer mode: development tools and demo data are hidden unless Developer mode is turned on (seven taps on the version row in About). Without it the bike source is always the real bike and Kestrel shows the real Bluetooth and pairing states instead of demo data. Details in `docs/SCREENS_AND_DATA.md` 3.9.2.
+- Later: first-run onboarding, privacy manifest, App Store text and a release checklist; ride log export (9.2).
 
 **Milestone 6 notes, fuel log:**
 

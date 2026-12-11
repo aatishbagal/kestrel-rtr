@@ -316,7 +316,7 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
 - **Statistics:** `StatBox` tiles on the bento grid, one unit tall: Overall economy (wide) and Last tank; Cost per km and Spent this month (wide); Best tank and Worst tank, half the width each. The tiles grow with Dynamic Type and unknown values show "—". From two valid tanks, a box holds "Economy per tank, km/l": a Swift Chart with a Bone line and points, styled as in Charts below.
 - **Fill-up box** (`FuelFillRow`): a list-row box (22 pt). Date with "Full tank" or "Partial" in the meta size; litres and cost as Panchang tile numbers; odometer and brand in `BoneSecondary`; then the tank's economy, with the average speed of the rides recorded in it, when the tank is valid. Tapping edits it.
 - **Empty:** one dark box, "No fill-ups yet", with how to add the first.
-- **Demo data:** a `BoneSecondary` line under the title says the log is demo data and not kept.
+- **Demo data** (Developer mode only): a `BoneSecondary` line under the title says the log is demo data and not kept.
 - Fuel colours are only Bone, `BoneSecondary`, `Box` and `BoxRaised`; red appears only as the card's glow and the gauge's lowest bar.
 
 **Add and edit fill-up** (`FuelFillSheet`): a system sheet with Cancel and Save in the toolbar, a detail title, and settings groups with the existing rows.
@@ -337,7 +337,7 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
 **Settings, Cluster phone status:** its own settings group below Cluster greeting, built from the existing rows.
 - A "Signal bars" menu picker row: Off, Fixed 1, Fixed 2, Fixed 3, Fixed 4. Caption in `BoneSecondary`: "iOS does not tell apps the signal strength, so Kestrel shows a fixed value on the cluster."
 - A "Network type" menu picker row: Off, Automatic. With Automatic, an "On 5G" row below it: "Show 5G as 4G (unverified)" or "Show nothing on 5G". Caption: "Shows 4G or 3G on the cluster from your phone's network. Takes effect next time the bike connects."
-- A plain note line: "Not yet confirmed on every cluster. Use the test on the Developer screen first."
+- A plain note line: "Not yet confirmed on every cluster." In Developer mode it adds "Use the test on the Developer screen first."
 
 **Developer, Phone status test:** a settings group box after the Real bike group, shown for both sources.
 - A `BoneSecondary` note on what one tap writes, then three segmented picker rows: Signal 0 to 4, Battery 0 to 5, Network class none, 2G, 3G, 4G.

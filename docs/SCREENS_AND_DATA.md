@@ -254,16 +254,29 @@ Grouped dark boxes, no divider lines:
 - **Rides:** Detect rides automatically (toggle), Phone mounted (toggle), Calibrate sensors.
 - **Navigation:** Voice guidance (toggle), Avoid tolls (toggle), Avoid highways (toggle), Units (Kilometres).
 - **General:** Haptics (toggle), Appearance (Dark / Follow system), Apple Watch.
-- **More:** About and licences (includes the TVS disclaimer and font credits), then Developer, which opens the developer card (3.9.1).
+- **More:** About and licences (includes the TVS disclaimer and font credits).
+- **Developer** (only in Developer mode, 3.9.2): Developer mode (toggle), Use demo data (toggle), Developer, which opens the developer card (3.9.1), and Developer tools (3.10).
 - **Pull reveal:** pulling past the bottom of Settings traces the developer's ATSH monogram, which fills in when the pull completes and disappears when the finger lets go.
 
 #### 3.9.1 Developer card
 
 A card over a dimmed screen, entering with a spring (scale 90% to 100% and fade). It shows the ATSH monogram, which traces its outline and then fills in as the card opens, with "About the developer", the name "Aatish Bagal", an **aatish.io** light capsule, a **Kestrel on GitHub** dark capsule and a **Close** text button. Tapping outside also closes it. The background artwork and the content shift in opposite directions as the phone tilts (parallax), and the card turns slightly towards the tilt. A held tilt settles back to centre.
 
+#### 3.9.2 Developer mode
+
+Everything meant only for development and testing is hidden unless Developer mode is on. It is a setting stored on this phone only (off by default), not a build flag, so installed builds can still reach the tools for field tests.
+
+- **Turning it on:** in Settings > More > About and licences, tap the version row seven times in a row (a pause of more than 3 seconds starts the count again). Nothing shows while counting; the seventh tap shows "Developer mode is on. Its tools are at the end of Settings." with a success haptic (when haptics are on) and a VoiceOver announcement. Tapping again while it is on shows "Developer mode is already on." Nothing else offers to turn it on.
+- **Turning it off:** the Developer mode toggle at the top of the Developer group in Settings. Everything below is hidden again at once, without restarting, and Kestrel goes back to the real bike.
+- **Hidden while off:** the Developer group in Settings (Use demo data and its demo-fallback note, the developer card, Developer tools with the real-bike trials, cluster tests, phone status test, manual packet sender, packet log, capture export, owner markers, observation notes, navigation simulator, Live Activity and Watch link test screens), the demo fuel log, and the raw cause and error code after a connection's plain sentence in Settings ("Details: ...").
+- **Bike source while off:** always the real bike, whatever was stored. When there is no usable Bluetooth or the bike is forgotten, Kestrel stays on the real bike and Home and Settings show the real state ("Bluetooth is off", "Bluetooth not allowed" with "Allow Bluetooth in Settings", "No bike paired yet" with Pair bike) instead of switching to demo data. In Developer mode the owner can choose demo data, and the automatic fallback to demo data on a device without Bluetooth (such as the Simulator) still applies.
+- **Still visible to everyone:** the bike's connection status, Pair bike, Re-pair, Forget bike, Connect automatically, Retry and Reconnect, Cluster greeting (rider name), Cluster phone status, the fuel log and its settings, rides, places, navigation and the Apple Watch settings.
+- **Still recorded while off:** the connection manager's state history and connection timings (the last 500 of each), the Bluetooth service's write-trial sessions and its last 50 unparsed records, all in memory only. The packet log starts on the first visit to Developer tools in a session, as before, and then keeps capturing until the app quits, including after Developer mode is turned off.
+- Demo rides and parked spots: rides and parked spots recorded while demo data is selected are saved like real ones and cannot be told apart from them; with Developer mode off demo data cannot be selected, so none are created. Demo fill-ups live in an in-memory store of their own and are never saved.
+
 ### 3.10 Developer tools
 
-Settings > More > **Developer tools** (the Developer row above it opens the developer card, 3.9.1). Synthetic until Bluetooth arrives in milestone 4: received packets are built from the mock bike, sent packets only reach the log, and every byte layout beyond the Jupiter report's framing, checksum, data IDs and network byte is a guess. A segmented control switches between three views:
+Settings > **Developer** > **Developer tools**, only in Developer mode (3.9.2). Synthetic until Bluetooth arrives in milestone 4: received packets are built from the mock bike, sent packets only reach the log, and every byte layout beyond the Jupiter report's framing, checksum, data IDs and network byte is a guess. A segmented control switches between three views:
 
 - **Log:** newest first, one dark list-row box per entry with direction (Sent, Received, Event), a millisecond timestamp, a decoded summary and the 20 bytes in monospaced hex. It captures from the first visit until the app quits, with a telemetry packet every second and connection changes as events.
 - **Send:** telemetry, navigation, text row, phone status or raw bytes, with a live preview and the checksum computed for you. A telemetry packet can override the mock bike so the rest of the app reacts; **Resume simulation** in the top box undoes it.
