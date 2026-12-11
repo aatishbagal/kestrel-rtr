@@ -26,7 +26,6 @@ struct SettingsView: View {
 
     @State private var isConfirmingForget = false
     @State private var isPairing = false
-    @State private var isDeveloperCardPresented = false
 
     // The bike's name and photo are not part of pairing yet.
     private let bikeName = "RTR 200 4V"
@@ -61,7 +60,6 @@ struct SettingsView: View {
             .background(Color.background)
             .toolbar(.hidden, for: .navigationBar)
         }
-        .developerCard(isPresented: $isDeveloperCardPresented)
     }
 
     private var bike: some View {
@@ -217,9 +215,6 @@ struct SettingsView: View {
                     .font(.kestrelSecondaryLabel)
                     .foregroundStyle(Color.boneSecondary)
                     .padding(.vertical, 6)
-            }
-            ActionRow("Developer") {
-                showDeveloperCard($isDeveloperCardPresented)
             }
             NavigationRow("Developer tools") {
                 DeveloperView(capture: packetCapture)

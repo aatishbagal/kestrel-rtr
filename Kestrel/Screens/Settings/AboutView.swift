@@ -9,6 +9,7 @@ struct AboutView: View {
     @State private var tapCounter = DeveloperModeTapCounter()
     @State private var developerModeMessage: String?
     @State private var turnedOnCount = 0
+    @State private var isDeveloperCardPresented = false
 
     var body: some View {
         ScrollView {
@@ -62,6 +63,17 @@ struct AboutView: View {
                 .buttonStyle(.plain)
                 .accessibilityHint("Opens github.com in Safari")
 
+                Button {
+                    showDeveloperCard($isDeveloperCardPresented)
+                } label: {
+                    Text("About Developer")
+                        .font(.kestrelLabel)
+                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .kestrelBox()
+                }
+                .buttonStyle(.plain)
+
                 Text("Licences")
                     .font(.kestrelDetailTitle)
                     .textCase(.uppercase)
@@ -86,6 +98,7 @@ struct AboutView: View {
         }
         .background(Color.background)
         .navigationBarTitleDisplayMode(.inline)
+        .developerCard(isPresented: $isDeveloperCardPresented)
     }
 
     // Seven taps in a row on the version row turn Developer mode on. Nothing is shown while counting.
