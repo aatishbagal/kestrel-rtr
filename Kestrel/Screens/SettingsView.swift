@@ -147,6 +147,7 @@ struct SettingsView: View {
             // Sensor calibration arrives with ride recording in milestone 6.
             ActionRow("Calibrate sensors") {}
                 .disabled(true)
+            AllRidesExportRows()
         }
     }
 
