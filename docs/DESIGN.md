@@ -201,7 +201,7 @@ The only non-symbol images in the app are the app icon, the rider's own bike pho
   - **Top:** centred above the header, at the height of the screen title (28 pt, scaling with Dynamic Type).
   - **Pull reveal:** pulling Home past its end shows a larger mark (44 pt) centred in the gap. It opens like wings: visible from the centre first, then fading in outwards to both wing tips with a soft edge, scaling from 90% to 100%. It is fully open after 96 pt of pull, follows the finger only, and closes as soon as the finger lets go. A fling that bounces off the end shows nothing. With Reduce Motion it fades in without the wing sweep.
 - **ATSH monogram:** the developer's mark, drawn as SwiftUI shapes (`ATSHMark`) in Bone so it can be traced like aatish.io's intro: every letter's outline draws at once with the curve `cubic-bezier(0.23, 1, 0.32, 1)`, then the solid mark fades in over 0.4 s as the outline fades out.
-  - **Settings pull reveal:** the same pull behaviour as Home (`PullRevealScrollView`), but the outline traces with the pull and fills in when the pull completes.
+  - **Settings pull reveal:** the same pull behaviour as Home (`PullRevealScrollView`), but the outline traces with the pull and fills in when the pull completes. When the 0.4 s fill has finished, "aatish.io" in `kestrelCaption`, `BoneSecondary`, fades in 6 pt below the mark over 0.25 s without moving the mark; it hides at once with the reveal.
   - **Developer card:** traces over 1.2 s when the card opens. The card is the one place that keeps the developer's own blue and purple background artwork (at 50%), since it is their personal card rather than Kestrel content.
 
 ---

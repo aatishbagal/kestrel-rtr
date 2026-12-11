@@ -254,9 +254,9 @@ Grouped dark boxes, no divider lines:
 - **Rides:** Detect rides automatically (toggle), Phone mounted (toggle), Calibrate sensors, Export all rides (a zip of every ride as CSV, JSON and GPX, with progress and Cancel; see `docs/EXPORT.md`).
 - **Navigation:** Voice guidance (toggle), Avoid tolls (toggle), Avoid highways (toggle), Units (Kilometres).
 - **General:** Haptics (toggle), Appearance (Dark / Follow system), Apple Watch.
-- **More:** About and licences (includes the TVS disclaimer and font credits).
-- **Developer** (only in Developer mode, 3.9.2): Developer mode (toggle), Use demo data (toggle), Developer, which opens the developer card (3.9.1), and Developer tools (3.10).
-- **Pull reveal:** pulling past the bottom of Settings traces the developer's ATSH monogram, which fills in when the pull completes and disappears when the finger lets go.
+- **More:** About and licences (includes the TVS disclaimer, the source code link, About Developer, which opens the developer card (3.9.1), and font credits).
+- **Developer** (only in Developer mode, 3.9.2): Developer mode (toggle), Use demo data (toggle) and Developer tools (3.10).
+- **Pull reveal:** pulling past the bottom of Settings traces the developer's ATSH monogram, which fills in when the pull completes; once the fill has finished a small "aatish.io" fades in under it. Both disappear when the finger lets go.
 
 #### 3.9.1 Developer card
 
