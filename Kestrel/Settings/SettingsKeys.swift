@@ -10,6 +10,9 @@ enum SettingsKeys {
     static let fuelTankCapacityLitres = "settings.fuel.tankCapacityLitres"
     static let fuelReserveLitres = "settings.fuel.reserveLitres"
     static let fuelCurrencyCode = "settings.fuel.currencyCode"
+    // The batch id of the last CSV import into the fuel and service log, so it can be undone after a restart.
+    // Only the id is kept, never anything from the file.
+    static let fuelLastImportBatch = "settings.fuel.lastImportBatchID"
     static let watchSendsRides = "settings.watch.sendRides"
     static let watchHapticCues = "settings.watch.hapticCues"
     static let appearance = "settings.general.appearance"
