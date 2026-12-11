@@ -136,10 +136,14 @@ struct RideDetailView: View {
                     Label("Share as image", systemImage: "photo")
                 }
             }
-            if let gpxFile {
-                ShareLink(item: gpxFile, preview: SharePreview(gpxFile.lastPathComponent)) {
-                    Label("Export GPX", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+            Section("The export contains your route and ride data.") {
+                if let gpxFile {
+                    ShareLink(item: gpxFile, preview: SharePreview(gpxFile.lastPathComponent)) {
+                        Label("Export GPX", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    }
                 }
+                rideLogLink(.csv, title: "Export ride log (CSV)", systemImage: "tablecells")
+                rideLogLink(.json, title: "Export ride log (JSON)", systemImage: "curlybraces")
             }
             Section {
                 Button(role: .destructive) {
@@ -150,6 +154,15 @@ struct RideDetailView: View {
             }
         } label: {
             Label("More", systemImage: "ellipsis")
+        }
+    }
+
+    // The file is built off the main actor when the share sheet asks for it; the sheet shows its own
+    // progress while it waits.
+    private func rideLogLink(_ format: RideLogExport.Format, title: String, systemImage: String) -> some View {
+        let export = RideLogExport(format: format, source: RideLogSource(ride: ride))
+        return ShareLink(item: export, preview: SharePreview(export.fileName)) {
+            Label(title, systemImage: systemImage)
         }
     }
 

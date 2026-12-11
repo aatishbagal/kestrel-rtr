@@ -5,7 +5,7 @@ import Foundation
 // little-endian layout: sample count, every timestamp, every presence mask, then one column
 // per field holding only the values that are present. Blobs without the header are the
 // JSON + LZFSE format written by builds before 0.4.0 and are still read.
-enum RideSampleCodec {
+nonisolated enum RideSampleCodec {
     enum CodecError: Error {
         case streamUnavailable
         case corruptStream
@@ -16,11 +16,11 @@ enum RideSampleCodec {
     private static let bufferSize = 64 * 1024
 
     // The order of these fields is part of the stored format. Append new fields; never reorder.
-    private static let doubleFields: [WritableKeyPath<RideSample, Double?>] = [
+    private static let doubleFields: [any WritableKeyPath<RideSample, Double?> & Sendable] = [
         \.latitude, \.longitude, \.gpsSpeed, \.course, \.horizontalAccuracy, \.altitude,
         \.bikeSpeed, \.leanAngle, \.longitudinalG, \.lateralG,
     ]
-    private static let integerFields: [WritableKeyPath<RideSample, Int?>] = [
+    private static let integerFields: [any WritableKeyPath<RideSample, Int?> & Sendable] = [
         \.rpm, \.gear, \.heartRate,
     ]
 
@@ -122,7 +122,7 @@ enum RideSampleCodec {
     }
 }
 
-private struct ByteWriter {
+nonisolated private struct ByteWriter {
     private(set) var data = Data()
 
     mutating func write<Value: FixedWidthInteger>(_ value: Value) {
@@ -134,7 +134,7 @@ private struct ByteWriter {
     }
 }
 
-private struct ByteReader {
+nonisolated private struct ByteReader {
     let data: Data
     private var offset = 0
 
