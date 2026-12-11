@@ -158,9 +158,9 @@ private func settle() async {
         #expect(home(.bikeOff(since: now.addingTimeInterval(-720), cause: "", isIgnitionOff: true)) == .init(title: "Bike is off", detail: "\(elapsed(720)) ago", isActive: false))
         #expect(home(.bikeOff(since: now.addingTimeInterval(-20), cause: "", isIgnitionOff: true)).detail == "Just now")
         #expect(home(.bikeOff(since: now, cause: "CBError 7, the bike ended the connection", isIgnitionOff: false)).title == "Disconnected")
-        #expect(home(.bluetoothOff).title == "Bluetooth off")
-        #expect(home(.bluetoothUnauthorized).title == "Permission needed")
-        #expect(home(.failed(reason: "Discovery failed", step: .discovery)) == .init(title: "Connection stopped", detail: "Discovering services failed", isActive: false))
+        #expect(home(.bluetoothOff).title == "Bluetooth is off")
+        #expect(home(.bluetoothUnauthorized).title == "Bluetooth not allowed")
+        #expect(home(.failed(reason: "Discovery failed", step: .discovery)) == .init(title: "Connection stopped", detail: "Retry in Settings", isActive: false))
         #expect(home(.pausedByOwner).title == "Paused")
     }
 
@@ -168,9 +168,9 @@ private func settle() async {
         let settings = BikeConnectionText.settings(.bikeOff(since: now, cause: "CBError 6, timed out (the bike went silent or ignition was turned off)", isIgnitionOff: true), isStalled: false)
         #expect(settings.status == "Bike off")
         #expect(settings.note?.contains("CBError") == false)
-        let failed = BikeConnectionText.settings(.failed(reason: "Notify on 5501 was not confirmed within 20 sec.", step: .notify), isStalled: false)
+        let failed = BikeConnectionText.settings(.failed(reason: "Notify on 5501 was not confirmed within 20 sec.", step: .notify), isStalled: false, showsDetails: true)
         #expect(failed.status == "Stopped")
-        #expect(failed.note == "Enabling notify on 5501: Notify on 5501 was not confirmed within 20 sec. Kestrel does not try again until you press Retry.")
+        #expect(failed.note == "Kestrel could not finish connecting to the bike and does not try again until you press Retry. Details: Enabling notify on 5501: Notify on 5501 was not confirmed within 20 sec.")
     }
 
     @Test func connectedUsesLastKnownValuesUntilLiveOnesArrive() {
