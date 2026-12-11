@@ -17,6 +17,8 @@ final class FuelFill {
     var brand: String?
     var notes: String?
     var createdAt: Date = Date.now
+    // Set on fill-ups brought in by one CSV import, so that import can be undone. Nil when typed in Kestrel.
+    var importBatchID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -28,7 +30,8 @@ final class FuelFill {
         missedPreviousFill: Bool = false,
         brand: String? = nil,
         notes: String? = nil,
-        createdAt: Date = .now
+        createdAt: Date = .now,
+        importBatchID: UUID? = nil
     ) {
         self.id = id
         self.date = date
@@ -40,6 +43,7 @@ final class FuelFill {
         self.brand = brand
         self.notes = notes
         self.createdAt = createdAt
+        self.importBatchID = importBatchID
     }
 
     var record: FuelFillRecord {

@@ -66,7 +66,7 @@ public enum FuelCSV {
         )
     }
 
-    private static func document(_ header: [String], _ rows: [[String]]) -> String {
+    static func document(_ header: [String], _ rows: [[String]]) -> String {
         ([header] + rows).map { $0.map(field).joined(separator: ",") }.joined(separator: "\r\n") + "\r\n"
     }
 }

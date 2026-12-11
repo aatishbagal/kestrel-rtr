@@ -39,6 +39,14 @@ nonisolated enum FuelText {
         date.formatted(.dateTime.day().month(.abbreviated).year())
     }
 
+    static func share(_ share: Double?) -> String {
+        share.map { $0.formatted(.percent.precision(.fractionLength(0))) } ?? "—"
+    }
+
+    static func count(_ count: Int, _ singular: String, _ plural: String) -> String {
+        "\(count.formatted()) \(count == 1 ? singular : plural)"
+    }
+
     static func rangeBasis(_ estimate: FuelRangeEstimate) -> String {
         let source = switch estimate.distanceBasis {
         case .odometer: "the bike's odometer"
