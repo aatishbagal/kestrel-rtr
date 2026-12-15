@@ -246,7 +246,7 @@ Dark-first native SwiftUI using iOS 26's Liquid Glass design, standard Apple com
 - Bone `#DAD8D4`, a warm off-white, replaces plain white everywhere the app controls: all text, icons, chart lines, the app tint (`AccentColor`) and the light boxes. Defined once as a `Bone` colour asset. Contrast: 14.8:1 on black, 12:1 on the dark boxes. System-drawn parts (toggle knobs, keyboard, alerts, share sheet) stay Apple's white.
 - Secondary text: Bone at 60% opacity.
 - Light boxes: Bone fill with black text, for the main action on a screen (Start sortie, Navigate, Pin current location).
-- Red `#D02830` (the bike's stripe red) is used **only** as a soft glow inside boxes: a radial gradient or a blurred shape clipped to the box, one or two boxes per screen. Never as text, icons, buttons, borders or chart lines.
+- Red `#D02830` (the bike's stripe red) is used **only** as a soft glow inside boxes: a radial gradient or a blurred shape clipped to the box, one or two boxes per screen. Never as text, icons, buttons, borders or chart lines. In the second colour theme, Slate, the same glows are slate; the fixed reds stay red (DESIGN.md 2, Themes).
 - Background: pure black (`Color(.systemBackground)` in dark mode). Dark boxes: `.secondarySystemBackground` (#1C1C1E). Chips inside boxes: `.tertiarySystemBackground` (#2C2C2E).
 - Connection status is plain text, "Connected" or "Disconnected"; no coloured or pulsing dots anywhere.
 
@@ -302,7 +302,7 @@ Recording starts from the bike, not a button; navigation only adds turn-by-turn 
 
 | Screen | Shows | Actions |
 | --- | --- | --- |
-| Home (parked) | Bike photo; status text (Connected / Disconnected / Bluetooth is off / No bike paired yet); lifetime box: total rides, distance, top speed; Start sortie light box; pinned places with the parked spot first | Open last ride; walking directions to the bike; open lifetime stats |
+| Home (parked) | Status text (Connected / Disconnected / Bluetooth is off / No bike paired yet); bike box; fuel gauge; range and efficiency; pinned places with the parked spot first; Start sortie light box; lifetime boxes: total rides, distance, top speed, time | Open last ride; walking directions to the bike; open lifetime stats |
 | Home (riding) | Same screen, top card becomes live: speed, gear, RPM, heart rate, ride time, distance | Start navigation; end ride manually |
 | Lifetime stats | Total distance, rides, total time, average speed, top speed, best 0–60, gear shift pattern across all rides (speed / RPM toggle) | View all rides |
 | Navigate: search | Full-screen map, glass search field, saved places (Home, Work), recents | Search, pick a result or a pin on the map |
@@ -344,7 +344,7 @@ Built in 7.2. One home screen widget, four lock screen widgets and four controls
 
 | Item | Where | Shows or does |
 | --- | --- | --- |
-| Kestrel | Home screen (small, medium, large), in Red glow or Slate | Where the bike is parked, fuel, Start or End sortie, Directions; large adds a map, the odometer and this week's distance and rides |
+| Kestrel | Home screen (small, medium, large), matching the app's theme or fixed to Red glow or Slate | Where the bike is parked, fuel, Start or End sortie, Directions; large adds a map, the odometer and this week's distance and rides |
 | Parked, Sortie, Directions | Lock screen (rectangular and two circular) | Parked place, sortie button inside a fuel ring, walking directions |
 | Inline | Lock screen, beside the date | Place and fuel, or fuel alone where the line is too short |
 | Go Home | Control Center, lock screen, Action button | Opens Kestrel with the route to Home, or to another pinned place chosen in its settings |
@@ -354,7 +354,7 @@ Built in 7.2. One home screen widget, four lock screen widgets and four controls
 
 **How they work:**
 
-- **Snapshot:** widgets and controls never talk to the bike or open the ride store. The app writes one small file, the widget snapshot, to the App Group container: parked place, fuel, odometer, this week's totals, pinned places and whether a ride is recording. It is written only when something changed and at most once every 30 seconds, so a widget can be up to 30 seconds behind. The one exception is when iOS is about to suspend the app with a change still waiting: the change is written early.
+- **Snapshot:** widgets and controls never talk to the bike or open the ride store. The app writes one small file, the widget snapshot, to the App Group container: parked place, fuel, odometer, this week's totals, pinned places, whether a ride is recording and the app's colour theme. It is written only when something changed and at most once every 30 seconds, so a widget can be up to 30 seconds behind. There are two exceptions: a theme switch is written at once, and when iOS is about to suspend the app with a change still waiting, the change is written early.
 - **Privacy:** the snapshot holds the parked location and the pinned places, so it stays in that container. It is never logged, exported or sent anywhere. Clearing the parked location removes it from the snapshot and deletes the cached map image.
 - **No dates or times** on any widget or control.
 - **Intents:** the buttons and controls are App Intents that run in the app. Starting a sortie during an auto-detected ride turns that ride into the sortie.
@@ -432,6 +432,14 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 | 7 | Live Activity | UI | Next turn on lock screen and Dynamic Island |
 | 8 | Watch app | UI | Haptic turn cues on the wrist |
 | 9 | Production readiness | UI | Development tools and demo data hidden by default; onboarding, privacy manifest and release checklist done |
+
+**Milestone 2 notes, Home and colour themes (2.8, built):**
+
+- Home runs bike box, fuel gauge, Range and Efficiency, Pinned, Start sortie, Lifetime. Range and Efficiency come from the fill-ups with the Fuel log's own calculations; the bike sends neither.
+- Two colour themes, Red (default) and Slate, which change only the colour of the glows. The theme is switched by pulling Home past its end until the bar under the Kestrel mark is full; there is no row in Settings.
+- The home screen widget and the Live Activity follow the theme. The Watch receives it, but has no glow to change yet.
+- The shared ride image carries the Kestrel mark instead of a line of text.
+- Still to check on a phone: how far the pull feels, the haptics, and the Slate glow outdoors.
 
 **Milestone 9 notes, production readiness (started):**
 

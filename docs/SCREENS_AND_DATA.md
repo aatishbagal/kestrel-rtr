@@ -179,7 +179,7 @@ Date, litres, total cost (price per litre derived), odometer, full / partial, mi
 
 ## 3. Kestrel screens, box by box
 
-All screens: black background, content in borderless boxes, Bone text, red only as an inner glow on at most two boxes. Values shown are example data from the author's real rides.
+All screens: black background, content in borderless boxes, Bone text, red only as an inner glow on at most two boxes (slate in the second colour theme; DESIGN.md 2, Themes). Values shown are example data from the author's real rides.
 
 ### 3.1 Tab bar
 
@@ -198,23 +198,24 @@ System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings, Garage*
 The Home tab always shows this layout. It is a bento grid of big boxes in different sizes (DESIGN.md 3, Bento layout) that fills the screen.
 
 - **Mark:** the Kestrel mark (Bone wings, red beak), centred above the header.
-- **Pull reveal:** pulling past the bottom of Home reveals a larger mark that opens like wings from the centre out, with rising haptic taps. It disappears when the finger lets go.
+- **Pull reveal:** pulling past the bottom of Home reveals a larger mark that opens like wings from the centre out, with rising haptic taps. Pulling on fills a bar under the mark, and a full bar switches between the Red and Slate colour themes. Both disappear when the finger lets go.
 - **Header:** the bike's name (default "RTR 200 4V", changed in Settings) in Panchang, with status text on the right ("Connected", "Connecting" or "Disconnected").
 - **Notification card:** offers the ride recorded notification once (3.17). Gone for good after **Turn on** or a dismissal.
-- **Bike photo:** a full-width glow box, two units tall, glowing from the bottom, with the rider's cutout photo centred (the `motorcycle` symbol until a photo is set).
+- **Bike box:** a full-width glow box, glowing from the bottom, with the odometer and the bike's top and average ride speeds. Unknown values show "—".
 - **Fuel gauge:** a box with the bike's fuel bars once the bike has sent them. Tapping it opens the Fuel log in the Garage tab.
+- **Range and Efficiency:** two boxes under the gauge, from the fill-ups in the Fuel log. Range is an estimate in km, not a bike reading; Efficiency is the overall km/l. Without enough fill-ups both show "—" and "Add fill-ups in Garage". Tapping them opens the Fuel log.
+- **PINNED:** a section title on the background with a chevron; tapping it goes to Navigate, where Places lives. Below it:
+  - A wide Parked box with the `motorcycle` symbol, the place name "Balaji Nagar", "Parked · 2 hr" and a small `figure.walk` symbol. Tapping it opens walking directions to the bike in Apple Maps. Without a parked spot it reads "No parked spot" and goes to Navigate.
+  - The first two pinned places (Home and Work) beside it as two stacked half-height boxes, which go to Navigate. One pin fills the whole square; with none, the Parked box spans the full width.
+- **Start sortie** light box: "START SORTIE" in Panchang, the subline "Record manually. Everyday rides are detected on their own." and a play symbol.
+  - Tapping it expands the box downward to reveal a "Slide to start" slide-to-confirm control, and the play symbol becomes a close symbol.
+  - Confirming starts a sortie and opens the ride screen.
+  - The box is hidden while a ride is active.
 - **LIFETIME:** a section title on the background with a chevron; tapping it goes to Rides (later, Lifetime stats). Below it, stat boxes:
   - Distance 194.5 km (wide)
   - Rides 21 (square)
   - Top speed 74 km/h (square, glow from the top-left)
   - Time ridden 13h 57m (wide)
-- **PINNED:** a section title on the background with a chevron; tapping it goes to Navigate, where Places lives. Below it:
-  - A wide Parked box with the `motorcycle` symbol, the place name "Balaji Nagar", "Parked · 2 hr" and a small `figure.walk` symbol. Tapping it opens walking directions to the bike in Apple Maps. Without a parked spot it reads "No parked spot" and goes to Navigate.
-  - The first two pinned places (Home and Work) beside it as two stacked half-height boxes, which go to Navigate. One pin fills the whole square; with none, the Parked box spans the full width.
-- **Start sortie** light box at the very bottom: "START SORTIE" in Panchang, the subline "Record manually. Everyday rides are detected on their own." and a play symbol.
-  - Tapping it expands the box downward to reveal a "Slide to start" slide-to-confirm control, and the play symbol becomes a close symbol.
-  - Confirming starts a sortie and opens the ride screen.
-  - The box is hidden while a ride is active.
 
 ### 3.4 Ride screen
 
@@ -259,7 +260,7 @@ Dark boxes: total distance, total rides (split sorties / auto), total time, aver
 - **Map** dark box: route line in Bone, start and end markers.
 - **Stats grid**, 3 × 3 small tiles, Panchang numbers: Distance 10.3 km · Duration 32:59 · Top speed 74 km/h (glow) · 0–60 9.9 s · Max RPM 5000 · Max lean 19° · G-force 1.11 · Altitude · Avg heart. Lean and g-force tiles hidden when the phone wasn't mounted; missing values show "—".
 - **Chart** dark box: segmented control Speed / RPM / Lean / Heart / Gears, one Swift Charts line in Bone, a vertical scrubber that moves a marker on the map.
-- Toolbar menu: Rename, Share as image, then a section captioned "The export contains your route and ride data." with Export GPX, Export ride log (CSV) and Export ride log (JSON) (formats in `docs/EXPORT.md`), Delete. Delete asks first (a confirmation dialog), returns to Rides, then offers the same 8-second Undo.
+- Toolbar menu: Rename, Share as image (the route and stats with the Kestrel mark below them), then a section captioned "The export contains your route and ride data." with Export GPX, Export ride log (CSV) and Export ride log (JSON) (formats in `docs/EXPORT.md`), Delete. Delete asks first (a confirmation dialog), returns to Rides, then offers the same 8-second Undo.
 
 ### 3.8 Places (inside Navigate)
 
@@ -349,10 +350,10 @@ Map with the route in Bone and a destination marker. Glass sheet: destination na
 
 Built in 7.2 from `docs/design/widgets/`. None of them shows a date or a time.
 
-- **Kestrel** (home small, medium and large): parked place, fuel, **Start sortie** or **End**, and **Directions**. Large adds a map of the parked spot, the odometer, and this week's distance and rides. The style is Red glow or Slate, chosen in Edit Widget. During a ride the place gives way to "Sortie recording" or "Ride recording".
+- **Kestrel** (home small, medium and large): parked place, fuel, **Start sortie** or **End**, and **Directions**. Large adds a map of the parked spot, the odometer, and this week's distance and rides. The style, chosen in Edit Widget, is Match app (the default, following the app's colour theme), Red glow or Slate. During a ride the place gives way to "Sortie recording" or "Ride recording".
 - **Lock screen:** Parked (rectangular), Sortie inside a fuel ring (circular), Directions (circular), and an inline line with the place and fuel.
 - **Controls** (Control Center, lock screen, Action button): **Go Home** (or another pinned place), **Sortie**, **Parked bike** and **Pin here**.
-- **Data:** the widget snapshot, a file the app writes to the App Group container. Fields: parked place (name and coordinates), fuel bars, odometer, this week's distance and number of rides, pinned places, and the recording state (idle, ride, sortie). It is written at most once every 30 seconds.
+- **Data:** the widget snapshot, a file the app writes to the App Group container. Fields: parked place (name and coordinates), fuel bars, odometer, this week's distance and number of rides, pinned places, the recording state (idle, ride, sortie) and the app's colour theme. It is written at most once every 30 seconds, except that a theme switch is written at once.
 - Directions opens walking directions in Apple Maps. With no parked spot, it opens Places.
 - Ending a sortie from a widget or control ends it at once. A ride under the minimum distance waits, and Kestrel asks about it when next opened.
 

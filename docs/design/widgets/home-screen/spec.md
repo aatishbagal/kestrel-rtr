@@ -38,7 +38,7 @@ The mockup shows every state in two styles. Layout, content, buttons and states 
 
 In SwiftUI the Slate background is `containerBackground(for: .widget) { EllipticalGradient(stops: …, center: UnitPoint(x: 0.3, y: 0), endRadiusFraction: 1.2) }`. In tinted and clear home screens the system removes either background, so both styles look the same there.
 
-**Optional:** offer the style as a widget configuration option (`AppIntentConfiguration` with a "Style" parameter: Red glow, Slate). That needs no extra layout work.
+**As built:** the widget has a "Style" option with three choices. **Match app** (the default since 0.29.0) uses Red glow or Slate to follow the app's colour theme (DESIGN.md 2, Themes). **Red glow** and **Slate** stay fixed. The app writes its theme into the widget snapshot and reloads the widget when the theme changes.
 
 **Contrast on Slate**, worst case (text over `SlateTop`):
 

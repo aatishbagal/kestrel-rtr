@@ -2,7 +2,7 @@
 
 This is the single source of truth for how Kestrel looks, sounds (haptically) and behaves visually. Agents and contributors follow it for every screen, widget, Live Activity and Watch view.
 
-The look in one line: **pure black, big flat boxes, warm off-white text, and red used only as a soft glow.**
+The look in one line: **pure black, big flat boxes, warm off-white text, and one colour used only as a soft glow: red, or slate in the second theme.**
 
 Target: iOS 26+, SwiftUI, dark mode by default. Everything here is achievable with SwiftUI's own views and modifiers. No third-party UI libraries.
 
@@ -12,7 +12,7 @@ Target: iOS 26+, SwiftUI, dark mode by default. Everything here is achievable wi
 
 1. **Native first.** Use SwiftUI's own components (`NavigationStack`, `TabView`, `List`, `Form`, `Toggle`, `Picker`, `Gauge`, `Map`, Swift Charts, sheets, menus). Style them; don't rebuild them. When iOS updates, the app should update with it.
 2. **Flat and big.** Content lives in large, flat, rounded boxes on a black background. No borders, no strokes, no divider lines, no drop shadows.
-3. **Quiet colour.** Two neutrals (black and Bone) do all the work. Red is a glow, never an element.
+3. **Quiet colour.** Two neutrals (black and Bone) do all the work. Red is a glow, never an element. In the Slate theme the glow is slate instead (see 2, Themes).
 4. **Glanceable.** Numbers are large. Labels are short. A rider should read any ride screen in under a second.
 5. **Meaningful haptics.** Haptics mark real events (bike connected, ride saved, pin dropped), not every tap.
 
@@ -32,14 +32,15 @@ Define each as a colour asset in `Assets.xcassets` and use it by name. Never har
 | `Bone` | `#DAD8D4` | All text, icons, chart lines, map route, app tint (`AccentColor`), light boxes |
 | `BoneSecondary` | `Bone` at 60% opacity | Secondary text, units, captions |
 | `BoneTertiary` | `Bone` at 35% opacity | Chevrons, disabled text, placeholder |
-| `SlateTop` | `#3A3F4D` | Slate widget style only: the background's lightest stop |
+| `SlateTop` | `#3A3F4D` | Slate widget style: the background's lightest stop. Also the base of the Slate theme's glow (see Themes) |
 | `SlateMid` | `#1A1C22` | Slate widget style only: the stop at 60% |
 | `SlateBottom` | `#0D0D10` | Slate widget style only: the darkest stop |
 | `ChipOnSlate` | `Bone` at 9% opacity | Slate widget style only: chips, the Directions button and unlit fuel segments |
 | `BoneSecondaryOnSlate` | `Bone` at 72% opacity | Slate widget style only: secondary text, because 60% fails 4.5 : 1 over `SlateTop` |
 | `Ink` | `#000000` | Text and icons on Bone (light) boxes |
 | `InkSecondary` | `#3C3C43` at 75% opacity | Secondary text on Bone boxes |
-| `KestrelRed` | `#D02830` | **Glow only** (see 2.2) |
+| `KestrelRed` | `#D02830` | The Red theme's glow, and the few fixed reds in Rules below |
+| `kestrelGlow` | Red: `KestrelRed`. Slate: `SlateTop` mixed 35% toward `Bone` | **Every themed glow** (see Themes). Worked out in code, not a colour asset |
 
 `AccentColor` is set to Bone, so system controls, links and selected tabs tint Bone rather than blue or red.
 
@@ -48,8 +49,19 @@ Define each as a colour asset in `Assets.xcassets` and use it by name. Never har
 - **Text is always Bone** on dark surfaces and **Ink** on Bone boxes. Never pure white, never red, never grey hex values.
 - **Red is only a glow.** No red text, icons, buttons, borders, chart lines, badges or map pins. The exceptions are the tachometer's red redline bars and the fuel gauge's lowest bar when it is the only one lit (see 10, Gauges), and the red beak of the Kestrel mark (see 5).
 - **At most two glowing boxes per screen.** The glow marks what matters most on that screen (live speed, top speed, sorties, the bike itself). The one exception is the Rides list, where every sortie row glows (from the leading edge) to set sorties apart from auto-detected rides.
+- **Glows use `kestrelGlow`, fixed reds use `KestrelRed`.** Where this document says a box glows, it means the theme's glow.
 - System-drawn parts (toggle knobs, keyboard, alerts, share sheet, the blue user-location dot on maps) stay as iOS draws them. Don't fight them.
 - Toggles use the system default tint.
+
+### Themes
+
+Kestrel has two colour themes: **Red** (the default) and **Slate**. A theme changes the colour of the glows and nothing else: the same boxes glow, from the same place, at the same strength.
+
+- **The glow token:** `Color.kestrelGlow`, in `ThemeGlow.swift` (RideActivity package). Slate is worked out from two existing tokens, `SlateTop` mixed toward `Bone` in the perceptual colour space, because plain `SlateTop` is too dark to show on `Box`. `ThemeGlow.slateLift` (0.35) is the one value to change to retune it.
+- **In views:** use `kestrelBox(glow:)`. It reads the theme from the environment value `themeGlow`, set once at the root of the app by `kestrelThemed()`.
+- **Never themed:** the backgrounds, boxes, text and icons; the tachometer's redline; the fuel gauge's last bar; the red beak of the Kestrel mark; the app icon.
+- **Switching:** only by pulling Home past its end (see 5, Pull reveal). There is no row in Settings. VoiceOver has the action "Switch colour theme" on the mark at the top of Home.
+- **Where it applies:** the app, the share image, the Live Activity (from its next update) and the home screen widget when its style is Match app. The choice is stored on the phone and is not synced. The Watch receives it, but nothing on the Watch glows yet, so nothing changes there.
 
 ### Contrast
 
@@ -71,7 +83,7 @@ Boxes are the core layout unit. Everything the user reads sits in one.
 | Type | Fill | Text | Used for |
 | --- | --- | --- | --- |
 | **Dark box** | `Box` | Bone | Default for all content |
-| **Glow box** | `Box` + red radial glow | Bone | The one or two most important items on a screen |
+| **Glow box** | `Box` + radial glow in the theme's colour | Bone | The one or two most important items on a screen |
 | **Light box** | `Bone` | Ink | The main action on a screen: Start sortie, Navigate, Go, Pin current location |
 | **Chip** | `BoxRaised` | Bone | Small items inside a box (pinned places on Home, stat tiles) |
 
@@ -99,7 +111,8 @@ Dashboard-style screens (Home, the ride screen) fill the screen with big boxes o
 - **Stat box** (`StatBox`): big Panchang number in the top-left corner, its unit beside it (or under it when it doesn't fit), and the title in the bottom-left corner as a caption in BoneSecondary. Two-digit values sit in square boxes; longer values get wide boxes.
 - **Compact stat box** (`CompactStatBox`): half-height, title on the left, 22 pt Panchang value on the right.
 - **Section titles** such as "Lifetime" and "Pinned" sit on the background above their boxes, never inside a box. They use the section title style (see Typography), with a BoneTertiary chevron when the group is tappable.
-- **Primary actions** sit at the very bottom of the screen or content.
+- **Home's order:** bike box, fuel gauge, Range and Efficiency, Pinned, Start sortie, Lifetime. Start sortie shows only when no ride is active.
+- **Primary actions** sit at the very bottom of the screen or content. Home is the exception: Start sortie sits above Lifetime, which is only a summary.
 - Every box uses the 28 pt corner radius, except half-height boxes, which use 22 pt.
 
 ### Adaptive layout
@@ -136,7 +149,7 @@ Losing a ride can't be reversed, so every way of losing one (discarding a short 
 
 ### Glow recipe
 
-The glow is a radial gradient drawn inside the box and clipped to its shape, so it looks like light coming from within, not a halo outside.
+The glow is a radial gradient drawn inside the box and clipped to its shape, so it looks like light coming from within, not a halo outside. The sketch below leaves out how the theme reaches the box.
 
 ```swift
 extension View {
@@ -150,7 +163,7 @@ extension View {
                     .overlay {
                         if let glow {
                             RadialGradient(
-                                colors: [Color.kestrelRed.opacity(0.42), .clear],
+                                colors: [Color.kestrelGlow(theme).opacity(0.42), .clear],
                                 center: glow,
                                 startRadius: 0,
                                 endRadius: 240
@@ -169,7 +182,7 @@ StatsRow().kestrelBox()
 
 Glow placement: `.top` for hero numbers, `.bottomLeading` for the ride speedometer box, `.topLeading` for stat tiles, `.leading` for list rows, `.bottom` for the bike photo. Opacity range 0.28–0.45; larger boxes use lower opacity.
 
-**Speed-driven glow:** the ride screen's speedometer box passes `glowIntensity` so its glow follows the live speed, faint at standstill and reaching the 0.45 ceiling near 140 km/h. Opacity never exceeds 0.45. This is the only glow that changes, and it only moves with the data (never loops).
+**Speed-driven glow:** the ride screen's speedometer box passes `glowIntensity` so its glow follows the live speed, faint at standstill and reaching the 0.45 ceiling near 140 km/h. Opacity never exceeds 0.45. Apart from a theme switch, this is the only glow that changes, and it only moves with the data (never loops).
 
 ---
 
@@ -230,9 +243,12 @@ Numbers use Panchang even inside SF Pro sentences only when they are the headlin
 
 The only non-symbol images in the app are the app icon, the rider's own bike photo, the Kestrel mark, the developer's ATSH monogram, and the developer card's background artwork.
 
-- **Kestrel mark:** the app icon's symbol as a vector image (`KestrelMark`) in its own colours: Bone wings and a beak that fades to `KestrelRed`. It appears on Home and, at symbol size, in place of a bike symbol in the Live Activity and Dynamic Island. Apple's guidelines advise against logos elsewhere, so it is not used in navigation bars or on other screens.
+- **Kestrel mark:** the app icon's symbol as a vector image (`KestrelMark`) in its own colours: Bone wings and a beak that fades to `KestrelRed`. It appears on Home, on the shared ride image and, at symbol size, in place of a bike symbol in the Live Activity and Dynamic Island. Apple's guidelines advise against logos elsewhere, so it is not used in navigation bars or on other screens.
   - **Top:** centred above the header, at the height of the screen title (28 pt, scaling with Dynamic Type).
   - **Pull reveal:** pulling Home past its end shows a larger mark (44 pt) centred in the gap. It opens like wings: visible from the centre first, then fading in outwards to both wing tips with a soft edge, scaling from 90% to 100%. It is fully open after 96 pt of pull, follows the finger only, and closes as soon as the finger lets go. A fling that bounces off the end shows nothing. With Reduce Motion it fades in without the wing sweep.
+  - **Second stage, the theme switch:** pulling on once the mark is open fills a thin bar under it, left to right, over another 57.6 pt (0.6 of the first 96 pt). The bar is a capsule of 64 × 4 pt, 12 pt below the mark, Bone on `BoxRaised`. When it is full the theme switches once, with the finger still down. Letting go earlier changes nothing. It can switch again only after the finger has lifted and the content is back at rest. The bar follows the finger, so it stays with Reduce Motion.
+  - **Constants:** `PullReveal.distance` and `PullReveal.barDistance`; the bar's size is in `KestrelMarkReveal`.
+  - **Share image:** the mark in its own colours, 32 pt tall, centred below the stats, in place of a line of text.
 - **ATSH monogram:** the developer's mark, drawn as SwiftUI shapes (`ATSHMark`) in Bone so it can be traced like aatish.io's intro: every letter's outline draws at once with the curve `cubic-bezier(0.23, 1, 0.32, 1)`, then the solid mark fades in over 0.4 s as the outline fades out.
   - **Settings pull reveal:** the same pull behaviour as Home (`PullRevealScrollView`), but the outline traces with the pull and fills in when the pull completes. When the 0.4 s fill has finished, "aatish.io" in `kestrelCaption`, `BoneSecondary`, fades in 6 pt below the mark over 0.25 s without moving the mark; it hides at once with the reveal.
   - **Developer card:** traces over 1.2 s when the card opens. The card is the one place that keeps the developer's own blue and purple background artwork (at 50%), since it is their personal card rather than Kestrel content.
@@ -281,6 +297,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 | Go / start navigation | `.impact(flexibility: .rigid)` |
 | Dragging a slide-to-confirm knob | Soft `.impact` taps at 12 steps along the track, rising from 0.3 to 1.0 intensity (Arc-style ramp); none while dragging back |
 | Pulling Home or Settings past its end (mark reveal), and the developer card's monogram trace | Soft `.impact` taps at 8 steps as the wings open, rising from 0.3 to 1.0 intensity; a hard tap (`.impact(flexibility: .rigid, intensity: 0.8)`) when fully open; none while closing |
+| Theme switched by filling the bar under Home's mark | The same hard tap, once; none while the bar fills |
 | Slide completed (released past the threshold) | One small hard tap: `.impact(flexibility: .rigid, intensity: 0.8)` |
 | Start sortie | `.start`, when the sortie actually starts |
 | End sortie or ride | `.stop`, when the ride actually ends (after the confirmation dialog) |
@@ -304,7 +321,8 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
 - Numbers that change live (speed, RPM) use `.contentTransition(.numericText())`.
 - Live gauges (the tachometer fill) animate between readings with `.smooth(duration: 0.35)`, which retargets smoothly as new samples arrive.
 - Respect Reduce Motion: replace movement with cross-fades.
-- No looping or ambient animations. The glow is static, except the speedometer glow, which follows speed (see 3).
+- Switching the theme blends every glow from one colour to the other together, over 1 s (`.easeInOut`). With Reduce Motion or Low Power Mode it changes at once.
+- No looping or ambient animations. The glow is static, except the speedometer glow, which follows speed (see 3), and a theme switch.
 
 ---
 
@@ -340,6 +358,12 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
   - **Unknown:** all segments unlit and "—" in place of the caption; never shown as empty.
   - **Freshness caption:** the bike sends its fuel level after start and again whenever the bar count changes, so the caption says when it last sent it rather than presenting it as live. A BoneSecondary caption sits under the gauge: "Updated just now" within a minute of the last send, then "Updated 19:56" (the time, in the phone's format) while connected, or "As of 2 hr ago" (Home's relative time) when showing last-known values. Unknown fuel has no caption.
   - **Placement:** on Home the gauge has its own full-width box below the bike box. The bike box shows the odometer and the bike's speeds with no connection status line; the status at the top right of the screen covers it. Both boxes fit their content and grow with Dynamic Type, with a grid gap (12 pt) of extra space above and below the content so it sits 28 pt from the top and bottom edges, matching the corner radius.
+
+**Home, Range and Efficiency** (`HomeFuelBoxes`): two stat boxes in one row under the fuel gauge, Range two units wide and Efficiency one. Together they are one button that opens the Fuel log.
+- **Range:** the Fuel log's computed range in km, with the caption "Estimate, not a bike reading".
+- **Efficiency:** the overall economy in km/l, the same number as in Garage.
+- **Without enough fill-ups:** "—" and "Add fill-ups in Garage".
+- No glow. The row is one unit tall and grows with Dynamic Type. VoiceOver reads each box on its own.
   - **Motion:** a cross-fade when the count changes, none with Reduce Motion. It never loops or blinks.
 - The tachometer, the fuel gauge, the slide-to-confirm control and the end-ride confirmation panel are the only hand-built controls. Everything else stays native.
 
@@ -472,8 +496,8 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
 The designs are in `docs/design/widgets/`: `home-screen/`, `lock-screen/` and `controls/`. Their `spec.md` files hold the layout, states and wording.
 
 - **No dates or times** on any of them: no clock, no "2 hr ago", no ride timer.
-- **Two styles for the home screen widget**, chosen in its settings: **Red glow** (the default: `Box` with the glow recipe at 0.32) and **Slate**.
-- **Exception, the Slate palette:** Slate is the only place with a background other than `Background`, `Box` or `BoxRaised`. It is an elliptical gradient centred 30% across the top edge, with a radius of 120% of the widget: `SlateTop` at 0%, `SlateMid` at 60%, `SlateBottom` at 100%. It has no glow. The Slate tokens are not used in the app.
+- **Style of the home screen widget**, chosen in its settings: **Match app** (the default) follows the app's theme; **Red glow** (`Box` with the glow recipe at 0.32) and **Slate** stay fixed.
+- **Exception, the Slate palette:** Slate is the only place with a background other than `Background`, `Box` or `BoxRaised`. It is an elliptical gradient centred 30% across the top edge, with a radius of 120% of the widget: `SlateTop` at 0%, `SlateMid` at 60%, `SlateBottom` at 100%. It has no glow. In the app, `SlateTop` is only the base of the Slate theme's glow, and the other Slate tokens are not used.
 - Red stays what it is elsewhere: the glow, and the fuel gauge's lowest bar when it is the only one lit.
 
 | Token | Value | Use |
@@ -488,7 +512,7 @@ The designs are in `docs/design/widgets/`: `home-screen/`, `lock-screen/` and `c
 
 - [ ] Black background, content in flat boxes, no borders or dividers
 - [ ] All text Bone (or Ink on light boxes); no pure white, no red text
-- [ ] Red only as an inner glow, at most two boxes
+- [ ] Colour only as an inner glow from `kestrelGlow`, at most two boxes; check both themes
 - [ ] Titles and big numbers in Panchang; everything else SF Pro
 - [ ] Icons are SF Symbols only; no emoji
 - [ ] Status as plain text; no dots
