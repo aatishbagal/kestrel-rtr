@@ -15,6 +15,8 @@ struct AllRidesExportRows: View {
 
     @Environment(\.modelContext) private var modelContext
 
+    @AppStorage(SettingsKeys.fuelCurrencyCode) private var currencyCode = FuelPreferences.defaultCurrencyCode
+
     @State private var phase = Phase.idle
     @State private var task: Task<Void, Never>?
     @State private var run = 0
@@ -54,7 +56,7 @@ struct AllRidesExportRows: View {
         switch phase {
         case .noRides: "There are no rides to export yet."
         case .failed: "The rides could not be exported. Try again."
-        default: "A zip with each ride as CSV, JSON and GPX. The export contains your routes and ride data."
+        default: "A zip with each ride as CSV, JSON and GPX, and your documents list as CSV. The export contains your routes and ride data. Document numbers and scans are never exported."
         }
     }
 
@@ -66,7 +68,7 @@ struct AllRidesExportRows: View {
         phase = .preparing(completed: 0, total: 0)
         task = Task {
             do {
-                let url = try await AllRidesExport.build(container: container) { progress in
+                let url = try await AllRidesExport.build(container: container, currencyCode: currencyCode) { progress in
                     Task { @MainActor in
                         guard run == current, case .preparing = phase else { return }
                         phase = .preparing(completed: progress.completed, total: progress.total)

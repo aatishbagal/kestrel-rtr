@@ -97,4 +97,27 @@ public enum ServiceSchedule {
                 return lhs.serviceName.localizedStandardCompare(rhs.serviceName) == .orderedAscending
             }
     }
+
+    // The one to name when there is room for only one: the most pressing status, then the smallest share of its
+    // interval left. Nil when nothing with an interval was ever logged.
+    public static func next(in schedule: [ServiceDue], now: Date) -> ServiceDue? {
+        schedule
+            .filter { $0.nextDueKm != nil || $0.nextDueDate != nil }
+            .min { lhs, rhs in
+                let left = lhs.status ?? .ok
+                let right = rhs.status ?? .ok
+                return left != right ? left > right : shareLeft(lhs, now: now) < shareLeft(rhs, now: now)
+            }
+    }
+
+    private static func shareLeft(_ due: ServiceDue, now: Date) -> Double {
+        var shares: [Double] = []
+        if let remaining = due.remainingKm, let every = due.interval?.everyKm, every > 0 {
+            shares.append(remaining / Double(every))
+        }
+        if let next = due.nextDueDate, let last = due.lastDoneDate, next > last {
+            shares.append(next.timeIntervalSince(now) / next.timeIntervalSince(last))
+        }
+        return shares.min() ?? 1
+    }
 }

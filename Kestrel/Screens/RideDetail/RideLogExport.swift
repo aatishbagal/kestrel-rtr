@@ -123,12 +123,14 @@ nonisolated struct RideLogExport: Transferable {
     }
 }
 
-// Every ride, oldest first, as CSV, JSON and GPX in one zip. Each ride is fetched in its own model context,
-// converted, written and released before the next, so memory stays flat however many rides there are.
+// Every ride, oldest first, as CSV, JSON and GPX in one zip, with the documents list as CSV when there is one. Each
+// ride is fetched in its own model context, converted, written and released before the next, so memory stays flat
+// however many rides there are.
 nonisolated enum AllRidesExport {
     @concurrent
     static func build(
         container: ModelContainer,
+        currencyCode: String,
         progress: @escaping @Sendable (RideLogArchive.Progress) -> Void
     ) async throws -> URL {
         let ids = try rideIDs(in: container)
@@ -139,12 +141,19 @@ nonisolated enum AllRidesExport {
             folderName: "Kestrel rides \(day)",
             in: directory,
             appVersion: RideLogExportInfo.appVersion,
+            documentsCSV: try documentsCSV(in: container, currencyCode: currencyCode),
             loadRide: { index in try loadRide(id: ids[index], container: container) },
             progress: progress
         )
         // Counts only: nothing from the rides is logged.
         RideLogExportInfo.logger.info("Exported \(ids.count, privacy: .public) rides")
         return url
+    }
+
+    // Nil without documents. The records it is made from hold no reference numbers, providers or scans.
+    static func documentsCSV(in container: ModelContainer, currencyCode: String) throws -> String? {
+        let documents = try ModelContext(container).fetch(FetchDescriptor<BikeDocument>()).map(\.record)
+        return documents.isEmpty ? nil : DocumentCSV.plain(documents, currencyCode: currencyCode)
     }
 
     static func rideIDs(in container: ModelContainer) throws -> [UUID] {

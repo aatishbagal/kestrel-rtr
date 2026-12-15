@@ -15,7 +15,8 @@ public enum RideLogArchive {
 
     // Writes `<folderName>/` in `directory`, zips it to `<folderName>.zip` and removes the folder. An earlier
     // export with the same name is replaced. `loadRide` is called once per index, oldest ride first; a nil
-    // result skips that ride. Cancelling stops between rides and leaves no files behind.
+    // result skips that ride. Cancelling stops between rides and leaves no files behind. The documents list, when
+    // given, is added as it is; scans are never part of an export.
     @concurrent
     public static func build(
         rideCount: Int,
@@ -23,10 +24,11 @@ public enum RideLogArchive {
         in directory: URL,
         appVersion: String,
         timeZone: TimeZone = .current,
+        documentsCSV: String? = nil,
         loadRide: @Sendable (Int) async throws -> RideLogRide?,
         progress: @Sendable (Progress) -> Void = { _ in }
     ) async throws -> URL {
-        guard rideCount > 0 else { throw ArchiveError.noRides }
+        guard rideCount > 0 || documentsCSV != nil else { throw ArchiveError.noRides }
         let fileManager = FileManager.default
         let folder = directory.appending(path: folderName, directoryHint: .isDirectory)
         let zip = directory.appending(path: "\(folderName).zip", directoryHint: .notDirectory)
@@ -37,6 +39,9 @@ public enum RideLogArchive {
         defer { try? fileManager.removeItem(at: folder) }
 
         try Data(readme(appVersion: appVersion).utf8).write(to: folder.appending(path: "README.txt"), options: .atomic)
+        if let documentsCSV {
+            try Data(documentsCSV.utf8).write(to: folder.appending(path: DocumentCSV.fileName), options: .atomic)
+        }
         progress(Progress(completed: 0, total: rideCount))
         var usedNames: Set<String> = []
         for index in 0..<rideCount {
@@ -111,6 +116,9 @@ public enum RideLogArchive {
             "  .json  The ride's summary, its riding mode changes and the same samples (format \"\(RideLogJSON.format)\",",
             "         schema version \(RideLogJSON.schemaVersion)).",
             "  .gpx   The route for map apps. Missing when the ride has no GPS positions.",
+            "",
+            "\(DocumentCSV.fileName) lists your bike's documents, when you have any: \(DocumentCSV.header.joined(separator: ", ")).",
+            "Document numbers, providers and the text of notes are left out. Scans are never exported.",
             "",
             "Times are UTC (ISO 8601). Numbers use a dot for decimals. Speeds are km/h, distances and altitude",
             "metres. Empty CSV cells and JSON nulls are values that were not recorded.",
