@@ -5,5 +5,14 @@ import WidgetKit
 struct KestrelLiveActivityBundle: WidgetBundle {
     var body: some Widget {
         RideLiveActivity()
+        HomeWidget()
+        ParkedLockWidget()
+        SortieLockWidget()
+        DirectionsLockWidget()
+        InlineLockWidget()
+        GoHomeControl()
+        SortieControl()
+        ParkedBikeControl()
+        PinHereControl()
     }
 }
