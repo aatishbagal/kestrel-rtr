@@ -72,6 +72,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		0D962C7E30D1955A003B179A /* KestrelLiveActivityExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = KestrelLiveActivityExtension.entitlements; sourceTree = "<group>"; };
 		0DA8192930CB274500CA6357 /* KestrelWatch Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "KestrelWatch Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		0DA8193530CB27D000CA6357 /* KestrelWatch-Watch-App-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "KestrelWatch-Watch-App-Info.plist"; sourceTree = "<group>"; };
 		0DC07FBE30C9289000C3CC54 /* KestrelLiveActivityExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = KestrelLiveActivityExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -211,6 +212,7 @@
 		4B0000000000000000000002 = {
 			isa = PBXGroup;
 			children = (
+				0D962C7E30D1955A003B179A /* KestrelLiveActivityExtension.entitlements */,
 				0DA8193530CB27D000CA6357 /* KestrelWatch-Watch-App-Info.plist */,
 				4B0000000000000000000004 /* Kestrel */,
 				4B0000000000000000000054 /* KestrelTests */,
@@ -634,6 +636,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_ENTITLEMENTS = KestrelLiveActivityExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 2AKT9FNM69;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -653,6 +656,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel.KestrelLiveActivity;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -694,6 +698,7 @@
 				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
 				CLANG_WARN_UNREACHABLE_CODE = YES;
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_ENTITLEMENTS = KestrelLiveActivityExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				DEVELOPMENT_TEAM = 2AKT9FNM69;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
@@ -713,6 +718,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel.KestrelLiveActivity;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
 				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -751,6 +757,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -794,6 +801,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
