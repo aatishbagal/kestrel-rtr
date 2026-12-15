@@ -347,8 +347,17 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
 
 **Settings, Fuel:** a settings group below Rides: "Fuel log", Tank capacity (L), Reserve (L, empty is "None") and Currency, which opens a searchable list of list-row boxes with a checkmark on the current one. Notes in `BoneSecondary`: "The RTR 200 4V figure is 12 L." and "Not known for this bike, set it if you want the range to stop short of it."
 
+**Settings, Bike name:** a row in My bike with "Bike name" on the left and a text field at the trailing edge in Bone, with the default name as its `BoneTertiary` prompt. While it is edited, a counter ("10/24") in the meta size, `BoneSecondary`, follows the text, which stops at 24 characters. It saves when typing ends; an empty name goes back to the default. Home's header wraps a long name onto a second line. On the lock screen Live Activity the name precedes the connection status ("Name · Connected", one line); a long name is cut short before the status is.
+
+**Home, Notification card** (`NotificationCard`): one dark box between the header and the bike box, shown only until the owner answers it.
+- "Get a notification when a ride is recorded" in `kestrelLabelEmphasized`, Bone. An `xmark` in the meta size, `BoneSecondary`, at the top trailing corner with a 44 pt target (VoiceOver: "Dismiss").
+- "Turn on" as a `Chip` in `kestrelLabelEmphasized`. Not a light box: Start sortie stays the screen's main action.
+- It fades out (`.smooth`) when dismissed. No glow and no haptic.
+
+**Settings, Notifications:** a settings group between Navigation and General, built from the existing rows: one toggle per kind of notification ("Ride recorded"), then an "Allowed by iOS" row with "Yes", "No" or "Not asked yet" in `BoneSecondary`, then one action row when it helps: "Allow notifications" before iOS has asked, "Open Settings" after a refusal. New kinds add a toggle above the status row.
+
 **Settings, Cluster greeting:** its own settings group below My bike, built from the existing rows.
-- A text field row for the rider name with a character counter ("5/11") at the trailing edge in the meta size, `BoneSecondary`, turning Bone past the limit. A plain error line in Bone under it while the text is not valid ("Use letters, digits and single spaces only."), never red.
+- A text field row for the rider name with a character counter ("5/16") at the trailing edge in the meta size, `BoneSecondary`, turning Bone past the limit. A plain error line in Bone under it while the text is not valid ("Use letters, digits and single spaces only."), never red.
 - The caption "Shown on the bike cluster when it starts. Saved on the cluster, not in Kestrel." in `BoneSecondary`.
 - A "Send to bike" action row, `BoneTertiary` while unavailable, with a `BoneSecondary` note when the bike is not live. It opens the system confirmation dialog, as the write trial does, showing the text, the exact bytes and "This replaces the name stored on the cluster. Kestrel cannot read the old name back."
 - After a send: a "Sent" row with the time, and "Switch the ignition off and on to see the greeting." A failure shows its plain message once, in Bone.

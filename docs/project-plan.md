@@ -331,6 +331,7 @@ One Live Activity per ride, with two modes: Riding (no destination) and Navigati
 - Riding-mode stats refresh about every 30 s.
 - Buttons use App Intents (`LiveActivityIntent`), so ending a ride or navigation works from the lock screen without opening the app.
 - Live speed, RPM and gear are left out: they change too fast for a Live Activity and the cluster already shows them.
+- A Live Activity cannot start from the background: iOS allows that only while the app is on screen, or through a server push, which is not planned. An auto-detected ride that starts with the phone in a pocket gets its Live Activity when Kestrel is next opened. A local notification is added instead: "Ride recorded" when the ride has been saved, which opens the ride (10.1, `docs/SCREENS_AND_DATA.md` 3.17).
 
 ## Widgets and controls
 

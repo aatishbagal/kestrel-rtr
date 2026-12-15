@@ -176,7 +176,8 @@ The Home tab always shows this layout. It is a bento grid of big boxes in differ
 
 - **Mark:** the Kestrel mark (Bone wings, red beak), centred above the header.
 - **Pull reveal:** pulling past the bottom of Home reveals a larger mark that opens like wings from the centre out, with rising haptic taps. It disappears when the finger lets go.
-- **Header:** the bike name "RTR 200 4V" in Panchang, with status text on the right ("Connected", "Connecting" or "Disconnected").
+- **Header:** the bike's name (default "RTR 200 4V", changed in Settings) in Panchang, with status text on the right ("Connected", "Connecting" or "Disconnected").
+- **Notification card:** offers the ride recorded notification once (3.17). Gone for good after **Turn on** or a dismissal.
 - **Bike photo:** a full-width glow box, two units tall, glowing from the bottom, with the rider's cutout photo centred (the `motorcycle` symbol until a photo is set).
 - **LIFETIME:** a section title on the background with a chevron; tapping it goes to Rides (later, Lifetime stats). Below it, stat boxes:
   - Distance 194.5 km (wide)
@@ -250,9 +251,10 @@ Places is part of the Navigate tab, not a tab of its own. The map is the screen;
 ### 3.9 Settings
 
 Grouped dark boxes, no divider lines:
-- **Bike:** bike name ("Connected" / "Disconnected" as trailing text), Bike photo, Re-pair, Forget bike.
+- **Bike:** bike name ("Connected" / "Disconnected" as trailing text), Bike name (editable, up to 24 characters, trimmed; empty goes back to the default), Bike photo, Re-pair, Forget bike.
 - **Rides:** Detect rides automatically (toggle), Phone mounted (toggle), Calibrate sensors, Export all rides (a zip of every ride as CSV, JSON and GPX, with progress and Cancel; see `docs/EXPORT.md`).
 - **Navigation:** Voice guidance (toggle), Avoid tolls (toggle), Avoid highways (toggle), Units (Kilometres).
+- **Notifications:** Ride recorded (toggle, on by default), Allowed by iOS (status), and Allow notifications or Open Settings when needed (3.17).
 - **General:** Haptics (toggle), Appearance (Dark / Follow system), Apple Watch.
 - **More:** About and licences (includes the TVS disclaimer, the source code link, About Developer, which opens the developer card (3.9.1), and font credits).
 - **Developer** (only in Developer mode, 3.9.2): Developer mode (toggle), Use demo data (toggle) and Developer tools (3.10).
@@ -313,7 +315,7 @@ Map with the route in Bone and a destination marker. Glass sheet: destination na
 ### 3.14 Lock screen and Dynamic Island
 
 - **Live Activity, navigating:** glow box with a large turn arrow, "300 m", "Turn right onto Pune Bypass"; bottom row "Arrive 9:23 · 8.1 km left" and "Kestrel".
-- **Live Activity, riding:** status text, ride timer (self-updating), distance, top speed so far.
+- **Live Activity, riding:** bike name and status text, ride timer (self-updating), distance, top speed so far.
 - **Dynamic Island compact:** turn arrow + "300 m" (navigating) or motorcycle symbol + timer (riding). Minimal: arrow or motorcycle symbol. Expanded: adds street, arrival time and an End button.
 - After the ride: "Ride ended · 10.3 km · 32m 59s" for a few minutes; tap opens ride detail.
 
@@ -339,6 +341,17 @@ Pages switched with the Digital Crown:
 - **Workout:** the Watch runs a workout session while a ride is active so it stays awake for cues with the wrist down; it is discarded when the ride ends and nothing is saved to Health.
 - **Settings:** Apple Watch group shows paired, installed and reachable, with **Send rides to Apple Watch** and **Haptic turn cues** (both on by default). Developer tools has a **Watch link** screen for sending test states and cues.
 
+### 3.17 Notifications
+
+Local notifications only: the phone posts them itself. There is no server and no push.
+
+- **What is posted:** "Ride · 7:04 PM recorded" with "12.4 km in 31 min": the ride's name, distance and moving time.
+- **When:** once, when a ride (auto-detected or a sortie) has been saved and Kestrel is not on screen. An auto-detected ride is saved about two minutes after the bike disconnects, so the notification comes then. Nothing is posted for a short ride while the app still has to ask about it, for a discarded ride, or while Kestrel is open. Short rides are kept from an alert inside the app, so keeping one there posts nothing either.
+- **What a tap does:** opens Rides and that ride's detail, also when the tap starts the app. If the ride no longer exists, only the Rides list opens. Deleting a ride removes its notification once the undo window has passed.
+- **Never included:** a location, an address, a place name or anything about the bike's identity.
+- **Permission:** iOS asks only after **Turn on** on the Home card or **Allow notifications** in Settings, never at launch. Turning a switch off stops new notifications and leaves delivered ones alone.
+- **Adding a kind:** a destination is a case of `AppRoute`, carried in the notification's userInfo; a switch goes in `NotificationSettingsSection`.
+
 ---
 
 ## 4. Features
@@ -358,6 +371,7 @@ Pages switched with the Digital Crown:
 | Pinned places | Phase 2 | Auto parked spot, custom pins, Go to navigate |
 | iCloud sync | Phase 2 | Rider's own private iCloud via SwiftData + CloudKit |
 | Live Activity | Phase 2 | Lock screen and Dynamic Island, riding and navigating modes |
+| Ride recorded notification | Phase 2, built | Local notification when a ride was saved in the background; a tap opens the ride |
 | Widgets and control | Phase 2 | Parked bike, riding stats, Navigate Home |
 | Call alerts on cluster | Phase 2 | Limited by iOS (see plan's open questions) |
 | Apple Watch app | Phase 3 | Haptic turn cues, bike data, stats, parked compass |
