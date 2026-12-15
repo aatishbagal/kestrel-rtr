@@ -23,6 +23,7 @@ struct StatBox: View {
     let title: String
     let value: String
     var unit: String?
+    var caption: String?
     var glow: UnitPoint?
     var numberSize: CGFloat = 44
 
@@ -42,6 +43,13 @@ struct StatBox: View {
             Text(title)
                 .font(.kestrelCaption)
                 .foregroundStyle(Color.boneSecondary)
+            if let caption {
+                Text(caption)
+                    .font(.kestrelCaption)
+                    .foregroundStyle(Color.boneSecondary)
+                    .multilineTextAlignment(.leading)
+                    .minimumScaleFactor(0.8)
+            }
         }
         .frame(maxHeight: .infinity, alignment: .topLeading)
         .kestrelBox(glow: glow, padding: 14)

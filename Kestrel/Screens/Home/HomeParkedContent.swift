@@ -25,13 +25,13 @@ struct HomeParkedContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: BentoGrid.spacing) {
             bikeBox
-            fuelBox
-            lifetime
+            fuel
             pinned
             if canStartSortie {
                 startSortieBox
                     .padding(.top, 8)
             }
+            lifetime
         }
     }
 
@@ -44,18 +44,36 @@ struct HomeParkedContent: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    private var fuelBox: some View {
+    private var fuel: some View {
+        TimelineView(.everyMinute) { context in
+            VStack(spacing: BentoGrid.spacing) {
+                fuelBox(now: context.date)
+                DemoDataScope { _ in
+                    HomeFuelBoxes(
+                        grid: grid,
+                        odometer: FuelOdometer.reading(
+                            status: bikeStatus,
+                            lastKnown: lastKnownBike?.value(for: bikeSource),
+                            connection: connection?.state,
+                            now: context.date
+                        ),
+                        openFuelLog: openFuelLog
+                    )
+                }
+            }
+        }
+    }
+
+    private func fuelBox(now: Date) -> some View {
         let values = BikeStatusBox.Values(status: bikeStatus, lastKnown: lastKnownBike?.value(for: bikeSource), connection: connection?.state)
         return Button(action: openFuelLog) {
-            TimelineView(.everyMinute) { context in
-                VStack(spacing: BentoGrid.spacing) {
-                    FuelGauge(reading: values.fuel, now: context.date)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                    RidingModeStrip(mode: RidingModeStrip.mode(bikeStatus, connection: connection?.state))
-                }
-                .padding(.vertical, BentoGrid.spacing)
-                .kestrelBox()
+            VStack(spacing: BentoGrid.spacing) {
+                FuelGauge(reading: values.fuel, now: now)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                RidingModeStrip(mode: RidingModeStrip.mode(bikeStatus, connection: connection?.state))
             }
+            .padding(.vertical, BentoGrid.spacing)
+            .kestrelBox()
             .contentShape(RoundedRectangle(cornerRadius: KestrelRadius.box, style: .continuous))
         }
         .buttonStyle(.plain)
