@@ -173,7 +173,7 @@ Prompt 3.7: Settings, Cluster greeting. The owner types a name; Kestrel sends it
 | Item | Value |
 | --- | --- |
 | Record | `4D`, the name's ASCII bytes, `24`. For example the text `Rider` is `4D 52 69 64 65 72 24` |
-| Accepted text | ASCII letters, digits and single spaces, trimmed, repeated spaces collapsed, 1 to 11 characters. `$`, control characters and everything else are refused, not replaced. An empty name is refused; there is no clear action |
+| Accepted text | ASCII letters, digits and single spaces, trimmed, repeated spaces collapsed, 1 to 16 characters (the limit the official app applies; see Text limits for what the cluster is known to accept). `$`, control characters and everything else are refused, not replaced. An empty name is refused; there is no clear action |
 | When it is sent | exactly one write to 5502, without response, per confirmed tap, and only while the stream is live. Never in the opening sequence, never on connect, reconnect, restore or launch, never queued, repeated or retried. The button is off while sending and for 10 s after a send |
 | Storage | the typed name and the time of the last send stay in this phone's UserDefaults. Not in SwiftData or iCloud. The cluster's stored name cannot be read back |
 | Logs and exports | the name never appears. The write is logged and exported as "M record sent (rider name, N characters)" with the bytes masked: `4D`, `XX` per character, `24` |
@@ -215,7 +215,7 @@ Settings, Cluster phone status, decides what the opening sequence's three `X` wr
 | Character set | the app writes UTF-8. Kestrel writes printable ASCII only and replaces anything else, including `$`, with `?` so that the terminator cannot appear inside the text | official app code | unverified on the RTR 200 4V |
 | Terminator | `$` (0x24) ends every text record | official app code | unverified on the RTR 200 4V |
 | Device name, rider name | 16 characters | official app code | unverified on the RTR 200 4V |
-| Rider name accepted by the cluster | at least 11 characters: the name the official app stored was 11 characters long. The true maximum is unknown, so Kestrel's setting allows 11 | owner report | 11 confirmed; more untested |
+| Rider name accepted by the cluster | at least 11 characters: the name the official app stored was 11 characters long. The true maximum is unknown. Kestrel's setting allows 16, the official app's limit | owner report; official app code | 11 confirmed; 12 to 16 untested on the bike |
 | Caller name | 18 characters | official app code | unverified on the RTR 200 4V |
 | Inbound `J`, `K` text | 18 bytes after the tag, fixed length | official app code | unverified on the RTR 200 4V |
 

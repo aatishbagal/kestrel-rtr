@@ -4,9 +4,9 @@
 // The text is personal: description, debugDescription and reflection never show it, only its length, so it
 // cannot reach a log or an export by accident. Use text only to build the record or to show it to the owner.
 public struct RiderName: Hashable, Sendable {
-    // 11 is the length the cluster is known to accept: the official app stored an 11-character name. The
-    // true limit is unknown, so Kestrel does not go above it.
-    public static let maximumLength = 11
+    // 16 is the limit the official app applies. 11 is the length the cluster is known to have accepted on the
+    // owner's bike; nothing longer has been tried there.
+    public static let maximumLength = 16
 
     public enum Problem: Error, Hashable, Sendable {
         case empty

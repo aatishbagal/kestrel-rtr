@@ -51,11 +51,17 @@ import Testing
         #expect(RiderName.count(of: "  Test   Rider ") == 10)
     }
 
-    @Test func elevenCharactersAreTheLimit() throws {
-        #expect(RiderName.maximumLength == 11)
+    @Test func sixteenCharactersAreTheLimit() throws {
+        #expect(RiderName.maximumLength == 16)
         #expect(try RiderName(validating: "Test Riders").count == 11)
-        #expect(problem("Test Riderss") == .tooLong(count: 12))
-        #expect(problem("ABCDEFGHIJKLMNOP") == .tooLong(count: 16))
+        #expect(try RiderName(validating: "ABCDEFGHIJKLMNOP").count == 16)
+        #expect(problem("ABCDEFGHIJKLMNOPQ") == .tooLong(count: 17))
+        #expect(problem("Test Rider Number") == .tooLong(count: 17))
+    }
+
+    @Test func builderBytesForTheLongestName() throws {
+        let bytes = N112Builders.riderName(try RiderName(validating: "ABCDEFGHIJKLMNOP"))
+        #expect(bytes == [0x4D] + Array(0x41...0x50) + [0x24])
     }
 
     @Test func emptyIsRefused() {
@@ -70,7 +76,7 @@ import Testing
 
     @Test func messagesArePlain() {
         #expect(RiderName.Problem.empty.message == "Enter a name.")
-        #expect(RiderName.Problem.tooLong(count: 12).message == "Use 11 characters or fewer.")
+        #expect(RiderName.Problem.tooLong(count: 17).message == "Use 16 characters or fewer.")
         #expect(RiderName.Problem.forbiddenCharacters.message == "Use letters, digits and single spaces only.")
     }
 
