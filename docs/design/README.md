@@ -8,6 +8,7 @@ This folder holds screen designs made outside the codebase: the Watch app, iOS w
 
 | Folder | Holds |
 | --- | --- |
+| `docs/design/app/` | iPhone app screens (portrait and landscape) |
 | `docs/design/watch/` | Watch app pages and the Watch Smart Stack widget |
 | `docs/design/widgets/` | iOS home screen widgets, lock screen widgets and controls |
 | `docs/design/complications/` | Watch face complications |
@@ -68,6 +69,7 @@ A design is implemented only after its status is `approved`. Only the owner sets
 
 | Surface | Folder | Status | Implemented in version | Notes |
 | --- | --- | --- | --- | --- |
+| iPhone ride dashboard, landscape | `app/ride-dashboard-landscape/` | approved | — | Layout A chosen by the owner; layout B not built |
 | Watch Navigation | `watch/navigation-page/` | not started | — | The app already has this page, built without a design here |
 | Watch Bike | `watch/bike-page/` | not started | — | The app already has this page, built without a design here |
 | Watch Idle/Parked | `watch/idle-page/` | not started | — | The app has an Idle page; it shows no parked information |

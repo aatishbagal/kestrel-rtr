@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kestrel landscape ride dashboard</title>
+<meta name="claude:search" content="Design mockup sheet for the Kestrel iPhone ride dashboard in landscape, for a phone on a horizontal handlebar mount: speed, tachometer, gear, riding mode, fuel, ride time, distance, heart rate, clock and the next-turn card. Two layouts, Pro Max and SE sizes, both rotations, every state, with safe areas and the Dynamic Island drawn.">
+<style>
+/*
+VOICE: an engineering spec sheet, calm and exact, like a cluster drawing pinned to a workshop wall.
+IDEA: the Watch faces are the picture; every state laid out as a contact sheet at true points.
+PICTURE: real-size Watch screens in DESIGN.md tokens, switchable size, zoom and Always-On.
+COLOUR and TYPE: Kestrel tokens only (Background, Box, BoxRaised, Bone, BoneSecondary, BoneTertiary, Ink, KestrelRed glow). System font stands in for Panchang.
+LAYOUT: header, controls, size comparison row, then a wrapping grid of state cards.
+*/
+:root{color-scheme:dark;
+--background:#000;--box:#1C1C1E;--box-raised:#2C2C2E;--bone:#DAD8D4;
+--bone-2:rgba(218,216,212,.6);--bone-3:rgba(218,216,212,.35);--ink:#000;--red:#D02830;
+--sheet:#0c0c0d;
+--panchang:"SF Pro Display",-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;
+--sf:-apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sheet);color:var(--bone);font:15px/1.5 var(--sf);overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header,.controls,section{padding:0 max(4vw,16px)}
+header{padding-top:28px;padding-bottom:8px}
+h1{font:600 30px/1.1 var(--panchang);font-stretch:expanded;letter-spacing:.02em;text-transform:uppercase;margin:0 0 6px;text-wrap:balance}
+h2{font:600 18px/1.2 var(--panchang);font-stretch:expanded;text-transform:uppercase;letter-spacing:.03em;margin:28px 0 12px}
+.meta{color:var(--bone-2);margin:0;max-width:70ch}
+.pill{display:inline-block;background:var(--box-raised);border-radius:999px;padding:2px 10px;font-size:13px;color:var(--bone);margin-right:6px}
+.controls{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding-top:14px;padding-bottom:4px;position:sticky;top:0;background:var(--sheet);z-index:5}
+.seg{display:inline-flex;background:var(--box);border-radius:999px;padding:3px}
+.seg button{all:unset;cursor:pointer;padding:8px 14px;min-height:20px;border-radius:999px;color:var(--bone-2);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--bone);color:var(--ink);font-weight:600}
+.seg button:focus-visible{outline:2px solid var(--bone);outline-offset:2px}
+.lbl{font-size:13px;color:var(--bone-2);margin-right:6px}
+.grid{display:flex;flex-wrap:wrap;gap:28px 24px;align-items:flex-start}
+.card{display:flex;flex-direction:column;gap:8px;width:min-content}
+.card h3{margin:0;font:600 14px/1.3 var(--sf);color:var(--bone)}
+.card p{margin:0;font-size:12.5px;color:var(--bone-2);line-height:1.4}
+.pair{display:flex;gap:14px}
+.tag{font-size:11.5px;color:var(--bone-3)}
+footer{padding:32px max(4vw,16px) 48px;color:var(--bone-3);font-size:13px}
+/* Watch screen, 1 CSS px = 1 pt before zoom */
+.zoom{zoom:var(--z,1.5)}
+.watch{position:relative;width:var(--w);height:var(--h);border-radius:var(--r);background:var(--background);overflow:hidden;
+ outline:7px solid #161617;outline-offset:6px;margin:13px;font-family:var(--sf);color:var(--bone)}
+.bar{height:var(--bar);display:flex;align-items:flex-end;justify-content:space-between;padding:0 calc(var(--m) + 8px) 4px calc(var(--m) + 10px);font-size:15px;font-weight:600}
+.bar .st{font-size:14px;font-weight:600;color:var(--bone);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.bar .st.dim{color:var(--bone-2)}
+.bar .clock{color:var(--bone);font-variant-numeric:tabular-nums}
+.content{position:absolute;left:var(--m);right:var(--m);top:var(--bar);bottom:0;padding-top:4px;display:flex;flex-direction:column;gap:var(--gap)}
+.box{background:var(--box);border-radius:22px;padding:var(--pad);position:relative;overflow:hidden}
+.num{font-family:var(--panchang);font-stretch:expanded;font-weight:600;line-height:1;letter-spacing:.01em;white-space:nowrap}
+.unit{font-size:13px;color:var(--bone-2);line-height:1.2}
+.cap{font-size:12px;color:var(--bone-2);line-height:1.25;white-space:nowrap}
+.aod .clock{color:var(--bone-2)}
+.aod .box{background:transparent}
+.aod .hide-aod{visibility:hidden}
+svg{display:block}
+.tile{border-radius:22px;padding:8px 10px}
+.tile .tv{display:flex;align-items:baseline;gap:3px;flex-wrap:wrap}
+.tile .cap{margin-top:3px}
+.compact{display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:22px;padding:8px 12px}
+.compact .l{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--bone-2)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.title{font-family:var(--panchang);font-stretch:expanded;font-weight:600;font-size:17px;text-transform:uppercase;line-height:1.15;padding:2px 4px 0}
+.light{background:var(--bone);color:var(--ink);border-radius:999px;height:44px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:17px;flex:none}
+.scrollhint{position:absolute;left:0;right:0;bottom:0;height:18px;background:linear-gradient(transparent,#000)}
+
+.dev{position:relative;background:#000;border-radius:var(--dr);outline:10px solid #161617;outline-offset:0;margin:18px 14px;overflow:hidden;font-family:var(--sf);color:var(--bone)}
+.island{position:absolute;top:50%;width:37px;height:126px;border-radius:20px;background:#0a0a0a;box-shadow:0 0 0 1px #1c1c1c;transform:translateY(-50%);z-index:5}
+.homebar{position:absolute;bottom:8px;left:50%;width:220px;height:5px;border-radius:3px;background:rgba(218,216,212,.55);transform:translateX(-50%);z-index:5}
+.safe{position:absolute;z-index:4;pointer-events:none;background:repeating-linear-gradient(45deg,rgba(120,160,255,.13) 0 6px,transparent 6px 12px)}
+.hidesafe .safe{display:none}
+.area{position:absolute}
+.hdr{position:absolute;left:0;right:0;top:0;height:30px;display:flex;align-items:center;justify-content:space-between}
+.hdr .l{display:flex;gap:14px;align-items:baseline;font-size:17px;font-weight:600}
+.hdr .l .s2{color:var(--bone-2);font-weight:500}
+.hdr .clock{font-family:var(--panchang);font-stretch:expanded;font-weight:600;font-size:22px;font-variant-numeric:tabular-nums}
+.grid{position:absolute;left:0;right:0;bottom:0}
+.b{position:absolute;background:var(--box);border-radius:28px;overflow:hidden;padding:16px}
+.b.half{border-radius:22px}
+.ttl{font-size:15px;color:var(--bone-2);font-weight:500}
+.n{font-family:var(--panchang);font-stretch:expanded;font-weight:600;line-height:1;white-space:nowrap;letter-spacing:.01em}
+.u{font-size:17px;color:var(--bone-2)}
+.compact{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.light{background:var(--bone);color:var(--ink)}
+.ctlbar{position:absolute;left:0;right:0;bottom:0;height:76px;display:flex;gap:12px;z-index:3}
+.knob{width:62px;height:62px;border-radius:50%;background:var(--bone);color:var(--ink);display:flex;align-items:center;justify-content:center;margin:7px}
+.track{flex:1;height:76px;border-radius:999px;background:var(--box);display:flex;align-items:center;position:relative}
+.track span{position:absolute;left:0;right:0;text-align:center;font-weight:600;font-size:17px;color:var(--bone-2)}
+.minbtn{width:76px;height:76px;border-radius:50%;background:var(--box);display:flex;align-items:center;justify-content:center;flex:none}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.55);z-index:2}
+.statebar{display:flex;flex-wrap:wrap;gap:6px}
+</style>
+</head>
+<body>
+<header>
+  <h1>iPhone · Ride dashboard, landscape</h1>
+  <p class="meta"><span class="pill">Draft v1 · layout A chosen</span>docs/design/app/ride-dashboard-landscape/ · placeholder data only · system font stands in for Panchang, simple shapes for SF Symbols · blue hatching marks the safe areas</p>
+</header>
+<div class="controls" role="toolbar" aria-label="Preview options">
+  <span><span class="lbl">Layout</span><span class="seg" id="c-lay"></span></span>
+  <span><span class="lbl">iPhone</span><span class="seg" id="c-dev"></span></span>
+  <span><span class="lbl">Rotation</span><span class="seg" id="c-rot"></span></span>
+  <span><span class="lbl">Safe areas</span><span class="seg" id="c-safe"></span></span>
+  <span><span class="lbl">Zoom</span><span class="seg" id="c-zoom"></span></span>
+</div>
+<section><h2>Two layouts</h2><p class="meta">Layout A was chosen (2026-12-15); B is shown for reference only. A puts speed first: a wide speedometer, gear and fuel beside it. B reads like the bike's cluster: three equal columns with the tachometer running the full width underneath. Both shown live and navigating on the chosen iPhone.</p><div class="grid2" id="compare" style="display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:10px"></div></section>
+<section><h2>States</h2><p class="meta">For the layout, iPhone and rotation chosen above.</p><div id="states" style="display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:10px"></div></section>
+<footer>Screen sizes in points: iPhone 17 Pro Max 956 × 440, iPhone SE 667 × 375. Safe areas: Pro Max 62 pt on both long sides and 21 pt at the bottom in landscape; SE none. Verify on device. In landscape iOS hides the status bar, so the dashboard draws its own clock.</footer>
+<script>
+// Shared drawing helpers. Sizes are points. Geometry mirrors the app's SlantedBars (14 degree slant, gap ratio 0.9).
+const DEVICES = {
+  '42': { name: '42 mm', sub: 'Series 10 and later, 187 × 223 pt', w: 187, h: 223, r: 36, bar: 30, m: 8, pad: 8, gap: 5, hero: 46, num: 28, arrow: 70 },
+  '46': { name: '46 mm', sub: 'Series 10 and later, 208 × 248 pt', w: 208, h: 248, r: 40, bar: 34, m: 8, pad: 10, gap: 6, hero: 52, num: 32, arrow: 84 },
+  '49': { name: '49 mm Ultra', sub: 'Ultra 3, 211 × 257 pt', w: 211, h: 257, r: 42, bar: 36, m: 9, pad: 10, gap: 6, hero: 56, num: 34, arrow: 86 },
+};
+const SLANT = Math.tan(14 * Math.PI / 180);
+const C = { bone: '#DAD8D4', raised: '#2C2C2E', red: '#D02830', ink: '#000', bone3: 'rgba(218,216,212,.35)' };
+let uid = 0;
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Tachometer: 25 bars, one per 500 rpm, 0 to 12,000. Bars from 9,000 are red. Labels every 2,000 rpm.
+function tach(W, rpm, bh, labels, ls = 10.5) {
+  const n = 25, g = 0.9, sl = bh * SLANT, bw = (W - sl) / (n + (n - 1) * g), firstRed = 18;
+  const f = rpm == null ? 0 : Math.min(rpm / 12000, 1), edge = (W - sl) * f, id = 'c' + (++uid);
+  let base = '', lit = '';
+  for (let i = 0; i < n; i++) {
+    const x = i * bw * (1 + g), p = `${x},${bh} ${x + sl},0 ${x + sl + bw},0 ${x + bw},${bh}`;
+    const t = i < firstRed ? 0 : (i - firstRed) / (n - 1 - firstRed);
+    base += `<polygon points="${p}" fill="${C.raised}"/>`;
+    if (i >= firstRed) base += `<polygon points="${p}" fill="${C.red}" fill-opacity="${(0.15 + 0.25 * t).toFixed(2)}"/>`;
+    lit += i < firstRed ? `<polygon points="${p}" fill="${C.bone}"/>` : `<polygon points="${p}" fill="${C.red}" fill-opacity="${(0.75 + 0.25 * t).toFixed(2)}"/>`;
+  }
+  let lab = '';
+  const lh = labels ? Math.round(ls * 1.3) : 0;
+  if (labels) for (let v = 0; v <= 12; v += 2) {
+    const x = (v * 2) * bw * (1 + g) + bw / 2, cx = Math.min(Math.max(x, ls * 0.4), W - ls * 0.6);
+    lab += `<text x="${cx}" y="${bh + lh}" fill="${C.bone3}" font-size="${ls}" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif">${v}</text>`;
+  }
+  return `<svg width="${W}" height="${bh + lh}" viewBox="0 0 ${W} ${bh + lh}" aria-hidden="true"><defs><clipPath id="${id}"><polygon points="${-sl},${bh} ${-sl},0 ${edge + sl},0 ${edge},${bh}"/></clipPath></defs>${base}<g clip-path="url(#${id})">${lit}</g>${lab}</svg>`;
+}
+
+// Fuel gauge: 8 slanted segments, lit from the left. One lit segment alone is red. Unknown: all unlit.
+function fuel(W, bars, h) {
+  const n = 8, gap = 3, sl = h * SLANT, sw = (W - sl - gap * (n - 1)) / n;
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const x = i * (sw + gap), on = bars != null && i < bars;
+    const fill = !on ? C.raised : bars === 1 ? C.red : C.bone;
+    s += `<polygon points="${x},${h} ${x + sl},0 ${x + sl + sw},0 ${x + sw},${h}" fill="${fill}"/>`;
+  }
+  return `<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" aria-hidden="true">${s}</svg>`;
+}
+
+// Riding mode strip: Rain, Urban, Sport; active at full opacity, others at 30%.
+function modeStrip(W, mode, h, fs = 10) {
+  const order = ['rain', 'urban', 'sport'], gap = 3, half = h * SLANT / 2, sw = (W - 2 * gap - 2 * half) / 3;
+  let s = '';
+  order.forEach((m, i) => {
+    const x = half + i * (sw + gap), op = m === mode ? 1 : 0.3;
+    s += `<g opacity="${op}"><polygon points="${x - half},${h} ${x + half},0 ${x + sw + half},0 ${x + sw - half},${h}" fill="${C.bone}"/>
+      <text x="${x + sw / 2}" y="${h / 2 + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="700" letter-spacing=".04em" fill="${C.ink}" font-family="-apple-system,system-ui,sans-serif">${m.toUpperCase()}</text></g>`;
+  });
+  return `<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" aria-hidden="true">${s}</svg>`;
+}
+
+// Simple stand-ins for SF Symbols. The real symbol names are in spec.md.
+const SYM = {
+  straight: '<path d="M50 90V24" /><path d="M28 44 50 18 72 44" />',
+  right: '<path d="M32 92V56q0-18 18-18h26" /><path d="M64 18l22 20-22 20" />',
+  left: '<g transform="translate(100 0) scale(-1 1)"><path d="M32 92V56q0-18 18-18h26" /><path d="M64 18l22 20-22 20" /></g>',
+  slight: '<path d="M38 92V66l36-38" /><path d="M50 24h28v28" />',
+  uturn: '<path d="M70 92V44q0-22-20-22T30 44v24" /><path d="M14 54l16 20 16-20" />',
+  round: '<path d="M50 92V70" /><path d="M50 70a22 22 0 1 1 22-22" /><path d="M58 40l14 10 10-14" />',
+  flag: '<path d="M30 92V14" /><path d="M30 16h46v30H30" /><path d="M30 31h46M45 16v30M61 16v30" stroke-width="5" opacity=".6"/>',
+  house: '<path d="M14 48 50 16l36 32M26 40v46h48V40M42 86V62h16v24" />',
+  case: '<path d="M14 34h72v50H14zM36 34V22h28v12M14 54h72" />',
+  pin: '<path d="M50 90S20 58 20 38a30 30 0 0 1 60 0c0 20-30 52-30 52Z" /><circle cx="50" cy="38" r="9" />',
+  walk: '<circle cx="54" cy="14" r="7" /><path d="M50 30 40 58l16 14 4 22M50 30l18 18 14 2M44 42l-16 10-4 14M40 58 30 92" />',
+  play: '<path d="M30 16 82 50 30 84Z" />',
+  plus: '<path d="M50 18v64M18 50h64" />',
+  pump: '<path d="M22 88V20q0-6 6-6h28q6 0 6 6v68M16 88h52M30 30h24v18H30zM62 40h10q6 0 6 6v28q0 6 6 6V40l-8-10" />',
+};
+function sym(name, size, opts = '') {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" fill="none" stroke="${C.bone}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${opts}>${SYM[name]}</svg>`;
+}
+// Filled stand-ins: location.north.fill (rotated by bearing), heart.fill, motorcycle.
+const FILLED = {
+  north: '<path d="M50 6 84 90 50 72 16 90Z"/>',
+  heart: '<path d="M50 88C20 66 8 50 8 32 8 18 19 8 32 8c8 0 14 4 18 10 4-6 10-10 18-10 13 0 24 10 24 24 0 18-12 34-42 56Z"/>',
+  moto: '<circle cx="20" cy="68" r="14" fill="none" stroke="#DAD8D4" stroke-width="8"/><circle cx="80" cy="68" r="14" fill="none" stroke="#DAD8D4" stroke-width="8"/><path d="M20 68 42 40h26l12 28M50 40l-6-12h-12M62 40l8-12h12" fill="none" stroke="#DAD8D4" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+function fsym(name, size, rotate = 0) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" fill="${C.bone}" aria-hidden="true"><g transform="rotate(${rotate} 50 50)">${FILLED[name]}</g></svg>`;
+}
+// StatBox at Watch size: number with its unit, title under it.
+function statTile(title, value, unit, d, opts = {}) {
+  const glow = opts.glow ? 'background-image:radial-gradient(circle 180px at 0% 0%, rgba(208,40,48,.32), transparent);' : '';
+  return `<div class="box tile ${opts.cls || ''}" style="${glow}"><div class="tv"><span class="num" style="font-size:${opts.size || 20}px">${esc(value)}</span>${unit ? `<span class="unit">${esc(unit)}</span>` : ''}</div><div class="cap">${esc(title)}</div></div>`;
+}
+function spinner(size) {
+  let s = '';
+  for (let i = 0; i < 8; i++) s += `<line x1="50" y1="12" x2="50" y2="30" transform="rotate(${i * 45} 50 50)" stroke-opacity="${(0.25 + i * 0.1).toFixed(2)}"/>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" stroke="${C.bone}" stroke-width="10" stroke-linecap="round" aria-hidden="true">${s}</svg>`;
+}
+
+function watch(d, aod, top, body) {
+  return `<div class="watch ${aod ? 'aod' : ''}" style="--w:${d.w}px;--h:${d.h}px;--r:${d.r}px;--bar:${d.bar}px;--m:${d.m}px;--pad:${d.pad}px;--gap:${d.gap}px">
+    <div class="bar"><span class="st ${top && top.dim ? 'dim' : ''}">${top ? esc(top.t) : ''}</span><span class="clock">10:09</span></div>
+    <div class="content">${body}</div></div>`;
+}
+
+// Page controller: size, Always-On and zoom controls re-render the state grid.
+function mount(render, states, hero) {
+  const ui = { size: '46', aod: false, zoom: 1.5 };
+  const seg = (id, key, values) => {
+    const el = document.getElementById(id);
+    el.innerHTML = values.map(([v, t]) => `<button type="button" data-v="${v}">${t}</button>`).join('');
+    const sync = () => el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(String(ui[key]) === b.dataset.v)));
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      ui[key] = key === 'aod' ? b.dataset.v === 'true' : key === 'zoom' ? Number(b.dataset.v) : b.dataset.v;
+      sync(); draw();
+    });
+    sync();
+  };
+  seg('c-size', 'size', [['42', '42 mm'], ['46', '46 mm'], ['49', '49 mm Ultra']]);
+  seg('c-aod', 'aod', [['false', 'Active'], ['true', 'Always-On']]);
+  seg('c-zoom', 'zoom', [['1', '1×'], ['1.5', '1.5×'], ['2', '2×']]);
+  function draw() {
+    document.documentElement.style.setProperty('--z', ui.zoom);
+    document.getElementById('sizes').innerHTML = ['42', '46', '49'].map((k) => `
+      <div class="card"><h3>${DEVICES[k].name}</h3><p>${DEVICES[k].sub}</p>
+      <div class="pair zoom">${render(hero, DEVICES[k], false)}${render(hero, DEVICES[k], true)}</div>
+      <span class="tag">Active, then Always-On</span></div>`).join('');
+    document.getElementById('states').innerHTML = states.map((s) => `
+      <div class="card" id="state-${s.id}"><h3>${esc(s.title)}</h3>
+      <div class="zoom">${render(s, DEVICES[ui.size], ui.aod)}</div>
+      ${s.note ? `<p>${esc(s.note)}</p>` : ''}</div>`).join('');
+  }
+  draw();
+}
+
+{
+const DEV = {
+  max: { name: 'iPhone 17 Pro Max', w: 956, h: 440, r: 56, inL: 62, inR: 62, inB: 21, island: true, hero: 112, gearN: 96, arrow: 104, ls: 15, z: 1 },
+  se: { name: 'iPhone SE', w: 667, h: 375, r: 6, inL: 0, inR: 0, inB: 0, island: false, hero: 84, gearN: 76, arrow: 78, ls: 13, z: 1.25 },
+};
+const ui = { lay: 'A', dev: 'max', rot: 'left', safe: 'on', zoom: 0.9 };
+const MARK = (s) => `<svg width="${s}" height="${s * 0.74}" viewBox="230 300 564 420" aria-hidden="true"><defs><linearGradient id="km" gradientUnits="userSpaceOnUse" x1="0" y1="308" x2="0" y2="716"><stop offset="0" stop-color="#DAD8D4"/><stop offset=".62" stop-color="#DAD8D4"/><stop offset="1" stop-color="#D02830"/></linearGradient></defs><g fill="url(#km)"><polygon points="400,401.9 500,459.6 500,563.6 400,505.9"/><polygon points="238,308.4 388,395 388,571 284,510.9"/><polygon points="624,401.9 524,459.6 524,563.6 624,505.9"/><polygon points="786,308.4 636,395 636,571 740,510.9"/><polygon points="512,597.6 538,620.6 512,715.6 486,620.6"/></g></svg>`;
+const STATUS = { live: ['Connected', false], nodata: ['Connected', false], off: ['Disconnected', true], connecting: ['Connecting', true] };
+
+function vals(s) {
+  const live = s.link === 'live';
+  return {
+    speed: live ? String(s.speed) : '—', gear: live ? s.gear : '—', rpm: live ? s.rpm : null,
+    mode: live ? s.mode : null, glow: live ? (0.12 + 0.33 * Math.min(s.speed / 140, 1)).toFixed(2) : 0,
+  };
+}
+const box = (x, y, w, h, inner, extra = '') => `<div class="b ${h < 100 ? 'half' : ''}" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra}">${inner}</div>`;
+function fuelBox(s, w, d) {
+  const cap = s.fuel == null ? '' : s.fuelCap;
+  return `<div class="ttl" style="margin-bottom:10px">Fuel</div><div style="display:flex;align-items:center;gap:8px">${sym('pump', 20)}${fuel(w - 32 - 28, s.fuel, 22)}</div>
+    <div style="margin-top:10px;font-size:15px;color:var(--bone-2)">${s.fuel == null ? '—' : esc(cap)}</div>`;
+}
+function turnCard(s, w, h, d) {
+  if (s.navStatus) return `<div class="ttl">Navigation</div><div class="n" style="font-size:24px;text-transform:uppercase;margin-top:14px;white-space:normal;line-height:1.15">${esc(s.navStatus)}</div><div style="margin-top:10px;font-size:15px;color:var(--bone-2)">${esc(s.arr)}</div>`;
+  const a = Math.min(d.arrow, h - 110);
+  return `<div style="display:flex;align-items:center;gap:14px">${sym(s.arrow, a)}<div><div class="n" style="font-size:${Math.round(d.gearN * 0.62)}px">${s.dist}</div><div class="u" style="margin-top:4px">${s.unit}</div></div></div>
+    <div style="margin-top:12px;font-size:20px;font-weight:600;line-height:1.2;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">${esc(s.street)}</div>
+    <div style="position:absolute;left:16px;right:16px;bottom:14px;font-size:15px;color:var(--bone-2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.arr)}</div>`;
+}
+function speedBox(s, v, w, h, d, opts) {
+  const glow = v.glow ? `background-image:radial-gradient(circle 420px at 0% 100%, rgba(208,40,48,${v.glow}), transparent);` : '';
+  const chip = opts.gearChip ? `<div style="position:absolute;right:16px;top:16px;width:${Math.round(d.gearN * 0.95)}px;height:${Math.round(d.gearN * 1.05)}px;border-radius:20px;background:var(--box-raised);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px"><div class="n" style="font-size:${Math.round(d.gearN * 0.55)}px">${v.gear}</div><div class="ttl">Gear</div></div>` : '';
+  const tachH = opts.noTach ? '' : `<div style="margin-top:14px">${tach(w - 32, v.rpm, 26, true, d.ls)}</div>`;
+  const strip = `<div style="margin-top:14px;display:flex;justify-content:${opts.center ? 'center' : 'flex-start'};height:24px">${v.mode ? modeStrip(Math.min(w - 32, 280), v.mode, 24, 13) : ''}</div>`;
+  return `<div style="${glow}position:absolute;inset:0;padding:16px;display:flex;flex-direction:column;justify-content:center;${opts.center ? 'align-items:center;' : ''}">
+    <div style="display:flex;align-items:baseline;gap:10px"><span class="n" style="font-size:${v.speed.length > 2 ? d.hero - 16 : d.hero}px">${v.speed}</span><span class="u">km/h</span></div>
+    ${tachH}${strip}</div>${chip}`;
+}
+function layoutA(s, d, W, H) {
+  const v = vals(s), g = 12, col = (W - 2 * g) / 3, leftW = col * 2 + g;
+  const stats = [['Time', s.time, ''], ['Distance', s.dist2, 'km']].concat(s.hr ? [['Heart', s.hr, 'bpm']] : []);
+  const rowH = 84, spH = H - rowH - g;
+  let out = box(0, 0, leftW, spH, speedBox(s, v, leftW, spH, d, { gearChip: !!s.nav }));
+  const sw = (leftW - g * (stats.length - 1)) / stats.length;
+  stats.forEach(([t, n, u], i) => { out += box(i * (sw + g), spH + g, sw, rowH, `<div style="white-space:nowrap"><span class="n" style="font-size:28px">${n}</span>${u ? ` <span class="u" style="font-size:15px">${u}</span>` : ''}</div><div class="ttl" style="margin-top:6px">${t}</div>`, 'padding:14px 16px;border-radius:22px'); });
+  const topH = Math.round((H - g) * 0.56), botH = H - g - topH, x3 = leftW + g;
+  out += s.nav ? box(x3, 0, col, topH, turnCard(s, col, topH, d), s.navStatus ? '' : 'background-image:radial-gradient(circle 300px at 50% 0%, rgba(208,40,48,.3), transparent);')
+    : box(x3, 0, col, topH, `<div class="ttl">Gear</div><div class="n" style="font-size:${d.gearN * 1.25}px;position:absolute;left:16px;bottom:14px">${v.gear}</div>`);
+  out += box(x3, topH + g, col, botH, fuelBox(s, col, d));
+  return out;
+}
+function layoutB(s, d, W, H) {
+  const v = vals(s), g = 12, col = (W - 2 * g) / 3, tachH = 96, rowH = H - tachH - g;
+  let out = '';
+  out += s.nav ? box(0, 0, col, rowH, turnCard(s, col, rowH, d), s.navStatus ? '' : 'background-image:radial-gradient(circle 300px at 50% 0%, rgba(208,40,48,.3), transparent);')
+    : box(0, 0, col, rowH, `<div class="ttl">Gear</div><div class="n" style="font-size:${d.gearN * 1.35}px;position:absolute;left:16px;bottom:14px">${v.gear}</div>`);
+  const sp = speedBox(s, v, col, rowH, d, { noTach: true, center: true });
+  out += box(col + g, 0, col, rowH, sp + (s.nav ? `<div style="position:absolute;left:0;right:0;top:16px;text-align:center;font-size:15px;color:var(--bone-2)">Gear <span class="n" style="font-size:20px;color:var(--bone)">${v.gear}</span></div>` : ''));
+  const x3 = 2 * (col + g), fH = Math.round(rowH * 0.5), rest = rowH - fH - g;
+  out += box(x3, 0, col, fH, fuelBox(s, col, d));
+  let stats = [['Time', s.time, ''], ['Distance', s.dist2, 'km']].concat(s.hr ? [['Heart', s.hr, 'bpm']] : []);
+  let sh = (rest - g * (stats.length - 1)) / stats.length;
+  if (sh < 44 && stats.length === 3) { stats = stats.slice(0, 2); sh = (rest - g) / 2; }
+  stats.forEach(([t, n, u], i) => { out += box(x3, fH + g + i * (sh + g), col, sh, `<div class="compact" style="height:100%"><span class="ttl">${t}</span><span><span class="n" style="font-size:${sh < 60 ? 20 : 24}px">${n}</span>${u ? ` <span class="u" style="font-size:13px">${u}</span>` : ''}</span></div>`, 'padding:0 16px;border-radius:22px'); });
+  out += box(0, rowH + g, W, tachH, `<div style="display:flex;align-items:center;gap:18px;height:100%"><div style="flex:none;width:120px"><div class="n" style="font-size:30px">${v.rpm == null ? '—' : v.rpm.toLocaleString('en-US')}</div><div class="ttl" style="margin-top:6px">RPM</div></div><div style="flex:1">${tach(W - 32 - 138, v.rpm, 30, true, d.ls)}</div></div>`);
+  return out;
+}
+function screen(s, d, lay, rot, extraCls = '') {
+  const islandLeft = rot === 'left';
+  const L = d.inL + 16, R = d.inR + 16, T = 10, B = Math.max(d.inB, 12);
+  const W = d.w - L - R, Hh = d.h - T - B, hdr = 30, gap = 10, H = Hh - hdr - gap;
+  const [st, dimSt] = STATUS[s.link];
+  const head = `<div class="hdr"><div class="l"><span>${esc(s.kind)}</span><span class="s2">${esc(s.navLine || 'Recording since 8:46')}</span></div>
+    <div style="display:flex;gap:18px;align-items:baseline"><span style="font-size:17px;font-weight:600;color:${dimSt ? 'var(--bone-2)' : 'var(--bone)'}">${st}</span><span class="clock">8:58</span></div></div>`;
+  const body = (lay === 'A' ? layoutA : layoutB)(s, d, W, H);
+  const safe = d.island ? `<div class="safe" style="left:0;top:0;bottom:0;width:${d.inL}px"></div><div class="safe" style="right:0;top:0;bottom:0;width:${d.inR}px"></div><div class="safe" style="left:${d.inL}px;right:${d.inR}px;bottom:0;height:${d.inB}px"></div>` : '';
+  const ctl = s.controls ? `<div class="dim"></div><div class="ctlbar" style="left:${L}px;right:${R}px;bottom:${B}px"><div class="minbtn">${sym('straight', 26).replace('<svg', '<svg style="transform:rotate(180deg)"')}</div><div class="track"><div class="knob"><svg width="22" height="22" viewBox="0 0 100 100" aria-hidden="true"><rect x="18" y="18" width="64" height="64" rx="12" fill="#000"/></svg></div><span>Slide to end ride</span></div></div>` : '';
+  return `<div class="dev ${ui.safe === 'on' ? '' : 'hidesafe'} ${extraCls}" style="width:${d.w}px;height:${d.h}px;--dr:${d.r}px">
+    ${d.island ? `<div class="island" style="${islandLeft ? 'left:11px' : 'right:11px'}"></div><div class="homebar"></div>` : ''}${safe}
+    <div class="area" style="left:${L}px;top:${T}px;width:${W}px;height:${Hh}px">${head}<div class="grid" style="top:${hdr + gap}px">${body}</div></div>${ctl}</div>`;
+}
+const BASE = { kind: 'Sortie', link: 'live', speed: 74, gear: '3', rpm: 6400, mode: 'sport', fuel: 6, fuelCap: 'Updated just now', time: '12:41', dist2: '5.2', hr: '112' };
+const NAV = { nav: true, arrow: 'right', dist: '300', unit: 'm', street: 'Riverside Avenue', arr: 'Arrive 9:23 · 8.1 km left', navLine: 'Navigating to Home' };
+const STATES = [
+  { t: 'Live, not navigating', ...BASE, note: 'The main state. Nothing to tap: every value is readable from arm’s length.' },
+  { t: 'Live, navigating', ...BASE, ...NAV, note: 'The turn card takes the place of the big gear box (A) or the left column (B); gear moves next to the speed.' },
+  { t: 'Redline', ...BASE, speed: 118, gear: '5', rpm: 10400, ...NAV, arrow: 'straight', dist: '2.4', unit: 'km', street: 'Old Mill Road' },
+  { t: 'Low fuel', ...BASE, fuel: 1, fuelCap: 'Updated 19:41', note: 'One lit segment, red (DESIGN.md 10). No blinking, no alert on the screen.' },
+  { t: 'No data yet', ...BASE, link: 'nodata', fuel: null, note: 'Connected but nothing received: "—" everywhere, no glow, no riding mode, no fuel caption.' },
+  { t: 'Disconnected', ...BASE, link: 'off', fuelCap: 'As of 12 min ago', note: 'Live bike values show "—". Time and distance keep counting from GPS. Fuel shows the last value with its age.' },
+  { t: 'Disconnected, navigating', ...BASE, link: 'off', fuelCap: 'As of 12 min ago', ...NAV, note: 'Guidance continues from the phone; the cluster is not receiving it.' },
+  { t: 'Rerouting', ...BASE, ...NAV, navStatus: 'Rerouting', note: 'Status title in place of the arrow, no glow on the card. Same for Off route and Reroute failed.' },
+  { t: 'No Apple Watch', ...BASE, hr: null, note: 'Heart rate is optional: its box goes and the others share the space.' },
+  { t: 'Controls shown (after a tap)', ...BASE, controls: true, note: 'A tap anywhere shows Minimise and Slide to end ride for 5 seconds, over a dimmed dashboard. Nothing else is tappable.' },
+];
+function draw() {
+  document.documentElement.style.setProperty('--z', ui.zoom);
+  const d = DEV[ui.dev];
+  const z = (ui.dev === 'se' ? 1.25 : 1) * ui.zoom;
+  document.getElementById('compare').innerHTML = ['A', 'B'].map((L) => [STATES[0], STATES[1]].map((s) => `<div class="card" style="width:auto"><h3>Layout ${L} · ${esc(s.t)}</h3><div style="zoom:${z}">${screen(s, d, L, ui.rot)}</div></div>`).join('')).join('');
+  document.getElementById('states').innerHTML = STATES.map((s) => `<div class="card" style="width:auto;max-width:${d.w * z + 40}px"><h3>${esc(s.t)}</h3><div style="zoom:${z}">${screen(s, d, ui.lay, ui.rot)}</div>${s.note ? `<p>${esc(s.note)}</p>` : ''}</div>`).join('');
+}
+function seg(id, key, values) {
+  const el = document.getElementById(id);
+  el.innerHTML = values.map(([v, t]) => `<button type="button" data-v="${v}">${t}</button>`).join('');
+  const sync = () => el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(String(ui[key]) === b.dataset.v)));
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; ui[key] = key === 'zoom' ? Number(b.dataset.v) : b.dataset.v; sync(); draw(); });
+  sync();
+}
+seg('c-lay', 'lay', [['A', 'A · Speed first'], ['B', 'B · Cluster']]);
+seg('c-dev', 'dev', [['max', 'Pro Max'], ['se', 'SE']]);
+seg('c-rot', 'rot', [['left', 'Island left'], ['right', 'Island right']]);
+seg('c-safe', 'safe', [['on', 'Show'], ['off', 'Hide']]);
+seg('c-zoom', 'zoom', [['0.6', '0.6×'], ['0.9', '0.9×'], ['1.2', '1.2×']]);
+draw();
+}
+</script>
+</body>
+</html>
