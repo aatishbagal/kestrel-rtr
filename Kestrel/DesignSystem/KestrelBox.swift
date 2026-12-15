@@ -6,6 +6,21 @@ enum KestrelRadius {
     static let tile: CGFloat = 18
 }
 
+// The home screen widget's own sizes, with the values of DESIGN.md 12.
+enum WidgetTokens {
+    static let capsuleHeight: CGFloat = 36
+    static let largeCapsuleHeight: CGFloat = 40
+    static let tallButtonRadius: CGFloat = 16
+    static let mapRadius: CGFloat = 14
+}
+
+// The Kestrel mark in one colour. Widgets draw the app's own artwork. Controls accept only symbols, so `motorcycle`
+// stands in there until the custom symbol is in the asset catalog: then `symbol` becomes Image("kestrel.mark").
+enum KestrelMarkSymbol {
+    static let artwork = Image(.kestrelMark).renderingMode(.template)
+    static let symbol = Image(systemName: "motorcycle")
+}
+
 extension View {
     // A glowOpacity is used as it is; without one the opacity follows the box's size and glowIntensity.
     func kestrelBox(glow: UnitPoint? = nil, glowIntensity: Double = 1, glowOpacity: Double? = nil, cornerRadius: CGFloat = KestrelRadius.box, padding: CGFloat = 16) -> some View {
