@@ -246,8 +246,8 @@ The only non-symbol images in the app are the app icon, the rider's own bike pho
 - **Kestrel mark:** the app icon's symbol as a vector image (`KestrelMark`) in its own colours: Bone wings and a beak that fades to `KestrelRed`. It appears on Home, on the shared ride image and, at symbol size, in place of a bike symbol in the Live Activity and Dynamic Island. Apple's guidelines advise against logos elsewhere, so it is not used in navigation bars or on other screens.
   - **Top:** centred above the header, at the height of the screen title (28 pt, scaling with Dynamic Type).
   - **Pull reveal:** pulling Home past its end shows a larger mark (44 pt) centred in the gap. It opens like wings: visible from the centre first, then fading in outwards to both wing tips with a soft edge, scaling from 90% to 100%. It is fully open after 96 pt of pull, follows the finger only, and closes as soon as the finger lets go. A fling that bounces off the end shows nothing. With Reduce Motion it fades in without the wing sweep.
-  - **Second stage, the theme switch:** pulling on once the mark is open fills a thin bar under it, left to right, over another 57.6 pt (0.6 of the first 96 pt). The bar is a capsule of 64 × 4 pt, 12 pt below the mark, Bone on `BoxRaised`. When it is full the theme switches once, with the finger still down. Letting go earlier changes nothing. It can switch again only after the finger has lifted and the content is back at rest. The bar follows the finger, so it stays with Reduce Motion.
-  - **Constants:** `PullReveal.distance` and `PullReveal.barDistance`; the bar's size is in `KestrelMarkReveal`.
+  - **Theme switch:** when the mark is fully open, the theme switches together with the hard tap, with the finger still down. Letting go earlier changes nothing. One pull switches once; it can switch again only after the finger has lifted and the content has gone back.
+  - **Feel:** the 96 pt (`PullReveal.distance`) start counting a little past the end of the content, by the height of the safe areas. This is deliberate.
   - **Share image:** the mark in its own colours, 32 pt tall, centred below the stats, in place of a line of text.
 - **ATSH monogram:** the developer's mark, drawn as SwiftUI shapes (`ATSHMark`) in Bone so it can be traced like aatish.io's intro: every letter's outline draws at once with the curve `cubic-bezier(0.23, 1, 0.32, 1)`, then the solid mark fades in over 0.4 s as the outline fades out.
   - **Settings pull reveal:** the same pull behaviour as Home (`PullRevealScrollView`), but the outline traces with the pull and fills in when the pull completes. When the 0.4 s fill has finished, "aatish.io" in `kestrelCaption`, `BoneSecondary`, fades in 6 pt below the mark over 0.25 s without moving the mark; it hides at once with the reveal.
@@ -296,8 +296,7 @@ Kestrel treats haptics the way Flighty and Arc do: each meaningful event has its
 | Long-press recognised on map | `.impact(weight: .light)` |
 | Go / start navigation | `.impact(flexibility: .rigid)` |
 | Dragging a slide-to-confirm knob | Soft `.impact` taps at 12 steps along the track, rising from 0.3 to 1.0 intensity (Arc-style ramp); none while dragging back |
-| Pulling Home or Settings past its end (mark reveal), and the developer card's monogram trace | Soft `.impact` taps at 8 steps as the wings open, rising from 0.3 to 1.0 intensity; a hard tap (`.impact(flexibility: .rigid, intensity: 0.8)`) when fully open; none while closing |
-| Theme switched by filling the bar under Home's mark | The same hard tap, once; none while the bar fills |
+| Pulling Home or Settings past its end (mark reveal), and the developer card's monogram trace | Soft `.impact` taps at 8 steps as the wings open, rising from 0.3 to 1.0 intensity; a hard tap (`.impact(flexibility: .rigid, intensity: 0.8)`) when fully open, which on Home also switches the theme; none while closing |
 | Slide completed (released past the threshold) | One small hard tap: `.impact(flexibility: .rigid, intensity: 0.8)` |
 | Start sortie | `.start`, when the sortie actually starts |
 | End sortie or ride | `.stop`, when the ride actually ends (after the confirmation dialog) |

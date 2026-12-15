@@ -198,7 +198,7 @@ System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings, Garage*
 The Home tab always shows this layout. It is a bento grid of big boxes in different sizes (DESIGN.md 3, Bento layout) that fills the screen.
 
 - **Mark:** the Kestrel mark (Bone wings, red beak), centred above the header.
-- **Pull reveal:** pulling past the bottom of Home reveals a larger mark that opens like wings from the centre out, with rising haptic taps. Pulling on fills a bar under the mark, and a full bar switches between the Red and Slate colour themes. Both disappear when the finger lets go.
+- **Pull reveal:** pulling past the bottom of Home reveals a larger mark that opens like wings from the centre out, with rising haptic taps. When it is fully open, with the final hard tap, the app switches between the Red and Slate colour themes. The mark disappears when the finger lets go.
 - **Header:** the bike's name (default "RTR 200 4V", changed in Settings) in Panchang, with status text on the right ("Connected", "Connecting" or "Disconnected").
 - **Notification card:** offers the ride recorded notification once (3.17). Gone for good after **Turn on** or a dismissal.
 - **Bike box:** a full-width glow box, glowing from the bottom, with the odometer and the bike's top and average ride speeds. Unknown values show "—".

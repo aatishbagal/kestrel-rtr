@@ -436,7 +436,7 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 **Milestone 2 notes, Home and colour themes (2.8, built):**
 
 - Home runs bike box, fuel gauge, Range and Efficiency, Pinned, Start sortie, Lifetime. Range and Efficiency come from the fill-ups with the Fuel log's own calculations; the bike sends neither.
-- Two colour themes, Red (default) and Slate, which change only the colour of the glows. The theme is switched by pulling Home past its end until the bar under the Kestrel mark is full; there is no row in Settings.
+- Two colour themes, Red (default) and Slate, which change only the colour of the glows. The theme is switched by pulling Home past its end until the Kestrel mark is fully open; there is no row in Settings.
 - The home screen widget and the Live Activity follow the theme. The Watch receives it, but has no glow to change yet.
 - The shared ride image carries the Kestrel mark instead of a line of text.
 - Still to check on a phone: how far the pull feels, the haptics, and the Slate glow outdoors.
