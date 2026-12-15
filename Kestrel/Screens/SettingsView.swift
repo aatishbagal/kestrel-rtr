@@ -24,9 +24,12 @@ struct SettingsView: View {
     @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
     @Environment(WatchSyncService.self) private var watchSync: WatchSyncService?
     @Environment(DeveloperMode.self) private var developerMode: DeveloperMode?
+    @Environment(DemoMode.self) private var demoMode: DemoMode?
+    @Environment(\.isDemoMode) private var isDemoMode
 
     @State private var isConfirmingForget = false
     @State private var isPairing = false
+    @State private var entersDemoAfterPairing = false
 
     @Query private var bikes: [Bike]
 
@@ -43,7 +46,11 @@ struct SettingsView: View {
                         .textCase(.uppercase)
                         .foregroundStyle(Color.bone)
                         .accessibilityAddTraits(.isHeader)
-                    bike
+                    if isDemoMode {
+                        demoBike
+                    } else {
+                        bike
+                    }
                     ClusterGreetingSection()
                     ClusterPhoneStatusSection()
                     rides
@@ -52,7 +59,14 @@ struct SettingsView: View {
                     navigation
                     NotificationSettingsSection()
                     general
-                    watch
+                    if isDemoMode {
+                        SettingsGroup("Apple Watch") {
+                            DemoUnavailableRow(title: "Kestrel on Watch")
+                        }
+                    } else {
+                        watch
+                    }
+                    DemoModeSettingsSection()
                     more
                     if developerMode?.isOn == true {
                         developer
@@ -65,6 +79,16 @@ struct SettingsView: View {
             }
             .background(Color.background)
             .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    private var demoBike: some View {
+        SettingsGroup("My bike") {
+            SettingsRow(bikeName) {
+                Text("Simulated")
+            }
+            BikeNameRow()
+            DemoUnavailableRow(title: "Pairing")
         }
     }
 
@@ -126,10 +150,21 @@ struct SettingsView: View {
                 }
             }
         }
-        .sheet(isPresented: $isPairing, onDismiss: { connection?.endPairing() }) {
+        .sheet(isPresented: $isPairing, onDismiss: pairingClosed) {
             if let connection {
-                BikePairingSheet(manager: connection)
+                BikePairingSheet(manager: connection) {
+                    entersDemoAfterPairing = true
+                    isPairing = false
+                }
             }
+        }
+    }
+
+    private func pairingClosed() {
+        connection?.endPairing()
+        if entersDemoAfterPairing {
+            entersDemoAfterPairing = false
+            demoMode?.enter()
         }
     }
 

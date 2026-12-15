@@ -7,7 +7,9 @@ import SwiftUI
 // display; Kestrel only says that pairing is waiting to be completed.
 struct BikePairingSheet: View {
     let manager: BikeConnectionManager
+    let tryWithoutBike: () -> Void
 
+    @AppStorage(SettingsKeys.bikePaired) private var isBikePaired = false
     @Environment(\.dismiss) private var dismiss
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
@@ -32,6 +34,13 @@ struct BikePairingSheet: View {
                 if (manager.pairing == .searching && bike.radioState == .poweredOn) || isFailed {
                     foundBikes
                         .kestrelListRow()
+                }
+                if !isBikePaired, manager.pairing != .paired {
+                    SettingsGroup("No bike here") {
+                        note("Look around Kestrel with a simulated bike and sample data.")
+                        ActionRow("Try without a bike", action: tryWithoutBike)
+                    }
+                    .kestrelListRow()
                 }
             }
             .listStyle(.plain)

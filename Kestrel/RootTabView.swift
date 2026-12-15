@@ -215,6 +215,7 @@ struct RootTabView: View {
             guard !Task.isCancelled else { return }
             rideDeletion.tick(at: .now)
         }
+        .demoBanner()
     }
 
     private func shortRideMessage(for pending: RideRecordingService.PendingShortRide) -> String {

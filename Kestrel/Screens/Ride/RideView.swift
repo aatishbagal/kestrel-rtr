@@ -11,6 +11,7 @@ struct RideView: View {
     @State private var width: CGFloat = 370
     @State private var isConfirmingEnd = false
 
+    @Environment(\.isDemoMode) private var isDemoMode
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
 
     // The mode strip's height at the capped text size plus a small gap above it.
@@ -131,7 +132,7 @@ struct RideView: View {
             .accessibilityLabel("Minimise ride")
 
             VStack(alignment: .leading, spacing: 0) {
-                Text(rideTitle)
+                Text(rideTitle.labelledDemo(isDemoMode))
                     .font(.kestrelLabelEmphasized)
                     .foregroundStyle(Color.bone)
                 Text(recordingSince)

@@ -17,6 +17,7 @@ struct RideScreen: View {
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isDemoMode) private var isDemoMode
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
     @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
     @Environment(NavigationSession.self) private var navigation: NavigationSession?
@@ -105,7 +106,7 @@ struct RideScreen: View {
     }
 
     private var content: RideDashboardContent {
-        RideDashboardContent(
+        var content = RideDashboardContent(
             ride: session.activeRide,
             status: slowedStatus ?? session.status,
             connection: connection?.state,
@@ -116,5 +117,7 @@ struct RideScreen: View {
             isArrivalShown: isArrivalShown,
             now: .now
         )
+        content.rideTitle = content.rideTitle.labelledDemo(isDemoMode)
+        return content
     }
 }

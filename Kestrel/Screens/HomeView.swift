@@ -27,6 +27,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: BentoGrid.spacing) {
                     mark
                     header
+                    TryWithoutBikeCard()
                     NotificationCard()
                     HomeParkedContent(
                         grid: BentoGrid(width: width),
