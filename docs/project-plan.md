@@ -11,7 +11,7 @@ Kestrel is a native iOS app, with Apple Watch and Live Activity extensions, that
 **Scope:**
 
 - Primary user: the author, on an iPhone.
-- Open source, so other RTR owners can build and install it themselves via Xcode. No App Store release planned.
+- Open source, so other RTR owners can build and install it themselves via Xcode. Distribution is planned through TestFlight first, then the App Store.
 - Portfolio project: new stack (Swift, SwiftUI, CoreBluetooth, MapKit, ActivityKit, watchOS), real hardware reverse engineering.
 - Development is agentic: Claude Code and ChatGPT do most of the implementation and APK analysis; the author directs, reviews and tests on the bike.
 - Zero running cost: no backend servers, no paid map APIs.
@@ -431,7 +431,7 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 | 6 | Ride recording, parked location | UI | Rides saved and replayable |
 | 7 | Live Activity | UI | Next turn on lock screen and Dynamic Island |
 | 8 | Watch app | UI | Haptic turn cues on the wrist |
-| 9 | Production readiness | UI | Development tools and demo data hidden by default; onboarding, privacy manifest and release checklist done |
+| 9 | Production readiness | UI | Development tools hidden by default; demo mode for people without the bike; onboarding, privacy manifest and release checklist done |
 
 **Milestone 2 notes, Home and colour themes (2.8, built):**
 
@@ -446,6 +446,8 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 - 9.1 Developer mode: development tools and demo data are hidden unless Developer mode is turned on (seven taps on the version row in About). Without it the bike source is always the real bike and Kestrel shows the real Bluetooth and pairing states instead of demo data. Details in `docs/SCREENS_AND_DATA.md` 3.9.2.
 - 9.2 Ride log export: each ride as CSV (one row per sample: time, position, speeds, RPM, gear, riding mode, heart rate and the phone sensors) and JSON (summary, mode changes, compact samples, heart rate), next to the unchanged GPX on the ride detail menu; Export all rides in Settings builds one zip of every ride's CSV, JSON and GPX with a README. Nothing about the bike's identity or the rider is exported. Formats in `docs/EXPORT.md`; the formatters are in FuelKit (`RideLog/`), so the Xcode project gains no new package reference.
 - 9.4 Landscape ride dashboard (built): the ride screen has a landscape layout for a phone on a handlebar mount, with the speed, tachometer, gear, riding mode, fuel, time and distance, and the next turn while navigating. A tap shows Minimise and Slide to end ride for a few seconds. The screen stays on during a ride and the dashboard slows down on a hot phone. Every other screen stays portrait until it has a landscape design. The iPad is not supported. Heart rate has a place in the layout but nothing supplies it during a ride yet. Design in `docs/design/app/ride-dashboard-landscape/`.
+- 9.5 Demo mode (built): Try without a bike shows the whole app with a simulated bike and invented sample data, for testers and App Review. It runs on its own services: an in-memory store without iCloud, its own settings, no Bluetooth, and no widgets, notifications, Live Activities or Watch. It is separate from Developer mode: demo mode is for everyone and cannot reach the rider's records, while Developer mode's mock bike is a development tool that runs on the rider's own store. Details in `docs/SCREENS_AND_DATA.md` 3.9.3, reviewer text in `docs/app-review-notes.md`.
+- Release path: TestFlight first, then the App Store. Both need demo mode, because testers and reviewers have no bike. The submission steps are 9.3.
 - Later: first-run onboarding, privacy manifest, App Store text and a release checklist.
 
 **Milestone 6 notes, fuel log:**
@@ -471,7 +473,7 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 - Ready for more than one bike: `Bike` has an id, and fill-ups, service entries, intervals, documents, rides and places carry an optional `bikeID`. Nil means the first bike. There is no bike selection and nothing is filtered by it yet. Details in `docs/SCREENS_AND_DATA.md` 2.
 - New screens adapt to landscape and to large text (DESIGN.md 3, Adaptive layout), but since 9.4 only the ride screen rotates. Still to be designed in landscape: Home, Rides, ride detail, Navigate, Settings and the Fuel log.
 
-**Installing on iPhone (no App Store):**
+**Installing on iPhone (until the App Store release):**
 
 - Personal: build and run from Xcode with the paid developer account; enable Developer Mode on the iPhone; builds last one year.
 - Friends: TestFlight internal testing (no review, builds expire after 90 days) or Ad Hoc builds (up to 100 registered iPhones per year).

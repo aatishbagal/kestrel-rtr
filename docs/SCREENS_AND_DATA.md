@@ -283,6 +283,7 @@ Grouped dark boxes, no divider lines:
 - **Navigation:** Voice guidance (toggle), Avoid tolls (toggle), Avoid highways (toggle), Units (Kilometres).
 - **Notifications:** Ride recorded, Document reminders and Service reminders (toggles, on by default), Allowed by iOS (status), and Allow notifications or Open Settings when needed (3.17).
 - **General:** Haptics (toggle), Appearance (Dark / Follow system), Apple Watch.
+- **Try without a bike:** Demo mode (toggle, 3.9.3), visible without Developer mode.
 - **More:** About and licences (includes the TVS disclaimer, the source code link, About Developer, which opens the developer card (3.9.1), and font credits).
 - **Developer** (only in Developer mode, 3.9.2): Developer mode (toggle), Use demo data (toggle) and Developer tools (3.10).
 - **Pull reveal:** pulling past the bottom of Settings traces the developer's ATSH monogram, which fills in when the pull completes; once the fill has finished a small "aatish.io" fades in under it. Both disappear when the finger lets go.
@@ -302,6 +303,28 @@ Everything meant only for development and testing is hidden unless Developer mod
 - **Still visible to everyone:** the bike's connection status, Pair bike, Re-pair, Forget bike, Connect automatically, Retry and Reconnect, Cluster greeting (rider name), Cluster phone status, the fuel log and its settings, rides, places, navigation and the Apple Watch settings.
 - **Still recorded while off:** the connection manager's state history and connection timings (the last 500 of each), the Bluetooth service's write-trial sessions and its last 50 unparsed records, all in memory only. The packet log starts on the first visit to Developer tools in a session, as before, and then keeps capturing until the app quits, including after Developer mode is turned off.
 - Demo rides and parked spots: rides and parked spots recorded while demo data is selected are saved like real ones and cannot be told apart from them; with Developer mode off demo data cannot be selected, so none are created. Demo fill-ups live in an in-memory store of their own and are never saved.
+
+#### 3.9.3 Demo mode
+
+Shows the whole app without a bike, for testers, App Review and anyone curious. Visible to everyone, off by default.
+
+- **Starting it:** Try without a bike on Home (while no bike is paired) or in the Pair bike sheet, or the Demo mode toggle in Settings. It cannot start while a ride is recording or navigation is active; the reason is shown in its place.
+- **Ending it:** Exit demo in the banner, or the toggle. Both ask first. Everything added in demo mode is removed and the app is as it was.
+- **How it is kept apart:** `AppServices` is one complete set of the app's services. The rider's set is stopped, not changed, while demo mode has a set of its own: the mock bike on a transport that does nothing, an in-memory SwiftData container without CloudKit, and its own `UserDefaults` suite, emptied when demo mode starts and ends. The connection manager, widget snapshot, Watch link, Live Activity, notifications and garage reminders do not exist in the demo set, so nothing in demo mode can reach them. Appearance, colour theme and haptics carry over into demo mode; changes to them there do not carry back.
+- **What is stored:** only whether demo mode is on. After a relaunch it starts again with fresh sample data.
+- **Sample data:** "Demo bike", ten rides, seven fill-ups, one service entry with an interval, two documents, a parked spot and two pins. All of it is invented. The route is a computed loop in the open ocean.
+- **The simulated bike** connects within seconds and stands still. It rides while a sortie records and stops when the sortie ends.
+- **Permissions:** none are requested. Voice guidance works, as it needs none.
+
+| Tab | In demo mode | Not available in demo |
+| --- | --- | --- |
+| Home | Everything, including Start sortie and the ride screen in both orientations | The notification card is not shown |
+| Rides | Everything: maps, charts, share image, exports, rename and delete | |
+| Settings | Rides, Fuel, Navigation, General, Bike name, About | Pairing, Cluster greeting, Cluster phone status, Scan lock, Reminders, Apple Watch. The Developer group is hidden |
+| Garage | Everything: fuel, service, documents and costs can be added, edited, imported and exported | Scans and document reminders |
+| Navigate | Sample places and search, made-up routes, guidance with voice, pins | The phone's location, Apple Maps search, walking directions |
+
+**Demo mode or Developer mode:** demo mode is for people and leaves the rider's records alone. Developer mode (3.9.2) is for development: its Use demo data swaps only the bike for a mock that also drops out and sends odd values on purpose, and rides recorded with it are saved like real ones. They are independent, and Developer mode's tools are hidden while demo mode is on.
 
 ### 3.10 Developer tools
 
@@ -397,7 +420,7 @@ The bike's own records, in a tab of their own. Layout rules are in DESIGN.md 10.
 - **Document:** details, scans, Edit, Renew (new expiry date, cost and notes; the old document is archived, its number is not carried over) and Delete (with its scans, after a confirmation).
 - **Scans:** from the camera, Photos or Files. Shown after Face ID, Touch ID or the passcode, and locked again when Kestrel leaves the screen.
 - **Costs:** total, this year, cost per km, and the split between fuel, service and documents. A document's cost counts on its issue date, or on the day it was added when that is earlier or there is no issue date.
-- **Demo data** (Developer mode only): fuel, service and documents live in an in-memory store and are never saved.
+- **Demo data** (Developer mode's mock bike; demo mode is in 3.9.3): fuel, service and documents live in an in-memory store and are never saved.
 
 ---
 
@@ -429,7 +452,7 @@ The bike's own records, in a tab of their own. Layout rules are in DESIGN.md 10.
 | Service reminders | Phase 2, built | From the rider's own intervals and the stored odometer |
 | Riding analysis | Later | Rev-matching precision, shift quality, launch and cornering analysis, depending on the bike's data rate |
 
-Out of scope: SOS and crash alert, choosing between bikes (the records are prepared for it), TVS community and shop, App Store release.
+Out of scope: SOS and crash alert, choosing between bikes (the records are prepared for it), TVS community and shop.
 
 ---
 

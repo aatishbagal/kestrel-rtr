@@ -266,6 +266,18 @@ The only non-symbol images in the app are the app icon, the rider's own bike pho
 - **Riding mode** (`RidingModeStrip`): drawn like the bike's cluster, three slanted Bone segments in the cluster's order, Rain, Urban, Sport, leaning at the tachometer's 14° with the fuel gauge's gap between them. Each holds its name in the caption size, semibold, uppercase, in Ink. The active mode is at full opacity and the other two are dimmed to 30%. The segments share one width and the strip is centred. On Home it sits centred at the bottom of the fuel box, below the fuel caption; on the ride screen, centred at the bottom of the speedometer box, which keeps equal room above and below the speed and tachometer so they stay where they are. It is shown only while the bike is live; nothing is shown when the mode is unknown or the bike is not live (no "—" placeholder). It is read-only: no control changes the mode. VoiceOver reads it as one element, "Riding mode, Sport".
 - Lean angle and g-force tiles are hidden (not zero) for rides recorded without the phone mounted.
 
+### Demo mode
+
+Built only from existing pieces; behaviour is in `docs/SCREENS_AND_DATA.md` 3.9.3.
+
+- **Entry on Home** (`TryWithoutBikeCard`): the notification card's pattern, a dark box with one sentence and a `Chip`, **Try without a bike**. First on Home, and only while no bike is paired. While a ride or navigation is active, a `BoneSecondary` line saying why takes the chip's place.
+- **Entry while pairing:** a last settings group, "No bike here", with one line and the action row **Try without a bike**. Hidden once a bike is paired.
+- **Settings:** a group "Try without a bike" with the toggle **Demo mode** and a `BoneSecondary` explanation.
+- **Banner** (`DemoBanner`): a `Box` capsule, 44 pt tall with 16 pt side margins, above every tab and the pages opened from it. "Demo" in the emphasised label style, "Simulated bike, sample data" in the caption style when it fits, and **Exit demo** as plain Bone text. It never covers content: the tabs start below it. No glow and no red. Text size is capped at the first accessibility size, and VoiceOver reads the label as one element.
+- **Ride screen:** no banner, because the layout uses the full height. The title reads "Demo · Sortie" in portrait and landscape. Minimise goes back to the tabs and the banner.
+- **Exit:** the system confirmation dialog, "Exit demo?", with a destructive **Exit demo**. The toggle asks the same.
+- **Not available in demo** (`DemoUnavailableRow`): a settings row with the feature's name and "Not available in demo" as trailing text, in the place where the feature would be, with an optional `BoneSecondary` line. Never a disabled control without a reason and never an empty screen. Titles are short enough to keep the row on one line at the default text size.
+
 ---
 
 ## 7. Liquid Glass
@@ -409,7 +421,7 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
 - **Fill-up box** (`FuelFillRow`): a list-row box (22 pt). Date with "Full tank" or "Partial" in the meta size; litres and cost as Panchang tile numbers; odometer and brand in `BoneSecondary`; then the tank's economy, with the average speed of the rides recorded in it, when the tank is valid. Tapping edits it.
 - **Costs** (`CostsSection`): `StatBox` tiles on the bento grid, one unit tall, shown on both segments only when a record has a cost: Total spent (wide) and This year; Cost per km, all costs, and two stacked `CompactStatBox` rows, "Fuel, 80%" and "Service, 20%", with their amounts (wide). "Documents, 5%" is a third, full-width row once a document has a cost. In compact height the totals are one row and the categories another, as tall as their text; at accessibility text sizes every tile has its own line. Money uses the currency setting.
 - **Empty:** one dark box, "No fill-ups yet", with how to add the first.
-- **Demo data** (Developer mode only): a `BoneSecondary` line under the title says the log is demo data and not kept.
+- **Demo data** (demo mode, and Developer mode's mock bike): a `BoneSecondary` line under the title says the log is demo data and not kept.
 - Fuel colours are only Bone, `BoneSecondary`, `Box` and `BoxRaised`; red appears only as the card's glow and the gauge's lowest bar.
 
 **Add and edit fill-up** (`FuelFillSheet`): a system sheet with Cancel and Save in the toolbar, a detail title, and settings groups with the existing rows.
