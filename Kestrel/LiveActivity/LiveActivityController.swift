@@ -25,6 +25,7 @@ final class LiveActivityController: RideActivityActionHandling {
     @ObservationIgnored var endRide: (_ saving: Bool) -> Void = { _ in }
     @ObservationIgnored var endNavigation: () -> Void = {}
     @ObservationIgnored var isRideShort: () -> Bool = { false }
+    @ObservationIgnored var bikeName: () -> String? = { nil }
 
     @ObservationIgnored let host: any ActivityHosting
     @ObservationIgnored private let clock: () -> Date
@@ -70,7 +71,8 @@ final class LiveActivityController: RideActivityActionHandling {
             isConnected: snapshot.isConnected,
             distance: snapshot.distance,
             topSpeed: snapshot.topSpeed,
-            timerStart: ride.rideStartDate
+            timerStart: ride.rideStartDate,
+            bikeName: bikeName()
         )
         if let existing = host.activities().first(where: { $0.attributes == ride }) {
             adopt(existing)
@@ -91,6 +93,13 @@ final class LiveActivityController: RideActivityActionHandling {
         state.isConnected = snapshot.isConnected
         state.distance = snapshot.distance
         state.topSpeed = snapshot.topSpeed
+        current = state
+        evaluate(at: now ?? clock())
+    }
+
+    func bikeRenamed(_ name: String, at now: Date? = nil) {
+        guard var state = current, !state.isEnded else { return }
+        state.bikeName = name
         current = state
         evaluate(at: now ?? clock())
     }

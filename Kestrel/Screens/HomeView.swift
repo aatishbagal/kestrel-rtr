@@ -14,6 +14,7 @@ struct HomeView: View {
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
     @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
     @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
+    @Query private var bikes: [Bike]
 
     @ScaledMetric(relativeTo: .largeTitle) private var markHeight: CGFloat = 28
 
@@ -23,6 +24,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: BentoGrid.spacing) {
                     mark
                     header
+                    NotificationCard()
                     HomeParkedContent(
                         grid: BentoGrid(width: width),
                         bikeStatus: session.status,
@@ -59,7 +61,7 @@ struct HomeView: View {
 
     private var header: some View {
         HStack(alignment: .firstTextBaseline) {
-            Text("RTR 200 4V")
+            Text(bikes.displayName)
                 .font(.kestrelScreenTitle)
                 .textCase(.uppercase)
                 .foregroundStyle(Color.bone)

@@ -38,7 +38,8 @@ public enum RideActivitySamples {
             isConnected: connected,
             distance: distance,
             topSpeed: connected ? 96 : nil,
-            timerStart: start
+            timerStart: start,
+            bikeName: "Test Bike"
         )
     }
 

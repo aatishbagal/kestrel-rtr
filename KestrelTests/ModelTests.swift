@@ -139,6 +139,41 @@ private func makeContext() throws -> ModelContext {
         #expect(fetched.peripheralIdentifier == nil)
         #expect(fetched.photo == nil)
     }
+
+    @Test func withoutARecordTheNameIsTheDefault() throws {
+        #expect(Bike.displayName(in: try makeContext()) == Bike.defaultDisplayName)
+    }
+
+    @Test func renamingCreatesOneRecordAndKeepsIt() throws {
+        let context = try makeContext()
+        try Bike.rename(to: "  Test Bike ", in: context)
+        #expect(Bike.displayName(in: context) == "Test Bike")
+
+        try #require(try context.fetch(FetchDescriptor<Bike>()).first).peripheralIdentifier = "kept"
+        try Bike.rename(to: "Second Name", in: context)
+        let bikes = try context.fetch(FetchDescriptor<Bike>())
+        #expect(bikes.map(\.displayName) == ["Second Name"])
+        #expect(bikes.first?.peripheralIdentifier == "kept")
+    }
+
+    @Test func anEmptyNameGoesBackToTheDefault() throws {
+        let context = try makeContext()
+        try Bike.rename(to: "Test Bike", in: context)
+        try Bike.rename(to: "   ", in: context)
+        #expect(Bike.displayName(in: context) == Bike.defaultDisplayName)
+        #expect(try context.fetch(FetchDescriptor<Bike>()).count == 1)
+    }
+
+    @Test func twoSyncedRecordsShareOneName() throws {
+        let context = try makeContext()
+        context.insert(Bike())
+        context.insert(Bike(displayName: "Test Bike"))
+        try context.save()
+        #expect(Bike.displayName(in: context) == "Test Bike")
+
+        try Bike.rename(to: "Second Name", in: context)
+        #expect(try context.fetch(FetchDescriptor<Bike>()).map(\.displayName) == ["Second Name", "Second Name"])
+    }
 }
 
 @Suite struct CloudKitCompatibilityTests {

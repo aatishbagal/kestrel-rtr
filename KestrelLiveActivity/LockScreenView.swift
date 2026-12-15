@@ -38,9 +38,19 @@ private struct RidingContent: View {
                         KestrelMarkIcon()
                     }
                     .font(.kestrelLabelEmphasized)
-                    Text(state.connection)
-                        .font(.kestrelSecondaryLabel)
-                        .foregroundStyle(state.isConnected ? Color.bone : Color.boneSecondary)
+                    // A long bike name is cut short before the connection status is.
+                    HStack(spacing: 0) {
+                        if let bikeName = state.bikeName {
+                            Text(bikeName)
+                            Text(" · ")
+                                .layoutPriority(1)
+                        }
+                        Text(state.connection)
+                            .layoutPriority(1)
+                    }
+                    .font(.kestrelSecondaryLabel)
+                    .foregroundStyle(state.isConnected ? Color.bone : Color.boneSecondary)
+                    .lineLimit(1)
                 }
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 8)

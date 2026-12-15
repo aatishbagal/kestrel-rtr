@@ -27,8 +27,11 @@ struct SettingsView: View {
     @State private var isConfirmingForget = false
     @State private var isPairing = false
 
-    // The bike's name and photo are not part of pairing yet.
-    private let bikeName = "RTR 200 4V"
+    @Query private var bikes: [Bike]
+
+    private var bikeName: String {
+        bikes.displayName
+    }
 
     var body: some View {
         NavigationStack {
@@ -45,6 +48,7 @@ struct SettingsView: View {
                     rides
                     FuelSettingsSection()
                     navigation
+                    NotificationSettingsSection()
                     general
                     watch
                     more
@@ -80,6 +84,7 @@ struct SettingsView: View {
                     .foregroundStyle(Color.boneSecondary)
                     .padding(.vertical, 6)
             }
+            BikeNameRow()
             // The photo picker with background removal arrives with the bike setup flow.
             SettingsRow("Bike photo") {
                 Text("Default")

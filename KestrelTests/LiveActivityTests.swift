@@ -100,6 +100,19 @@ private struct Harness {
 @MainActor
 struct LiveActivityLifecycleTests {
     @Test
+    func carriesTheBikeNameAndFollowsARename() {
+        let harness = Harness()
+        harness.controller.bikeName = { "Test Bike" }
+        harness.start()
+        #expect(harness.controller.current?.bikeName == "Test Bike")
+
+        harness.clock.advance(10)
+        harness.controller.bikeRenamed("Second Name")
+        #expect(harness.host.updates.last?.state.bikeName == "Second Name")
+        #expect(harness.host.starts.count == 1)
+    }
+
+    @Test
     func startsOncePerRide() {
         let harness = Harness()
         harness.start()

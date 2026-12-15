@@ -71,6 +71,7 @@ struct KestrelApp: App {
     @State private var navigationSession: NavigationSession
     @State private var liveActivity: LiveActivityController
     @State private var watchSync: WatchSyncService
+    @State private var notifications: NotificationService
     @State private var recentDestinations = RecentDestinations()
     @State private var developerMode: DeveloperMode
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
@@ -95,6 +96,8 @@ struct KestrelApp: App {
         )
         let navigationSession = NavigationSession()
         let liveActivity = LiveActivityController(host: SystemActivityHost())
+        let modelContext = modelContainer.mainContext
+        liveActivity.bikeName = { Bike.displayName(in: modelContext) }
         liveActivity.connect(ride: rideRecording, navigation: navigationSession)
         RideActivityRegistry.shared.handler = liveActivity
         let watchSync = WatchSyncService(host: SystemWatchSession())
@@ -112,7 +115,15 @@ struct KestrelApp: App {
         _navigationSession = State(initialValue: navigationSession)
         _liveActivity = State(initialValue: liveActivity)
         _watchSync = State(initialValue: watchSync)
-        _rideDeletion = State(initialValue: RideDeletion(modelContext: modelContainer.mainContext))
+        let rideDeletion = RideDeletion(modelContext: modelContainer.mainContext)
+        _rideDeletion = State(initialValue: rideDeletion)
+        // Made here, before launching finishes, so that the tap that launched the app is delivered.
+        let notifications = NotificationService(
+            host: SystemNotificationHost(),
+            isAppActive: { UIApplication.shared.applicationState == .active }
+        )
+        notifications.connect(ride: rideRecording, deletion: rideDeletion)
+        _notifications = State(initialValue: notifications)
         _packetCapture = State(initialValue: PacketCapture(
             source: bikeService,
             mock: bikeService.mock,
@@ -153,6 +164,7 @@ struct KestrelApp: App {
             .environment(navigationSession)
             .environment(liveActivity)
             .environment(watchSync)
+            .environment(notifications)
             .environment(lastKnownBike)
             .environment(bikeService)
             .environment(connectionManager)
@@ -172,6 +184,9 @@ struct KestrelApp: App {
                     connectionManager.appActivityChanged(Self.activity(for: phase))
                     if phase == .active {
                         liveActivity.appBecameActive()
+                        Task {
+                            await notifications.refreshAuthorization()
+                        }
                     }
                     if phase == .background {
                         lastKnownBike.save()

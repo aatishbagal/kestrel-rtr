@@ -47,9 +47,8 @@ struct RidesView: View {
         }
         .onChange(of: openedRideID, initial: true) { _, id in
             guard let id else { return }
-            if let ride = rides.first(where: { $0.id == id }) {
-                path = [ride]
-            }
+            // A ride that no longer exists leaves the list on screen.
+            path = rides.first { $0.id == id }.map { [$0] } ?? []
             openedRideID = nil
         }
     }

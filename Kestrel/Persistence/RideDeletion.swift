@@ -16,6 +16,8 @@ final class RideDeletion {
     static let undoWindow = RideRecordingService.undoDiscardWindow
 
     private(set) var pending: Pending?
+    // Called once the ride is really gone from the store, not while it can still be undone.
+    @ObservationIgnored var onRideDeleted: ((UUID) -> Void)?
 
     @ObservationIgnored private let modelContext: ModelContext
 
@@ -39,8 +41,10 @@ final class RideDeletion {
     func commit() {
         guard let pending else { return }
         self.pending = nil
+        let rideID = pending.ride.id
         modelContext.delete(pending.ride)
         try? modelContext.save()
+        onRideDeleted?(rideID)
     }
 
     func tick(at now: Date) {

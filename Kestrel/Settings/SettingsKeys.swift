@@ -15,6 +15,9 @@ enum SettingsKeys {
     static let fuelLastImportBatch = "settings.fuel.lastImportBatchID"
     static let watchSendsRides = "settings.watch.sendRides"
     static let watchHapticCues = "settings.watch.hapticCues"
+    static let notifiesRideRecorded = "settings.notifications.rideRecorded"
+    // Set once the owner answers or closes the Home card that offers notifications; it is not shown again.
+    static let notificationCardDismissed = "settings.notifications.homeCardDismissed"
     static let appearance = "settings.general.appearance"
     static let developerMode = "settings.developer.isOn"
     // Demo data ("mock") is only honoured while Developer mode is on; otherwise Kestrel uses the real bike.

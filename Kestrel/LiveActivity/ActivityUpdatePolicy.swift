@@ -27,7 +27,7 @@ enum ActivityUpdatePolicy {
         if old.pendingEnd != new.pendingEnd || old.isEnded != new.isEnded {
             return .immediate
         }
-        if old.mode != new.mode || old.isConnected != new.isConnected || old.connection != new.connection {
+        if old.mode != new.mode || old.isConnected != new.isConnected || old.connection != new.connection || old.bikeName != new.bikeName {
             return .significant
         }
         if let next = new.navigation {

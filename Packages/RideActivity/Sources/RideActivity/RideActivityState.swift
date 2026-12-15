@@ -85,6 +85,8 @@ public struct RideActivityState: Codable, Hashable, Sendable {
     public var navigation: Navigation?
     public var summary: Summary?
     public var pendingEnd: PendingEnd?
+    // The owner's name for the bike. Nil in an activity started by a version without it.
+    public var bikeName: String?
 
     public init(
         mode: Mode = .riding,
@@ -95,7 +97,8 @@ public struct RideActivityState: Codable, Hashable, Sendable {
         timerStart: Date,
         navigation: Navigation? = nil,
         summary: Summary? = nil,
-        pendingEnd: PendingEnd? = nil
+        pendingEnd: PendingEnd? = nil,
+        bikeName: String? = nil
     ) {
         self.mode = mode
         self.connection = connection
@@ -106,6 +109,7 @@ public struct RideActivityState: Codable, Hashable, Sendable {
         self.navigation = navigation
         self.summary = summary
         self.pendingEnd = pendingEnd
+        self.bikeName = bikeName
     }
 
     public var isEnded: Bool {

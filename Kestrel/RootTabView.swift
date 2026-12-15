@@ -27,6 +27,10 @@ struct RootTabView: View {
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(NotificationService.self) private var notifications: NotificationService?
+    @Environment(LiveActivityController.self) private var liveActivity: LiveActivityController?
+
+    @Query private var bikes: [Bike]
 
     init(
         rideSession: RideRecordingService,
@@ -78,6 +82,14 @@ struct RootTabView: View {
         }
     }
 
+    private func open(_ route: AppRoute) {
+        switch route {
+        case .ride(let id):
+            selection = .rides
+            openedRideID = id
+        }
+    }
+
     private func openRoute(to destination: NavigationDestination) {
         requestedDestination = destination
         selection = .navigate
@@ -90,8 +102,17 @@ struct RootTabView: View {
         .tabBarMinimizeBehavior(.onScrollDown)
         .onOpenURL { url in
             guard let id = RideActivityLink.rideID(from: url) else { return }
-            selection = .rides
-            openedRideID = id
+            open(.ride(id))
+        }
+        .onChange(of: notifications?.openedRoute, initial: true) { _, route in
+            guard let route else { return }
+            notifications?.openedRoute = nil
+            // The ride screen covers the tabs; a ride in progress keeps recording in the accessory.
+            rideSession.isRideScreenPresented = false
+            open(route)
+        }
+        .onChange(of: bikes.displayName) { _, name in
+            liveActivity?.bikeRenamed(name)
         }
         .sensoryFeedback(trigger: rideSession.activeRide?.id) { old, new in
             guard isHapticsEnabled else { return nil }

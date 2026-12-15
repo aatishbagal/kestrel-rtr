@@ -52,6 +52,9 @@ final class RideRecordingService {
     private(set) var lastSavedRideID: UUID?
     var isRideScreenPresented = false
     @ObservationIgnored var onRideEvent: ((RideEvent) -> Void)?
+    // What became of a finished ride: saved once it is in the store (also when a short ride is kept or a discard
+    // is undone), awaiting a decision, or discarded.
+    @ObservationIgnored var onRideOutcome: ((Ride, RideEvent.Outcome) -> Void)?
 
     @ObservationIgnored private let bikeService: any BikeService
     @ObservationIgnored private let locationProvider: any LocationProvider
@@ -240,6 +243,7 @@ final class RideRecordingService {
         finishRecording()
         if trimmed.distance < Self.shortRideMetres {
             pendingShortRide = PendingShortRide(ride: ride, reason: end.reason)
+            onRideOutcome?(ride, .awaitingDecision)
             onRideEvent?(.ended(ride, .awaitingDecision))
         } else {
             save(ride)
@@ -283,6 +287,7 @@ final class RideRecordingService {
 
     private func discard(_ ride: Ride, at date: Date) {
         discardedRide = DiscardedRide(ride: ride, expiresAt: date.addingTimeInterval(Self.undoDiscardWindow))
+        onRideOutcome?(ride, .discarded)
     }
 
     private func save(_ ride: Ride) {
@@ -290,6 +295,7 @@ final class RideRecordingService {
         do {
             try modelContext.save()
             lastSavedRideID = ride.id
+            onRideOutcome?(ride, .saved)
         } catch {
             logger.error("Could not save ride: \(error.localizedDescription)")
         }
