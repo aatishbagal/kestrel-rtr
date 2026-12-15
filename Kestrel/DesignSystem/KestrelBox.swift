@@ -7,8 +7,9 @@ enum KestrelRadius {
 }
 
 extension View {
-    func kestrelBox(glow: UnitPoint? = nil, glowIntensity: Double = 1, cornerRadius: CGFloat = KestrelRadius.box, padding: CGFloat = 16) -> some View {
-        modifier(KestrelBoxModifier(glow: glow, glowIntensity: glowIntensity, cornerRadius: cornerRadius, padding: padding))
+    // A glowOpacity is used as it is; without one the opacity follows the box's size and glowIntensity.
+    func kestrelBox(glow: UnitPoint? = nil, glowIntensity: Double = 1, glowOpacity: Double? = nil, cornerRadius: CGFloat = KestrelRadius.box, padding: CGFloat = 16) -> some View {
+        modifier(KestrelBoxModifier(glow: glow, glowIntensity: glowIntensity, fixedGlowOpacity: glowOpacity, cornerRadius: cornerRadius, padding: padding))
     }
 
     func kestrelLightBox() -> some View {
@@ -24,6 +25,7 @@ extension View {
 private struct KestrelBoxModifier: ViewModifier {
     let glow: UnitPoint?
     let glowIntensity: Double
+    let fixedGlowOpacity: Double?
     let cornerRadius: CGFloat
     let padding: CGFloat
 
@@ -58,7 +60,7 @@ private struct KestrelBoxModifier: ViewModifier {
 
     private func glowOpacity(for size: CGSize) -> Double {
         let largeness = min(max((sqrt(size.width * size.height) - 100) / 220, 0), 1)
-        let opacity = min((Self.maxGlowOpacity - 0.17 * largeness) * glowIntensity, Self.maxGlowOpacity)
+        let opacity = min(fixedGlowOpacity ?? (Self.maxGlowOpacity - 0.17 * largeness) * glowIntensity, Self.maxGlowOpacity)
         return reduceTransparency ? opacity * 0.5 : opacity
     }
 }

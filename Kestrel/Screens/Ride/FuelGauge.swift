@@ -60,9 +60,10 @@ struct FuelGauge: View {
 
     let reading: FuelReading
     var now: Date = .now
+    var size = RideGaugeSize.standard
 
     var body: some View {
-        FuelGaugeContent(reading: reading, now: now)
+        FuelGaugeContent(reading: reading, now: now, size: size)
             .dynamicTypeSize(...Self.largestTextSize)
     }
 }
@@ -71,18 +72,27 @@ struct FuelGauge: View {
 private struct FuelGaugeContent: View {
     let reading: FuelReading
     let now: Date
+    let size: RideGaugeSize
 
-    @ScaledMetric(relativeTo: .caption) private var rowHeight: CGFloat = 15
+    @ScaledMetric(relativeTo: .caption) private var standardRowHeight: CGFloat = 15
     @ScaledMetric(relativeTo: .caption) private var gap: CGFloat = 3
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var rowHeight: CGFloat {
+        size.isLandscape ? LandscapeTokens.fuelGaugeSegmentHeight : standardRowHeight
+    }
+
+    private var font: Font {
+        size.isLandscape ? .kestrelSecondaryLabel : .kestrelCaption
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .fuelRowCenter, spacing: gap * 2) {
                     pump
-                    scale(minimumWidth: rowHeight * CGFloat(BikeTelemetry.fuelBarCount))
+                    scale(minimumWidth: size.isLandscape ? 0 : rowHeight * CGFloat(BikeTelemetry.fuelBarCount))
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     pump
@@ -97,7 +107,7 @@ private struct FuelGaugeContent: View {
 
     private var pump: some View {
         Image(systemName: "fuelpump")
-            .font(.kestrelCaption)
+            .font(font)
             .foregroundStyle(Color.bone)
     }
 
@@ -117,7 +127,7 @@ private struct FuelGaugeContent: View {
                     .fill(Color.boneTertiary)
                     .frame(width: gap / 2, height: rowHeight / 2)
             }
-            .font(.kestrelCaption)
+            .font(font)
             .foregroundStyle(Color.boneTertiary)
         }
     }
@@ -141,12 +151,12 @@ private struct FuelGaugeContent: View {
     private var caption: some View {
         if let text = reading.caption(now: now) {
             Text(text)
-                .font(.kestrelCaption)
+                .font(font)
                 .foregroundStyle(Color.boneSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         } else if reading.litCount == nil {
             Text("—")
-                .font(.kestrelCaption)
+                .font(font)
                 .foregroundStyle(Color.bone)
         }
     }

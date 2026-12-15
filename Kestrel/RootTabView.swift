@@ -139,7 +139,7 @@ struct RootTabView: View {
         .rideAccessory(rideSession, deletion: rideDeletion)
         .environment(rideDeletion)
         .fullScreenCover(isPresented: $rideSession.isRideScreenPresented) {
-            RideView(session: rideSession) {
+            RideScreen(session: rideSession) {
                 rideSession.isRideScreenPresented = false
                 selection = .navigate
             }

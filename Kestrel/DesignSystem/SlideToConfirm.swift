@@ -16,7 +16,7 @@ struct SlideToConfirm: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private static let height: CGFloat = 76
+    static let height: CGFloat = 76
     private static let inset: CGFloat = 6
     private static let hapticSteps = 12
 

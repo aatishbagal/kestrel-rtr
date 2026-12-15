@@ -166,7 +166,7 @@ struct RideView: View {
     }
 
     private var glowIntensity: Double {
-        0.3 + 1.3 * min(Double(telemetry?.speedKmh ?? 0) / Speedometer.maxSpeedKmh, 1)
+        Speedometer.glowIntensity(speedKmh: telemetry?.speedKmh)
     }
 
     private var gearText: String {

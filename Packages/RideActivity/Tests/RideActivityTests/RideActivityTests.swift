@@ -100,6 +100,14 @@ struct RideActivityFormattingTests {
     }
 
     @Test
+    func guidanceDistancePartsJoinToTheWholeText() {
+        for metres in [-5.0, 74, 996, 1_430, 99_940, 123_400] {
+            let parts = RideActivityFormatting.guidanceDistanceParts(metres, locale: locale)
+            #expect("\(parts.value) \(parts.unit)" == RideActivityFormatting.guidanceDistance(metres, locale: locale))
+        }
+    }
+
+    @Test
     func unknownSpeedIsADash() {
         #expect(RideActivityFormatting.speedNumber(nil) == "—")
         #expect(RideActivityFormatting.speedNumber(0) == "—")

@@ -92,6 +92,8 @@ struct FuelLogView: View {
                     serviceContent(services, fills: records, costs: costs)
                 }
             }
+            // Takes the screen's width rather than the boxes', which the ride screen above can leave at landscape size.
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)

@@ -62,6 +62,7 @@ extension BikeConnectionManager {
 
 @main
 struct KestrelApp: App {
+    @UIApplicationDelegateAdaptor(KestrelAppDelegate.self) private var appDelegate
     @State private var bikeService: KestrelBikeService
     @State private var connectionManager: BikeConnectionManager
     @State private var lastKnownBike: LastKnownBikeStore

@@ -39,6 +39,16 @@ public enum RideActivityFormatting {
             .formatted(style.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(digits))).locale(locale))
     }
 
+    // The same distance as guidanceDistance, split so the number and its unit can be styled apart.
+    public static func guidanceDistanceParts(_ metres: Double, locale: Locale = .current) -> (value: String, unit: String) {
+        let rounded = (max(metres, 0) / shownMetreStep).rounded() * shownMetreStep
+        if rounded < kilometreThreshold {
+            return (rounded.formatted(.number.precision(.fractionLength(0)).locale(locale)), UnitLength.meters.symbol)
+        }
+        let digits = rounded < wholeKilometreThreshold ? 1 : 0
+        return ((rounded / 1000).formatted(.number.precision(.fractionLength(digits)).locale(locale)), UnitLength.kilometers.symbol)
+    }
+
     public static func speedNumber(_ kmh: Double?) -> String {
         guard let kmh, kmh.isFinite, kmh > 0 else { return unknown }
         return Int(kmh.rounded()).formatted()

@@ -31,7 +31,7 @@ extension Font {
         return UIFont(name: panchangName, size: 12) != nil
     }()
 
-    private static func panchang(size: CGFloat, relativeTo textStyle: Font.TextStyle) -> Font {
+    static func panchang(size: CGFloat, relativeTo textStyle: Font.TextStyle) -> Font {
         if isPanchangAvailable {
             .custom(panchangName, size: size, relativeTo: textStyle)
         } else {

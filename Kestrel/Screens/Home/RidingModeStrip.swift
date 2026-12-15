@@ -11,10 +11,11 @@ struct RidingModeStrip: View {
     static let inactiveOpacity = 0.3
 
     let mode: RidingMode?
+    var size = RideGaugeSize.standard
 
     var body: some View {
         if let mode, let title = mode.title {
-            RidingModeSegments(active: mode)
+            RidingModeSegments(active: mode, size: size)
                 .dynamicTypeSize(...Self.largestTextSize)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("Riding mode, \(title)")
@@ -34,6 +35,7 @@ struct RidingModeStrip: View {
 // Separate from RidingModeStrip so its scaled sizes read the capped text size.
 private struct RidingModeSegments: View {
     let active: RidingMode
+    let size: RideGaugeSize
 
     @ScaledMetric(relativeTo: .caption) private var gap: CGFloat = 3
     @ScaledMetric(relativeTo: .caption) private var horizontalPadding: CGFloat = 12
@@ -42,24 +44,27 @@ private struct RidingModeSegments: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        EqualWidthRow(spacing: gap) {
+        EqualWidthRow(spacing: gap, fillsWidth: size.isLandscape) {
             ForEach(RidingModeStrip.order, id: \.raw) { mode in
                 segment(mode)
             }
         }
+        .padding(.horizontal, size.isLandscape ? ModeSegment.overhang(height: LandscapeTokens.modeStripHeight) : 0)
+        .frame(maxWidth: size.isLandscape ? LandscapeTokens.modeStripMaxWidth : nil)
         .animation(reduceMotion ? nil : .smooth, value: active)
     }
 
     private func segment(_ mode: RidingMode) -> some View {
         Text(mode.title ?? "")
-            .font(.kestrelCaption.weight(.semibold))
+            .font((size.isLandscape ? Font.system(size: LandscapeTokens.modeStripText) : .kestrelCaption).weight(.semibold))
             .textCase(.uppercase)
             .lineLimit(1)
             .minimumScaleFactor(0.7)
             .foregroundStyle(Color.ink)
             .padding(.horizontal, horizontalPadding)
-            .padding(.vertical, verticalPadding)
+            .padding(.vertical, size.isLandscape ? 0 : verticalPadding)
             .frame(maxWidth: .infinity)
+            .frame(height: size.isLandscape ? LandscapeTokens.modeStripHeight : nil)
             .background {
                 ModeSegment().fill(Color.bone)
             }
@@ -71,8 +76,12 @@ private struct RidingModeSegments: View {
 // A segment leaning at the tachometer's angle, centred on its frame so that the gap between two segments
 // is the same along the whole slant, as between the fuel bars.
 private nonisolated struct ModeSegment: Shape {
+    static func overhang(height: CGFloat) -> CGFloat {
+        height * tan(SlantedBars.slantAngle.radians) / 2
+    }
+
     func path(in rect: CGRect) -> Path {
-        let half = rect.height * tan(SlantedBars.slantAngle.radians) / 2
+        let half = Self.overhang(height: rect.height)
         var path = Path()
         path.move(to: CGPoint(x: rect.minX - half, y: rect.maxY))
         path.addLine(to: CGPoint(x: rect.minX + half, y: rect.minY))
@@ -86,13 +95,15 @@ private nonisolated struct ModeSegment: Shape {
 // Lays its children out in a row, each as wide as the widest, so the three segments match like the cluster's.
 private struct EqualWidthRow: Layout {
     var spacing: CGFloat
+    var fillsWidth = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
         let widest = sizes.map(\.width).max() ?? 0
         let height = sizes.map(\.height).max() ?? 0
         let total = widest * CGFloat(subviews.count) + totalSpacing(subviews.count)
-        return CGSize(width: min(total, proposal.width ?? total), height: height)
+        let available = proposal.width ?? total
+        return CGSize(width: fillsWidth && available.isFinite ? available : min(total, available), height: height)
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
