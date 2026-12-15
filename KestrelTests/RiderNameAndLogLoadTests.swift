@@ -128,6 +128,13 @@ private let gatt = [
 @Suite struct LogBatchingTests {
     private let start = Date(timeIntervalSinceReferenceDate: 800_000_000)
 
+    // Waits for the batch itself rather than a fixed time: a busy machine can run the flush seconds late.
+    private func waitForEntries(_ count: Int, in capture: PacketCapture) async throws {
+        for _ in 0..<1_000 where capture.entries.count < count {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     @Test func entriesArriveInBatchesWithTheirOrderTimesAndSequence() async throws {
         let capture = PacketCapture(bikeService: MockBikeService(status: .disconnected))
         for index in 0..<48 {
@@ -135,12 +142,14 @@ private let gatt = [
         }
         #expect(capture.entries.isEmpty)
         #expect(capture.allEntries.count == 48)
-        try await Task.sleep(for: .milliseconds(600))
+        try await waitForEntries(48, in: capture)
         #expect(capture.entries.count == 48)
+        #expect(capture.batchCount == 1)
         #expect(capture.entries.map(\.note) == (0..<48).map { "Entry \($0)" })
         #expect(capture.entries.map(\.date) == (0..<48).map { start.addingTimeInterval(Double($0) / 24) })
         let ids = capture.entries.map(\.id)
-        #expect(ids == Array(ids[0]..<(ids[0] + 48)))
+        let firstID = try #require(ids.first)
+        #expect(ids == Array(firstID..<(firstID + 48)))
     }
 
     @Test func kestrelsOwnLinesComeAfterTheWaitingBatch() {
@@ -161,7 +170,7 @@ private let gatt = [
             largestGap = max(largestGap, capture.allEntries.count - capture.entries.count)
             try await Task.sleep(for: .milliseconds(42))
         }
-        try await Task.sleep(for: .milliseconds(400))
+        try await waitForEntries(24 * 3, in: capture)
         #expect(capture.entries.count == 24 * 3)
         #expect(largestGap <= 12)
     }
@@ -179,7 +188,7 @@ private let gatt = [
                 try await Task.sleep(for: .milliseconds(12))
             }
         }
-        try await Task.sleep(for: .milliseconds(600))
+        try await waitForEntries(total, in: capture)
         let elapsed = ContinuousClock.now - clockStart
         #expect(capture.entries.count == total)
         #expect(capture.entries.last?.note == "Entry \(total - 1)")
