@@ -1,6 +1,6 @@
 # Importing fuel and service history
 
-Kestrel can bring in fill-ups and service entries from a CSV file exported by another fuel-tracking app, or from Kestrel's own exports. The import lives on the Fuel log screen: **Import**, then **Import from CSV file**.
+Kestrel can bring in fill-ups and service entries from a CSV file exported by another fuel-tracking app, or from Kestrel's own exports. The import lives on the Fuel log screen in the Garage tab: **Import**, then **Import from CSV file**.
 
 The file is read on the phone only. It is never uploaded, kept, logged or written to the traffic log, the capture export or any analytics. Logs record counts only.
 
@@ -73,7 +73,7 @@ The result sheet offers **Undo this import**, which, after a confirmation, remov
 
 ## Never imported
 
-Location, tags, payment type, tyre pressure, octane, the vehicle name, computed economy, and any column set to Ignore. Only fill-ups and service entries are imported.
+Location, tags, payment type, tyre pressure, octane, the vehicle name, computed economy, and any column set to Ignore. Only fill-ups and service entries are imported. The documents list Kestrel exports (see `EXPORT.md`) is for reading elsewhere and cannot be imported back.
 
 ## Round trip
 

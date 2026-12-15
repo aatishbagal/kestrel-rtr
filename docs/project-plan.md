@@ -134,7 +134,7 @@ Modules, as Swift packages inside one Xcode workspace:
 - **BikeProtocol**: pure Swift, no iOS imports. Packet building, parsing, checksum, handshake crypto. Fully unit-tested with captured real packets.
 - **BikeKit**: `BikeService` protocol, `MockBikeService`, `BLEBikeService`, connection state machine.
 - **NavKit**: route following, off-route detection, distance to next maneuver, turn-type inference from route geometry, maneuver-to-arrow mapping.
-- **FuelKit**: pure Swift. Fuel economy, range and CSV export calculations.
+- **FuelKit**: pure Swift. Fuel economy, range, service schedule, costs, document expiry, reminder planning, and CSV import and export.
 - **App, LiveActivity, Watch** targets on top.
 
 **Auto-connect design (iOS):**
@@ -264,7 +264,7 @@ Dark-first native SwiftUI using iOS 26's Liquid Glass design, standard Apple com
 
 ## Screens and flow
 
-Three tabs (Home, Rides, Settings) plus Navigate as iOS 26's separated search tab, which also holds Places, a one-time setup flow, and a ride flow that runs itself: bike connected and moving starts recording, bike off ends it. Visual rules for every screen are in DESIGN.md.
+Four tabs (Home, Rides, Settings, Garage) plus Navigate as iOS 26's separated search tab, which also holds Places, a one-time setup flow, and a ride flow that runs itself: bike connected and moving starts recording, bike off ends it. Visual rules for every screen are in DESIGN.md.
 
 ```mermaid
 flowchart TD
@@ -275,6 +275,7 @@ flowchart TD
     H --> R[Rides]
     H --> N[Navigate]
     H --> T[Settings]
+    H --> G[Garage<br/>fuel, service,<br/>documents, costs]
     B[Bike turns on] --> LR[Ride recording<br/>+ Live Activity]
     N --> NV[Navigation screen]
     NV --> LR
@@ -306,6 +307,7 @@ Recording starts from the bike, not a button; navigation only adds turn-by-turn 
 | Navigation | Glass maneuver banner on top (SF Symbol arrow, distance, street); map follows with heading and tilt; glass bottom panel (arrival time, remaining time and distance) | End, mute voice, recenter, overview |
 | Rides | List grouped by month; two sections, Sorties (manual) and Auto-detected; each row: name, date, distance, duration, small route thumbnail | Open, swipe to share or delete |
 | Ride detail | Map track coloured by speed; stats grid (distance, duration, avg speed, top speed, best 0–60, max RPM, max lean, max g-force, altitude, average and max heart rate); speed / RPM / lean / heart rate charts with a scrubber synced to a marker on the map; gear shift pattern chart | Rename, share (image or GPX), delete |
+| Garage | The bike with its last odometer; boxes for fuel, service, documents and costs | Open the fuel and service log, documents (add, scan, renew), costs |
 | Settings | Bike (name, photo, re-pair, forget); Navigation (voice, units, avoid tolls/highways); Recording (phone-mounted toggle for lean and g-force, calibration); Watch; Appearance (dark / follow system); Developer; About and licenses | — |
 | Developer | Live packet log, manual packet sender, cluster tests (arrow IDs, network byte, text) | Export capture |
 
@@ -428,9 +430,19 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 - Export: a CSV of all fields, and a Fuelly CSV whose columns are not verified against Fuelly's import page.
 - Calculations and CSV writing are in the FuelKit package.
 - Service log (6.6): service entries hold date, odometer, one or more service names (presets for this oil-cooled bike, so no coolant, plus the rider's own) with one shared total cost, and notes. Intervals per service, in km and months, both optional and with no defaults; "Last done", "Next due" and a Due soon or Overdue chip from the current odometer (the bike's last value, else the highest in any record).
-- Costs: total spent on fuel and service, this year, cost per km over the odometer span of all records, and the fuel and service split, on both segments of the Fuel log.
+- Costs: total spent on fuel, service and documents, this year, cost per km over the odometer span of all records, and the split between them, on both segments of the Fuel log and on the Garage's Costs screen.
 - Service export: a CSV with every field, names joined by semicolons.
 - Import: fill-ups and service entries from another app's CSV export or Kestrel's own, with a column mapping step, unit and format options, duplicate skipping, a preview and undo per import. Details in `docs/IMPORT.md`. The service and import logic is in FuelKit (`Service/` and `Import/`), not a separate package, so the Xcode project gains no new package reference.
+
+**Milestone 6 notes, Garage (6.7, built):**
+
+- A Garage tab holds the bike's fuel, service, documents and costs. The fuel gauge on Home opens its Fuel log.
+- Documents: PUC and insurance are built in, anything else has the rider's own name. Each has an expiry date and optionally an issue date, number, provider, cost and notes. Kestrel has no default validity periods and no legal rules. Renewing adds a new document and archives the old one.
+- Scans (camera, photo or PDF) are stored with the document and sync to the rider's private iCloud. They are shown only after Face ID, Touch ID or the passcode, unless that is turned off in Settings. They are never read by Kestrel and never exported.
+- Reminders are local notifications at 9:00: 30, 7 and 1 days before a document expires and on the day, and 7 days before a service is due by date. A service due by distance is announced once when it becomes due soon and once when overdue, from the odometer the app already stores. At most 48 are handed to iOS at a time, the nearest first.
+- Service reminders use only the rider's intervals and entries. The bike's own service data is still to be decoded and is not used.
+- Ready for more than one bike: `Bike` has an id, and fill-ups, service entries, intervals, documents, rides and places carry an optional `bikeID`. Nil means the first bike. There is no bike selection and nothing is filtered by it yet. Details in `docs/SCREENS_AND_DATA.md` 2.
+- New screens adapt to landscape and to large text (DESIGN.md 3, Adaptive layout). Still open: Home, the ride screen, ride detail, the Fuel log and Navigate in landscape.
 
 **Installing on iPhone (no App Store):**
 
@@ -457,4 +469,4 @@ These depend on how often the bike actually sends speed, RPM and gear; revisit o
 - **Effort:** heart rate against riding intensity across a ride.
 - **Unused bike data:** anything extra found in captures (e.g. engine temperature, riding mode) gets its own tiles and charts.
 
-**Fuel log:** built, with the service log, costs and CSV import; see the milestone 6 notes under Roadmap and repo. Still open: economy compared by RPM; service reminders as notifications.
+**Fuel log:** built, with the service log, costs and CSV import; with documents and reminders; see the milestone 6 notes under Roadmap and repo. Still open: economy compared by RPM; the bike's own service data; choosing between bikes.

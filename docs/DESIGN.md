@@ -97,6 +97,17 @@ Dashboard-style screens (Home, the ride screen) fill the screen with big boxes o
 - **Primary actions** sit at the very bottom of the screen or content.
 - Every box uses the 28 pt corner radius, except half-height boxes, which use 22 pt.
 
+### Adaptive layout
+
+New screens work in portrait, in landscape and at wide widths, at every text size. The Garage, Documents and Costs screens follow these rules; the older screens do not all do so yet.
+
+- **Columns:** lists of boxes use `AdaptiveBoxes`: one column, or two where each is at least 300 pt wide, with the bento gap. The 300 pt grows with Dynamic Type, so large text goes back to one column. Boxes in a row share the same height.
+- **No fixed sizes tied to portrait:** boxes take the width they are given and are as tall as their text. Where the bento grid needs a width, measure the content inside `.frame(minWidth: 0, maxWidth: .infinity)`. Measuring the boxes themselves keeps the landscape width after turning back to portrait.
+- **Side by side or stacked:** use `ViewThatFits` for a name with its chip, a title with its value, and the bike's details with its photo. The second part moves below when the two do not fit.
+- **Bottom buttons:** the light capsule at the bottom of a list becomes a `plus` toolbar button in compact height (landscape) and at accessibility text sizes, where it would cover much of the list.
+- **Accessibility text sizes:** a row's title goes above its field or date picker instead of breaking inside a word, and stat tiles go in one column.
+- Content scrolls and stays inside the safe area, clear of the Dynamic Island.
+
 ### Slide to confirm
 
 Actions that are consequential or easy to trigger by accident (start sortie, end ride) use a slide-to-confirm control (`SlideToConfirm`) instead of a plain button.
@@ -224,7 +235,7 @@ The only non-symbol images in the app are the app icon, the rider's own bike pho
 - Glass comes from the system: tab bar, toolbars, navigation bars, sheets, menus and search are left to iOS 26 defaults.
 - Add `.glassEffect()` only to controls that float over a map (navigation banner, map buttons, the Navigate search field), grouped in a `GlassEffectContainer`.
 - Never glass on content boxes, never glass on glass.
-- Tab bar: Home, Rides, Settings, plus Navigate as the separated search tab on the right (`Tab(role: .search)`). Places is not a tab; it lives inside Navigate. It minimises on scroll (`.tabBarMinimizeBehavior(.onScrollDown)`), and the ride-recording status sits in `.tabViewBottomAccessory`.
+- Tab bar: Home, Rides, Settings, Garage (`wrench.and.screwdriver`), plus Navigate as the separated search tab on the right (`Tab(role: .search)`). Places is not a tab; it lives inside Navigate. It minimises on scroll (`.tabBarMinimizeBehavior(.onScrollDown)`), and the ride-recording status sits in `.tabViewBottomAccessory`.
 - An active ride is shown as a full-screen cover (`.fullScreenCover`) with no tab bar. Its minimise button returns to the tabs, where the bottom accessory ("Recording · 12:41") reopens it. The accessory uses `tabViewBottomAccessory(isEnabled:)`, which needs iOS 26.1.
 
 ---
@@ -310,14 +321,37 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
   - **Motion:** a cross-fade when the count changes, none with Reduce Motion. It never loops or blinks.
 - The tachometer, the fuel gauge, the slide-to-confirm control and the end-ride confirmation panel are the only hand-built controls. Everything else stays native.
 
-**Fuel log** (`FuelLogScreen`): opened by tapping the fuel gauge box on Home (the box looks the same and is a button) or from Settings, Fuel, "Fuel log". A pushed screen with the system navigation bar, scrolling under a screen title.
-- **Segments:** under the title, a segmented `Picker`, **Fuel | Service**, with the `.selection` haptic. How the screen is reached does not change.
+**Garage** (`GarageView`): the tab for the bike's own records. A scrolling screen with a screen title and no navigation bar.
+- **Bike box:** the screen's one glow box (`.bottom`), full width. The bike's name in the detail title style, uppercase; the last stored odometer in Panchang at 32 pt with "km" in the meta size; the captions "Odometer" and when the bike sent it, or "Not read from the bike yet". The owner's bike photo sits at the trailing edge (tile radius, 96 pt, growing with Dynamic Type) when there is one.
+- **Boxes** (`AdaptiveBoxes`): Fuel, Service, Documents, Costs, in that order. Each is a dark box and one button, with its title in the detail title style and a `BoneTertiary` chevron.
+  - **Fuel:** estimated range as a Panchang number, the last fill-up, overall economy. Opens the Fuel log.
+  - **Service:** the next service due with its status chip, when it is due, and how many are overdue. Opens the Fuel log on its Service segment.
+  - **Documents:** the next document to expire with its status chip, the days left and the expiry date.
+  - **Costs:** total spent as a Panchang number, and this year.
+  - Without records, one `BoneSecondary` line says what to add.
+
+**Documents** (`DocumentsView`): pushed from the Garage, with a screen title.
+- **Prompt rows:** "Add PUC expiry" and "Add insurance expiry" as list-row boxes with a `plus`, each shown until there is a current document of that kind. They are not records.
+- **Document box** (`DocumentRow`): a list-row box (22 pt), the first to expire first. The name with its status chip, the days left ("5 days left", "Expires today", "Expired 3 days ago") in Bone and "Expiry date 1 Jan 2030" in `BoneSecondary`.
+- **Status chip:** "Valid", "Expiring soon" (30 days or less) or "Expired": a `Chip` in the caption size, `BoxRaised` with Bone text and the list-row radius, the same as the service chips. No red and no colour of its own; the words carry the status.
+- **Archived:** renewed documents, in a section that starts closed, with a chevron that turns.
+- **Add document:** a `.kestrelLight` button at the bottom, or in the toolbar (see 3, Adaptive layout). **Export** (`square.and.arrow.up`) has one item, "Export documents list (CSV)", under a note on what is left out.
+
+**Document detail** (`DocumentDetailView`): the name as the screen title, then a glow box (`.topLeading`) with the days left, the status chip and the expiry date. "Details" and "Scans" are settings groups, side by side when there is room. **Renew** (`.kestrelLight`) and **Delete** (`.kestrelDark`, with the system confirmation dialog) end the screen; an archived document has no Renew. **Edit** is in the toolbar.
+- **Scans:** hidden behind an unlock row until Face ID, Touch ID or the passcode succeeds, then thumbnails in the tile radius. "Add a scan" offers Scan a document, Choose a photo and Choose a file. A scan opens in a full-screen viewer with Done, Share and Delete. It locks again when the app leaves the screen.
+
+**Add, edit and renew document** (`DocumentSheet`, `RenewDocumentSheet`): system sheets with Cancel and Save, a detail title and settings groups, which go side by side when there is room: Kind (PUC, Insurance, Other with a name), Dates, Details and Reminders. An expiry date has no default and Save waits for it. Renew asks only for the new expiry date, cost and notes.
+
+**Costs** (`CostsView`): the Costs tiles described under Fuel log, on a screen of their own, with a dark box saying how to add a cost when there is none.
+
+**Fuel log** (`FuelLogView`): opened from the Garage or by tapping the fuel gauge box on Home (the box looks the same and is a button), which switches to the Garage tab. A pushed screen with the system navigation bar, scrolling under a screen title.
+- **Segments:** under the title, a segmented `Picker`, **Fuel | Service**, with the `.selection` haptic. The Garage's Service box opens it on Service.
 - **Order (Fuel):** the title, the segments, the estimated range card, "Statistics", "Costs" (when a record has a cost), then "Fill-ups", each with the section title style. A light capsule button (`.kestrelLight`), **Add fill-up**, stays at the bottom with `.safeAreaInset`; on the Service segment it reads **Add service**.
 - **Toolbar:** **Import** (`square.and.arrow.down`) with a menu: "Import from CSV file" and, while the last import's records are still in the log, "Undo last import" (destructive, with the system confirmation dialog). **Export CSV** (`square.and.arrow.up`) with a menu: "All fields", "Fuelly format (not verified)" and "Export service log (CSV)"; each item is unavailable while its log is empty.
 - **Estimated range card** (`FuelRangeCard`): the screen's one glow box (`.top`). A caption "Estimated range", the number in Panchang at 44 pt with "km" in the meta size, the basis line in the secondary label size ("From your last full fill and the bike's odometer, 8 tanks of data", or "recorded rides"), and `BoneSecondary` captions: the reserve and uncounted top-ups when they apply, and always "A computed estimate, not a bike reading. The fuel bars on the dash are the bike's own reading." Without an estimate the number is "—" with a line on what to add. While the bike is live and has sent its fuel level, the `FuelGauge` sits below under the caption "Bike's own reading", with the gauge's own freshness caption.
 - **Statistics:** `StatBox` tiles on the bento grid, one unit tall: Overall economy (wide) and Last tank; Cost per km and Spent this month (wide); Best tank and Worst tank, half the width each. The tiles grow with Dynamic Type and unknown values show "—". From two valid tanks, a box holds "Economy per tank, km/l": a Swift Chart with a Bone line and points, styled as in Charts below.
 - **Fill-up box** (`FuelFillRow`): a list-row box (22 pt). Date with "Full tank" or "Partial" in the meta size; litres and cost as Panchang tile numbers; odometer and brand in `BoneSecondary`; then the tank's economy, with the average speed of the rides recorded in it, when the tank is valid. Tapping edits it.
-- **Costs** (`CostsSection`): `StatBox` tiles on the bento grid, one unit tall, shown on both segments only when a record has a cost: Total spent (wide) and This year; Cost per km, all costs, and two stacked `CompactStatBox` rows, "Fuel, 80%" and "Service, 20%", with their amounts (wide). Money uses the currency setting.
+- **Costs** (`CostsSection`): `StatBox` tiles on the bento grid, one unit tall, shown on both segments only when a record has a cost: Total spent (wide) and This year; Cost per km, all costs, and two stacked `CompactStatBox` rows, "Fuel, 80%" and "Service, 20%", with their amounts (wide). "Documents, 5%" is a third, full-width row once a document has a cost. In compact height the totals are one row and the categories another, as tall as their text; at accessibility text sizes every tile has its own line. Money uses the currency setting.
 - **Empty:** one dark box, "No fill-ups yet", with how to add the first.
 - **Demo data** (Developer mode only): a `BoneSecondary` line under the title says the log is demo data and not kept.
 - Fuel colours are only Bone, `BoneSecondary`, `Box` and `BoxRaised`; red appears only as the card's glow and the gauge's lowest bar.
@@ -345,7 +379,9 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
 - **Preview:** "Will be imported" (fill-ups, service entries, dates, odometer, and the note that money is read in the app's currency), "Left out" (already in your log, rows skipped, other row types, other vehicles, not imported columns), "Skipped rows" and "Imported, check these" as "Row 5: Volume not above zero (0.00)", then "First rows" with the real fill-up and service boxes. A `.kestrelLight` **Import N records** button at the bottom; while saving, a progress view and **Cancel import**.
 - **Imported:** "Added" counts, "Left out" counts, a note to compare economy and range with the old app, and an "Undo this import" action row with the system confirmation dialog. Done closes it.
 
-**Settings, Fuel:** a settings group below Rides: "Fuel log", Tank capacity (L), Reserve (L, empty is "None") and Currency, which opens a searchable list of list-row boxes with a checkmark on the current one. Notes in `BoneSecondary`: "The RTR 200 4V figure is 12 L." and "Not known for this bike, set it if you want the range to stop short of it."
+**Settings, Fuel:** a settings group below Rides: "Open Garage", an action row that switches to the Garage tab with a note on what is there, then Tank capacity (L), Reserve (L, empty is "None") and Currency, which opens a searchable list of list-row boxes with a checkmark on the current one. Notes in `BoneSecondary`: "The RTR 200 4V figure is 12 L." and "Not known for this bike, set it if you want the range to stop short of it."
+
+**Settings, Documents:** a settings group below Fuel with one toggle, "Lock document scans" (on by default), and a `BoneSecondary` note. Turning it off asks for Face ID, Touch ID or the passcode first.
 
 **Settings, Bike name:** a row in My bike with "Bike name" on the left and a text field at the trailing edge in Bone, with the default name as its `BoneTertiary` prompt. While it is edited, a counter ("10/24") in the meta size, `BoneSecondary`, follows the text, which stops at 24 characters. It saves when typing ends; an empty name goes back to the default. Home's header wraps a long name onto a second line. On the lock screen Live Activity the name precedes the connection status ("Name · Connected", one line); a long name is cut short before the status is.
 
@@ -354,7 +390,7 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
 - "Turn on" as a `Chip` in `kestrelLabelEmphasized`. Not a light box: Start sortie stays the screen's main action.
 - It fades out (`.smooth`) when dismissed. No glow and no haptic.
 
-**Settings, Notifications:** a settings group between Navigation and General, built from the existing rows: one toggle per kind of notification ("Ride recorded"), then an "Allowed by iOS" row with "Yes", "No" or "Not asked yet" in `BoneSecondary`, then one action row when it helps: "Allow notifications" before iOS has asked, "Open Settings" after a refusal. New kinds add a toggle above the status row.
+**Settings, Notifications:** a settings group between Navigation and General, built from the existing rows: one toggle per kind of notification ("Ride recorded", "Document reminders", "Service reminders"), then an "Allowed by iOS" row with "Yes", "No" or "Not asked yet" in `BoneSecondary`, then one action row when it helps: "Allow notifications" before iOS has asked, "Open Settings" after a refusal. New kinds add a toggle above the status row.
 
 **Settings, Cluster greeting:** its own settings group below My bike, built from the existing rows.
 - A text field row for the rider name with a character counter ("5/16") at the trailing edge in the meta size, `BoneSecondary`, turning Bone past the limit. A plain error line in Bone under it while the text is not valid ("Use letters, digits and single spaces only."), never red.
@@ -411,3 +447,4 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
 - [ ] System components used and left to style themselves (glass, toggles, sheets)
 - [ ] Haptics only for meaningful events, per the table
 - [ ] Dynamic Type, VoiceOver labels and Reduce Motion checked
+- [ ] Portrait and landscape checked on a small and a large iPhone, including after turning back

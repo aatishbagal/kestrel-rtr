@@ -92,6 +92,14 @@ From the screens above, the bike streams at least **speed, RPM and gear**. Nothi
 
 SwiftData, synced through CloudKit (rules in the project plan: every property optional or defaulted, no unique constraints, UUID ids, samples stored as one compressed blob per ride).
 
+### Bike id
+
+`Bike.id` identifies a bike, and `Ride`, `Place`, `FuelFill`, `ServiceRecord`, `ServiceIntervalSetting` and `BikeDocument` each carry an optional `bikeID`. This prepares the records for more than one bike; there is no bike selection and nothing is filtered by it yet.
+
+- **Nil means the first bike.** So does an id that matches no bike. Records made before 0.26.0 keep nil and are not rewritten.
+- New records get the current bike's id. The `Bike` record is created when the bike is first named; until then new records have nil.
+- An existing `Bike` record gets its id once, at launch. Two records of the same bike, made on two devices, share one id.
+
 ### Ride
 
 | Field | Type | Notes |
@@ -145,12 +153,27 @@ Computed from samples: best 0–60, gear shift points (speed and RPM at each gea
 | Field | Notes |
 | --- | --- |
 | peripheralIdentifier | Saved after first pairing; used for auto-connect |
+| id | UUID?, see Bike id above |
 | displayName | Default "RTR 200 4V", editable |
 | photo | Transparent PNG after background removal |
 
 ### FuelFill
 
 Date, litres, total cost (price per litre derived), odometer, full / partial, missed previous fill-up, fuel brand, notes, created date. No location. Export as a CSV of all fields or a Fuelly CSV.
+
+### BikeDocument
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| id | UUID | |
+| rawKind | `puc`, `insurance`, `custom` | `customName` holds the rider's name for a custom one |
+| expiryDate | Date | Chosen by the rider, no default period |
+| issueDate, referenceNumber, provider, cost, notes | Optional | Never logged. The number, provider and notes are never exported |
+| remindersEnabled | Bool | On by default |
+| isArchived, renewedFromID | Bool, UUID? | Renewing archives the old document and links the new one to it |
+| attachments | [DocumentAttachment] | Deleted with the document |
+
+**DocumentAttachment:** id, kind (`image`, `pdf`), data (external storage, synced as a CloudKit asset), created date. Images are reduced to 1600 px and saved as JPEG without location or camera details; a PDF can be up to 10 MB.
 
 ---
 
@@ -160,7 +183,7 @@ All screens: black background, content in borderless boxes, Bone text, red only 
 
 ### 3.1 Tab bar
 
-System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings**, plus **Navigate** as the separated round search tab on the right. Places lives inside Navigate (3.8), not as its own tab. Selected tab tints Bone. It minimises on scroll. While a ride records and its screen is minimised, a bottom accessory above it reads "Recording · 12:41"; tapping it reopens the ride screen (3.4). For 8 seconds after a ride is discarded, the accessory reads "Sortie discarded" or "Ride discarded" with an **Undo** button that saves the ride after all.
+System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings, Garage**, plus **Navigate** as the separated round search tab on the right. Places lives inside Navigate (3.8), not as its own tab. Selected tab tints Bone. It minimises on scroll. While a ride records and its screen is minimised, a bottom accessory above it reads "Recording · 12:41"; tapping it reopens the ride screen (3.4). For 8 seconds after a ride is discarded, the accessory reads "Sortie discarded" or "Ride discarded" with an **Undo** button that saves the ride after all.
 
 ### 3.2 Setup flow (first launch only)
 
@@ -179,6 +202,7 @@ The Home tab always shows this layout. It is a bento grid of big boxes in differ
 - **Header:** the bike's name (default "RTR 200 4V", changed in Settings) in Panchang, with status text on the right ("Connected", "Connecting" or "Disconnected").
 - **Notification card:** offers the ride recorded notification once (3.17). Gone for good after **Turn on** or a dismissal.
 - **Bike photo:** a full-width glow box, two units tall, glowing from the bottom, with the rider's cutout photo centred (the `motorcycle` symbol until a photo is set).
+- **Fuel gauge:** a box with the bike's fuel bars once the bike has sent them. Tapping it opens the Fuel log in the Garage tab.
 - **LIFETIME:** a section title on the background with a chevron; tapping it goes to Rides (later, Lifetime stats). Below it, stat boxes:
   - Distance 194.5 km (wide)
   - Rides 21 (square)
@@ -252,9 +276,11 @@ Places is part of the Navigate tab, not a tab of its own. The map is the screen;
 
 Grouped dark boxes, no divider lines:
 - **Bike:** bike name ("Connected" / "Disconnected" as trailing text), Bike name (editable, up to 24 characters, trimmed; empty goes back to the default), Bike photo, Re-pair, Forget bike.
-- **Rides:** Detect rides automatically (toggle), Phone mounted (toggle), Calibrate sensors, Export all rides (a zip of every ride as CSV, JSON and GPX, with progress and Cancel; see `docs/EXPORT.md`).
+- **Rides:** Detect rides automatically (toggle), Phone mounted (toggle), Calibrate sensors, Export all rides (a zip of every ride as CSV, JSON and GPX and the documents list as CSV, with progress and Cancel; see `docs/EXPORT.md`).
+- **Fuel:** Open Garage, Tank capacity, Reserve and Currency.
+- **Documents:** Lock document scans (toggle, on by default; turning it off needs Face ID, Touch ID or the passcode).
 - **Navigation:** Voice guidance (toggle), Avoid tolls (toggle), Avoid highways (toggle), Units (Kilometres).
-- **Notifications:** Ride recorded (toggle, on by default), Allowed by iOS (status), and Allow notifications or Open Settings when needed (3.17).
+- **Notifications:** Ride recorded, Document reminders and Service reminders (toggles, on by default), Allowed by iOS (status), and Allow notifications or Open Settings when needed (3.17).
 - **General:** Haptics (toggle), Appearance (Dark / Follow system), Apple Watch.
 - **More:** About and licences (includes the TVS disclaimer, the source code link, About Developer, which opens the developer card (3.9.1), and font credits).
 - **Developer** (only in Developer mode, 3.9.2): Developer mode (toggle), Use demo data (toggle) and Developer tools (3.10).
@@ -345,12 +371,27 @@ Pages switched with the Digital Crown:
 
 Local notifications only: the phone posts them itself. There is no server and no push.
 
-- **What is posted:** "Ride · 7:04 PM recorded" with "12.4 km in 31 min": the ride's name, distance and moving time.
+- **What is posted for a ride:** "Ride · 7:04 PM recorded" with "12.4 km in 31 min": the ride's name, distance and moving time.
 - **When:** once, when a ride (auto-detected or a sortie) has been saved and Kestrel is not on screen. An auto-detected ride is saved about two minutes after the bike disconnects, so the notification comes then. Nothing is posted for a short ride while the app still has to ask about it, for a discarded ride, or while Kestrel is open. Short rides are kept from an alert inside the app, so keeping one there posts nothing either.
 - **What a tap does:** opens Rides and that ride's detail, also when the tap starts the app. If the ride no longer exists, only the Rides list opens. Deleting a ride removes its notification once the undo window has passed.
-- **Never included:** a location, an address, a place name or anything about the bike's identity.
-- **Permission:** iOS asks only after **Turn on** on the Home card or **Allow notifications** in Settings, never at launch. Turning a switch off stops new notifications and leaves delivered ones alone.
+- **Documents:** "PUC expires in 30 days", "in 7 days", "tomorrow" and "today", at 9:00. None for an archived document or one with its reminders off. Editing, renewing or deleting a document replaces its reminders. A tap opens the document.
+- **Service:** "Engine oil due in 7 days" at 9:00 for an interval in months. For an interval in km, "Engine oil due soon" and "Engine oil overdue", each posted once per service entry, when the stored odometer passes the limit. A tap opens the Service segment of the Fuel log.
+- Document and service reminders that come while Kestrel is open go to Notification Center without a banner. iOS keeps 64 pending notifications per app; Kestrel plans the nearest 48 and fills up again at launch and after every change.
+- **Never included:** a location, an address, a place name or anything about the bike's identity, and nothing about a document beyond its own name.
+- **Permission:** iOS asks only after **Turn on** on the Home card, **Allow notifications** or a switch in Settings, or the reminder option when adding a document, never at launch. Turning a switch off stops new notifications and leaves delivered ones alone.
 - **Adding a kind:** a destination is a case of `AppRoute`, carried in the notification's userInfo; a switch goes in `NotificationSettingsSection`.
+
+### 3.18 Garage
+
+The bike's own records, in a tab of their own. Layout rules are in DESIGN.md 10.
+
+- **Garage:** the bike (name, photo, last stored odometer and when it was read), then Fuel, Service, Documents and Costs boxes with a summary each. Nothing here talks to the bike; the odometer is the value the app already stores.
+- **Fuel and Service:** the Fuel log with its two segments, import and export.
+- **Documents:** the list by expiry date with the days left and a status: Valid, Expiring soon (30 days or less) or Expired (from the day after the expiry date). Rows offer to add a PUC or insurance while there is none. Archived documents are in a section that starts closed.
+- **Document:** details, scans, Edit, Renew (new expiry date, cost and notes; the old document is archived, its number is not carried over) and Delete (with its scans, after a confirmation).
+- **Scans:** from the camera, Photos or Files. Shown after Face ID, Touch ID or the passcode, and locked again when Kestrel leaves the screen.
+- **Costs:** total, this year, cost per km, and the split between fuel, service and documents. A document's cost counts on its issue date, or on the day it was added when that is earlier or there is no issue date.
+- **Demo data** (Developer mode only): fuel, service and documents live in an in-memory store and are never saved.
 
 ---
 
@@ -377,9 +418,12 @@ Local notifications only: the phone posts them itself. There is no server and no
 | Apple Watch app | Phase 3 | Haptic turn cues, bike data, stats, parked compass |
 | Heart rate | Phase 3 | From the Watch workout session, per ride average, max and chart |
 | Fuel log | Phase 2, built | Fill-up tracking for the RTR 200 4V, economy statistics, computed range, CSV export |
+| Garage | Phase 2, built | Fuel, service, documents and costs in one tab |
+| Documents | Phase 2, built | Expiry dates, reminders, locked scans and renewals |
+| Service reminders | Phase 2, built | From the rider's own intervals and the stored odometer |
 | Riding analysis | Later | Rev-matching precision, shift quality, launch and cornering analysis, depending on the bike's data rate |
 
-Out of scope: SOS and crash alert, multiple bikes, TVS community and shop, App Store release.
+Out of scope: SOS and crash alert, choosing between bikes (the records are prepared for it), TVS community and shop, App Store release.
 
 ---
 
