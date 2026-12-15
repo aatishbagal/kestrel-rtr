@@ -267,6 +267,20 @@ private final class Harness {
         #expect(harness.reloads.last?.contains(.goHomeControl) == false)
     }
 
+    @Test func aThemeChangeIsWrittenAtOnceAndReloadsTheHomeWidget() throws {
+        let harness = try Harness()
+        var theme = Theme.red
+        let service = WidgetSnapshotService(
+            store: harness.store, modelContext: harness.context, rideRecording: harness.rides,
+            bike: { nil }, theme: { theme }, reload: { harness.reloads.append($0) }
+        )
+        service.refresh(at: start)
+        theme = .slate
+        service.themeChanged(at: start.addingTimeInterval(1))
+        #expect(harness.store.load()?.theme == .slate)
+        #expect(harness.reloads.last == [.home])
+    }
+
     @Test func clearingTheParkedSpotClearsItFromTheSnapshot() throws {
         let harness = try Harness()
         let place = try Place.setParked(name: "Invented Pier", latitude: 0.5, longitude: -30.5, in: harness.context)

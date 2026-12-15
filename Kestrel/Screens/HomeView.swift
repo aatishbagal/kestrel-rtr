@@ -1,5 +1,6 @@
 import BikeKit
 import NavKit
+import RideActivity
 import SwiftData
 import SwiftUI
 
@@ -14,6 +15,7 @@ struct HomeView: View {
 
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
     @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
+    @Environment(ThemeStore.self) private var theme: ThemeStore?
     @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
     @Query private var bikes: [Bike]
 
@@ -21,7 +23,7 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            PullRevealScrollView {
+            PullRevealScrollView(onBarFilled: switchTheme) {
                 VStack(alignment: .leading, spacing: BentoGrid.spacing) {
                     mark
                     header
@@ -43,7 +45,7 @@ struct HomeView: View {
                 .padding(.bottom, 16)
                 .animation(.smooth, value: session.activeRide == nil)
             } reveal: { progress in
-                KestrelMarkReveal(progress: progress)
+                KestrelMarkReveal(progress: progress.mark, bar: progress.bar)
             }
             .background(Color.background)
             .toolbar(.hidden, for: .navigationBar)
@@ -56,7 +58,12 @@ struct HomeView: View {
             .scaledToFit()
             .frame(height: markHeight)
             .frame(maxWidth: .infinity)
-            .accessibilityHidden(true)
+            .accessibilityLabel("Kestrel")
+            .accessibilityAction(named: "Switch colour theme", switchTheme)
+    }
+
+    private func switchTheme() {
+        theme?.toggle()
     }
 
     private var header: some View {
@@ -85,10 +92,38 @@ struct HomeView: View {
 }
 
 #if DEBUG
-#Preview(traits: .seededData) {
-    @Previewable @Environment(\.modelContext) var modelContext
-    let session = RideRecordingService(bikeService: MockBikeService(status: .disconnected), locationProvider: CoreLocationProvider(), modelContext: modelContext)
-    HomeView(session: session) { _ in }
+private struct HomePreview: View {
+    var theme = Theme.red
+    var hasFuelHistory = true
+
+    @Environment(\.modelContext) private var modelContext
+    @State private var isReady = false
+
+    var body: some View {
+        Group {
+            if isReady {
+                HomeView(session: RideRecordingService(
+                    bikeService: MockBikeService(status: .disconnected),
+                    locationProvider: CoreLocationProvider(),
+                    modelContext: modelContext
+                )) { _ in }
+            }
+        }
+        .environment(\.themeGlow, ThemeGlow(theme: theme))
         .preferredColorScheme(.dark)
+        .onAppear {
+            if hasFuelHistory, !isReady {
+                for fill in DemoFuelData.fills(endingBefore: DemoFuelData.fallbackOdometerKm, now: .now) {
+                    modelContext.insert(fill)
+                }
+            }
+            isReady = true
+        }
+    }
 }
+
+#Preview("Red", traits: .seededData) { HomePreview() }
+#Preview("Slate", traits: .seededData) { HomePreview(theme: .slate) }
+#Preview("Red, no fuel history", traits: .seededData) { HomePreview(hasFuelHistory: false) }
+#Preview("Slate, no fuel history", traits: .seededData) { HomePreview(theme: .slate, hasFuelHistory: false) }
 #endif

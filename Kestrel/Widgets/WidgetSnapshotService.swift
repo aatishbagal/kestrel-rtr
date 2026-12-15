@@ -13,6 +13,7 @@ final class WidgetSnapshotService {
     private let modelContext: ModelContext
     private let rideRecording: RideRecordingService
     private let bike: () -> LastKnownBike?
+    private let theme: () -> Theme
     private let reload: ([WidgetSurface]) -> Void
     private var throttle: WidgetSnapshotThrottle
     private var pendingWrite: Task<Void, Never>?
@@ -23,12 +24,14 @@ final class WidgetSnapshotService {
         modelContext: ModelContext,
         rideRecording: RideRecordingService,
         bike: @escaping () -> LastKnownBike?,
+        theme: @escaping () -> Theme = { .red },
         reload: @escaping ([WidgetSurface]) -> Void = { WidgetSnapshotService.reloadSystemSurfaces($0) }
     ) {
         self.store = store
         self.modelContext = modelContext
         self.rideRecording = rideRecording
         self.bike = bike
+        self.theme = theme
         self.reload = reload
         throttle = WidgetSnapshotThrottle(written: store.load())
     }
@@ -56,6 +59,13 @@ final class WidgetSnapshotService {
         case .wait(let date):
             writeLater(at: date)
         }
+    }
+
+    // The rider has just switched the theme on purpose, and it is rare, so it does not wait for the 30 second limit.
+    func themeChanged(at now: Date = .now) {
+        pendingWrite?.cancel()
+        pendingWrite = nil
+        write(snapshot(at: now), at: now)
     }
 
     // A ride can end in the background, and iOS suspends the app soon after. Without a background task the widgets
@@ -107,7 +117,8 @@ final class WidgetSnapshotService {
             week: week(at: now),
             pinned: ((try? Place.pinnedPlaces(in: modelContext)) ?? []).map {
                 WidgetSnapshot.PinnedPlace(id: $0.id, name: $0.name, latitude: $0.latitude, longitude: $0.longitude)
-            }
+            },
+            theme: theme()
         )
     }
 

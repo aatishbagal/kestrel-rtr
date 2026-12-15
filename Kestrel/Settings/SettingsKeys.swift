@@ -24,6 +24,7 @@ enum SettingsKeys {
     // Set once the owner answers or closes the Home card that offers notifications; it is not shown again.
     static let notificationCardDismissed = "settings.notifications.homeCardDismissed"
     static let appearance = "settings.general.appearance"
+    static let colorTheme = "settings.general.colorTheme"
     static let developerMode = "settings.developer.isOn"
     // Demo data ("mock") is only honoured while Developer mode is on; otherwise Kestrel uses the real bike.
     static let bikeSource = "settings.developer.bikeSource"

@@ -32,7 +32,7 @@ public enum WidgetSurface: String, CaseIterable, Sendable {
         let bikeSeen = old.hasBikeData != new.hasBikeData
         return allCases.filter { surface in
             switch surface {
-            case .home: parked || fuel || recording || bikeSeen || old.odometerKm != new.odometerKm || old.week != new.week
+            case .home: parked || fuel || recording || bikeSeen || old.odometerKm != new.odometerKm || old.week != new.week || old.theme != new.theme
             case .lockParked, .lockInline: parked || fuel || recording || bikeSeen
             case .lockSortie: fuel || recording
             case .lockDirections, .parkedBikeControl: parked || recording

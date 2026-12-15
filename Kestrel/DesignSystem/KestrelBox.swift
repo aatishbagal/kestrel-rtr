@@ -1,3 +1,4 @@
+import RideActivity
 import SwiftUI
 
 enum KestrelRadius {
@@ -44,6 +45,7 @@ private struct KestrelBoxModifier: ViewModifier {
     let cornerRadius: CGFloat
     let padding: CGFloat
 
+    @Environment(\.themeGlow) private var themeGlow
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
@@ -57,13 +59,9 @@ private struct KestrelBoxModifier: ViewModifier {
                     .overlay {
                         if let glow {
                             GeometryReader { proxy in
-                                RadialGradient(
-                                    colors: [Color.kestrelRed.opacity(Self.maxGlowOpacity), .clear],
-                                    center: glow,
-                                    startRadius: 0,
-                                    endRadius: 240
-                                )
-                                .opacity(glowOpacity(for: proxy.size) / Self.maxGlowOpacity)
+                                BoxGlow(slateAmount: themeGlow.slateAmount, center: glow, opacity: Self.maxGlowOpacity)
+                                    .animation(themeGlow.animation, value: themeGlow.slateAmount)
+                                    .opacity(glowOpacity(for: proxy.size) / Self.maxGlowOpacity)
                             }
                         }
                     }
@@ -77,6 +75,27 @@ private struct KestrelBoxModifier: ViewModifier {
         let largeness = min(max((sqrt(size.width * size.height) - 100) / 220, 0), 1)
         let opacity = min(fixedGlowOpacity ?? (Self.maxGlowOpacity - 0.17 * largeness) * glowIntensity, Self.maxGlowOpacity)
         return reduceTransparency ? opacity * 0.5 : opacity
+    }
+}
+
+// Works out its colour on every frame of a theme change, so that all glows pass through the same colours.
+private struct BoxGlow: View, Animatable {
+    var slateAmount: Double
+    let center: UnitPoint
+    let opacity: Double
+
+    var animatableData: Double {
+        get { slateAmount }
+        set { slateAmount = newValue }
+    }
+
+    var body: some View {
+        RadialGradient(
+            colors: [Color.kestrelGlow(slateAmount: slateAmount).opacity(opacity), .clear],
+            center: center,
+            startRadius: 0,
+            endRadius: 240
+        )
     }
 }
 

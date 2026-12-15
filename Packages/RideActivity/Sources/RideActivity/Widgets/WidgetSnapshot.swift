@@ -49,7 +49,8 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
         }
     }
 
-    public static let currentVersion = 1
+    // Version 2 added the theme. Older files are still read, with Red as their theme.
+    public static let currentVersion = 2
     public static let maxPinnedPlaces = 8
     public static let fuelBarCount = 8
 
@@ -61,6 +62,7 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
     public var recording: Recording
     public var week: Week?
     public private(set) var pinned: [PinnedPlace]
+    public var theme: Theme
 
     // The odometer keeps whole kilometres, which is what is shown, so it does not rewrite the file every few metres.
     public init(
@@ -70,7 +72,8 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
         odometerKm: Double? = nil,
         recording: Recording = .idle,
         week: Week? = nil,
-        pinned: [PinnedPlace] = []
+        pinned: [PinnedPlace] = [],
+        theme: Theme = .red
     ) {
         version = Self.currentVersion
         self.parked = parked
@@ -80,6 +83,20 @@ public struct WidgetSnapshot: Codable, Hashable, Sendable {
         self.recording = recording
         self.week = week
         self.pinned = Array(pinned.prefix(Self.maxPinnedPlaces))
+        self.theme = theme
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        version = try container.decode(Int.self, forKey: .version)
+        parked = try container.decodeIfPresent(Location.self, forKey: .parked)
+        fuelBars = try container.decodeIfPresent(Int.self, forKey: .fuelBars)
+        fuelReadAt = try container.decodeIfPresent(Date.self, forKey: .fuelReadAt)
+        odometerKm = try container.decodeIfPresent(Int.self, forKey: .odometerKm)
+        recording = try container.decode(Recording.self, forKey: .recording)
+        week = try container.decodeIfPresent(Week.self, forKey: .week)
+        pinned = try container.decode([PinnedPlace].self, forKey: .pinned)
+        theme = try container.decodeIfPresent(Theme.self, forKey: .theme) ?? .red
     }
 
     // Whether a bike has ever been seen: each of these needs one.

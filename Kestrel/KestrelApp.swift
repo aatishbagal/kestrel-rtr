@@ -78,6 +78,7 @@ struct KestrelApp: App {
     @State private var widgetActions: WidgetActionHandler
     @State private var recentDestinations = RecentDestinations()
     @State private var developerMode: DeveloperMode
+    @State private var theme: ThemeStore
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
     @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
     @Environment(\.scenePhase) private var scenePhase
@@ -161,11 +162,17 @@ struct KestrelApp: App {
         )
         WidgetActionRegistry.shared.handler = widgetActions
         _widgetActions = State(initialValue: widgetActions)
+        let theme = ThemeStore()
+        _theme = State(initialValue: theme)
         let widgetSnapshots = WidgetSnapshotService(
             modelContext: modelContext,
             rideRecording: rideRecording,
-            bike: { lastKnownBike.value(for: bikeService.source) }
+            bike: { lastKnownBike.value(for: bikeService.source) },
+            theme: { theme.theme }
         )
+        theme.onChange = { [weak widgetSnapshots] in
+            widgetSnapshots?.themeChanged()
+        }
         widgetActions.onRecordingChanged = { [weak widgetSnapshots] in
             widgetSnapshots?.refresh()
         }
@@ -196,6 +203,8 @@ struct KestrelApp: App {
                 navigation: navigationServices,
                 recentDestinations: recentDestinations
             )
+            .kestrelThemed()
+            .environment(theme)
             .environment(navigationSession)
             .environment(liveActivity)
             .environment(watchSync)
