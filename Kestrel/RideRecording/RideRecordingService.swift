@@ -291,6 +291,7 @@ final class RideRecordingService {
     }
 
     private func save(_ ride: Ride) {
+        ride.bikeID = Bike.activeID(in: modelContext)
         modelContext.insert(ride)
         do {
             try modelContext.save()

@@ -252,6 +252,7 @@ struct FuelFillSheet: View {
         target.brand = trimmed(brand)
         target.notes = trimmed(notes)
         if fill == nil {
+            target.bikeID = Bike.activeID(in: modelContext)
             modelContext.insert(target)
         }
         commit("The fill-up could not be saved.")

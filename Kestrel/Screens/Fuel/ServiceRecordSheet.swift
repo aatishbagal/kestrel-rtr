@@ -222,6 +222,7 @@ struct ServiceRecordSheet: View {
         let trimmed = notes.trimmingCharacters(in: .whitespacesAndNewlines)
         target.notes = trimmed.isEmpty ? nil : trimmed
         if record == nil {
+            target.bikeID = Bike.activeID(in: modelContext)
             modelContext.insert(target)
         }
         commit("The service entry could not be saved.")

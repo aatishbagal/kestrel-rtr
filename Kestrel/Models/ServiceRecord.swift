@@ -18,6 +18,8 @@ final class ServiceRecord {
     var createdAt: Date = Date.now
     // Set on entries brought in by one CSV import, so that import can be undone. Nil when typed in Kestrel.
     var importBatchID: UUID?
+    // The bike this belongs to. Nil means the first bike.
+    var bikeID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -27,7 +29,8 @@ final class ServiceRecord {
         serviceNames: [String] = [],
         notes: String? = nil,
         createdAt: Date = .now,
-        importBatchID: UUID? = nil
+        importBatchID: UUID? = nil,
+        bikeID: UUID? = nil
     ) {
         self.id = id
         self.date = date
@@ -37,6 +40,7 @@ final class ServiceRecord {
         self.notes = notes
         self.createdAt = createdAt
         self.importBatchID = importBatchID
+        self.bikeID = bikeID
     }
 
     var serviceNames: [String] {
@@ -68,11 +72,14 @@ final class ServiceIntervalSetting {
     var serviceName: String = ""
     var everyKm: Int?
     var everyMonths: Int?
+    // The bike this belongs to. Nil means the first bike.
+    var bikeID: UUID?
 
-    init(serviceName: String = "", everyKm: Int? = nil, everyMonths: Int? = nil) {
+    init(serviceName: String = "", everyKm: Int? = nil, everyMonths: Int? = nil, bikeID: UUID? = nil) {
         self.serviceName = serviceName
         self.everyKm = everyKm
         self.everyMonths = everyMonths
+        self.bikeID = bikeID
     }
 
     var interval: ServiceInterval {

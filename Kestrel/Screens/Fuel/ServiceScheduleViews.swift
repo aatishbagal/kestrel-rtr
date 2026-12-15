@@ -250,6 +250,7 @@ struct ServiceIntervalEditor: View {
         guard target.everyKm != km || target.everyMonths != months || setting == nil else { return }
         if setting == nil {
             guard km != nil || months != nil else { return }
+            target.bikeID = Bike.activeID(in: modelContext)
             modelContext.insert(target)
         }
         target.everyKm = km

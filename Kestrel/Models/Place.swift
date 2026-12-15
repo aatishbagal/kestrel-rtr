@@ -15,6 +15,8 @@ final class Place {
     var longitude: Double = 0
     var createdAt: Date = Date.now
     var sortOrder: Int = 0
+    // The bike this belongs to. Nil means the first bike.
+    var bikeID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -23,7 +25,8 @@ final class Place {
         latitude: Double,
         longitude: Double,
         createdAt: Date = .now,
-        sortOrder: Int = 0
+        sortOrder: Int = 0,
+        bikeID: UUID? = nil
     ) {
         self.id = id
         self.rawKind = kind.rawValue
@@ -32,6 +35,7 @@ final class Place {
         self.longitude = longitude
         self.createdAt = createdAt
         self.sortOrder = sortOrder
+        self.bikeID = bikeID
     }
 
     var kind: Kind {
@@ -65,7 +69,7 @@ extension Place {
         for place in try parkedPlaces(in: context) {
             context.delete(place)
         }
-        let place = Place(kind: .parked, name: name, latitude: latitude, longitude: longitude, createdAt: date)
+        let place = Place(kind: .parked, name: name, latitude: latitude, longitude: longitude, createdAt: date, bikeID: Bike.activeID(in: context))
         context.insert(place)
         try context.save()
         return place
@@ -91,7 +95,7 @@ extension Place {
         in context: ModelContext
     ) throws -> Place {
         let nextOrder = (try pinnedPlaces(in: context).map(\.sortOrder).max() ?? -1) + 1
-        let place = Place(kind: .pinned, name: name, latitude: latitude, longitude: longitude, createdAt: date, sortOrder: nextOrder)
+        let place = Place(kind: .pinned, name: name, latitude: latitude, longitude: longitude, createdAt: date, sortOrder: nextOrder, bikeID: Bike.activeID(in: context))
         context.insert(place)
         try context.save()
         return place

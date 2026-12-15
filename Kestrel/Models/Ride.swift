@@ -32,6 +32,8 @@ final class Ride {
     // Added in 0.18.0: the riding modes the bike reported, as JSON [RideModeChange]. Optional, so older
     // rides and older stores migrate without a value.
     var ridingModeChanges: Data?
+    // The bike this belongs to. Nil means the first bike.
+    var bikeID: UUID?
 
     init(
         id: UUID = UUID(),
@@ -55,7 +57,8 @@ final class Ride {
         navigatedTo: String? = nil,
         routeThumbnail: Data? = nil,
         samples: Data? = nil,
-        ridingModeChanges: Data? = nil
+        ridingModeChanges: Data? = nil,
+        bikeID: UUID? = nil
     ) {
         self.id = id
         self.rawKind = kind.rawValue
@@ -79,6 +82,7 @@ final class Ride {
         self.routeThumbnail = routeThumbnail
         self.samples = samples
         self.ridingModeChanges = ridingModeChanges
+        self.bikeID = bikeID
     }
 
     var modeChanges: [RideModeChange] {

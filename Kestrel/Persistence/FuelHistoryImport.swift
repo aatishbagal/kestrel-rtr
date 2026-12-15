@@ -72,6 +72,7 @@ actor FuelHistorySaver {
 
     func save(_ plan: ImportPlan, batchID: UUID = UUID()) async throws -> FuelImportResult {
         do {
+            let bikeID = Bike.activeID(in: modelContext)
             for (index, fill) in plan.fills.enumerated() {
                 modelContext.insert(FuelFill(
                     date: fill.date,
@@ -83,7 +84,8 @@ actor FuelHistorySaver {
                     brand: fill.brand,
                     notes: fill.notes,
                     createdAt: fill.createdAt,
-                    importBatchID: batchID
+                    importBatchID: batchID,
+                    bikeID: bikeID
                 ))
                 try await pauseAfterChunk(index)
             }
@@ -95,7 +97,8 @@ actor FuelHistorySaver {
                     serviceNames: service.serviceNames,
                     notes: service.notes,
                     createdAt: service.createdAt,
-                    importBatchID: batchID
+                    importBatchID: batchID,
+                    bikeID: bikeID
                 ))
                 try await pauseAfterChunk(index)
             }
