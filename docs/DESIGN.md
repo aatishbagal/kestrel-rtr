@@ -99,7 +99,9 @@ Dashboard-style screens (Home, the ride screen) fill the screen with big boxes o
 
 ### Adaptive layout
 
-New screens work in portrait, in landscape and at wide widths, at every text size. The Garage, Documents and Costs screens follow these rules; the older screens do not all do so yet.
+New screens are built to work in portrait, in landscape and at wide widths, at every text size. The Garage, Documents and Costs screens follow these rules; the older screens do not all do so yet.
+
+On iPhone the app is portrait only until those screens have landscape designs. The one exception is the ride screen during a ride (see 10, Landscape ride dashboard). `OrientationPolicy` decides this in one place, and `isPortraitLockLifted` lets every screen rotate again. The iPad is not supported.
 
 - **Columns:** lists of boxes use `AdaptiveBoxes`: one column, or two where each is at least 300 pt wide, with the bento gap. The 300 pt grows with Dynamic Type, so large text goes back to one column. Boxes in a row share the same height.
 - **No fixed sizes tied to portrait:** boxes take the width they are given and are as tall as their text. Where the bento grid needs a width, measure the content inside `.frame(minWidth: 0, maxWidth: .infinity)`. Measuring the boxes themselves keeps the landscape width after turning back to portrait.
@@ -189,6 +191,20 @@ Two families only.
 | Secondary label | SF Pro | 15 pt | `.subheadline` |
 | Meta / units | SF Pro | 13 pt | `.footnote` |
 | Tile caption | SF Pro | 11–12 pt | `.caption` |
+
+**Landscape dashboard tokens** (`LandscapeTokens`). Only the landscape ride dashboard uses them. Two sizes are for the largest and the smallest iPhone; phones in between get a size between the two, by the width of the bento grid.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `RideHeroLandscape` | Panchang Semibold 112 pt (Pro Max), 84 pt (SE); minus 16 pt for three digits | Live speed |
+| `RideGearLandscape` | Panchang Semibold 120 pt in the Gear box, 52 pt in the chip | Gear |
+| `RideTurnArrowLandscape` | 104 pt (Pro Max), 78 pt (SE) | The turn card's arrow, smaller when a two-line street needs the room |
+| `RideCaptionMinimum` | 15 pt | The smallest text on the dashboard, except the two 13 pt sizes below |
+| `TachometerLandscape` | Bars 26 pt tall; labels 15 pt (Pro Max), 13 pt (SE) | Tachometer |
+| `FuelGaugeLandscape` | Segments 22 pt tall | Fuel gauge |
+| `ModeStripLandscape` | 24 pt tall, 13 pt text, at most 280 pt wide | Riding mode strip |
+| `DashboardControlsTimeout` | 5 s | How long the tap-revealed controls stay |
+| `DashboardDim` | `Background` at 55% over the dashboard while the controls show | Dimming behind the controls |
 
 Load Panchang with `Font.custom("Panchang-Semibold", size: 28, relativeTo: .largeTitle)` so it scales with Dynamic Type.
 
@@ -321,6 +337,17 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
   - **Motion:** a cross-fade when the count changes, none with Reduce Motion. It never loops or blinks.
 - The tachometer, the fuel gauge, the slide-to-confirm control and the end-ride confirmation panel are the only hand-built controls. Everything else stays native.
 
+**Landscape ride dashboard** (`RideDashboardView`): what the ride screen shows while the phone is held horizontally, for a handlebar mount. The design is layout A in `docs/design/app/ride-dashboard-landscape/`. Portrait keeps the ride screen as it is.
+- **Header:** the ride kind with "Recording since 8:46" or "Navigating to Home" on the left, the connection status and a clock on the right.
+- **Speedometer box** (glow box, two of three bento columns): the speed, the tachometer and the riding mode strip, left-aligned. Below it, stat boxes for Time and Distance, and Heart when there is a heart rate.
+- **Right column:** Gear, with the fuel gauge and its freshness caption below. While navigating, the turn card (`RideTurnCard`, glow `.top` at 0.30) takes the place of Gear, and gear becomes a chip in the speedometer box. Off route, Rerouting and Reroute failed show their title without a glow. "Arrived" gives way to Gear after 30 s.
+- **No taps while riding:** nothing on it is a button. A tap anywhere shows Minimise and Slide to end ride over the dimmed dashboard until the timeout, or until a tap outside them. A finger on them restarts the timeout. The end-ride panel stays until it is answered or tapped away.
+- **Without the bike:** live values show "—" with no glow and no riding mode. Fuel shows the last known bars with their age. Time, distance and guidance carry on.
+- **Screen:** stays on while the dashboard shows an active ride in the foreground. Kestrel never changes the brightness. The home indicator hides.
+- **Heat and power:** Low Power Mode turns the number and gauge animations off. On a hot phone (thermal state serious or critical) the glow also stays at its standstill strength, live values change at most twice a second, and the header says "Phone is hot: updates slowed".
+- **Text size:** text grows up to `.xxxLarge`. At accessibility sizes the mode strip, the tachometer labels and the ride title hide; at the two largest, Heart and the stat titles hide too.
+- **Haptics:** none, apart from the slider's own.
+
 **Garage** (`GarageView`): the tab for the bike's own records. A scrolling screen with a screen title and no navigation bar.
 - **Bike box:** the screen's one glow box (`.bottom`), full width. The bike's name in the detail title style, uppercase; the last stored odometer in Panchang at 32 pt with "km" in the meta size; the captions "Odometer" and when the bike sent it, or "Not read from the bike yet". The owner's bike photo sits at the trailing edge (tile radius, 96 pt, growing with Dynamic Type) when there is one.
 - **Boxes** (`AdaptiveBoxes`): Fuel, Service, Documents, Costs, in that order. Each is a dark box and one button, with its title in the detail title style and a `BoneTertiary` chevron.
@@ -447,4 +474,4 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
 - [ ] System components used and left to style themselves (glass, toggles, sheets)
 - [ ] Haptics only for meaningful events, per the table
 - [ ] Dynamic Type, VoiceOver labels and Reduce Motion checked
-- [ ] Portrait and landscape checked on a small and a large iPhone, including after turning back
+- [ ] Portrait checked on a small and a large iPhone; landscape too where the screen rotates, including after turning back

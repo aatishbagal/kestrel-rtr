@@ -419,6 +419,7 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 
 - 9.1 Developer mode: development tools and demo data are hidden unless Developer mode is turned on (seven taps on the version row in About). Without it the bike source is always the real bike and Kestrel shows the real Bluetooth and pairing states instead of demo data. Details in `docs/SCREENS_AND_DATA.md` 3.9.2.
 - 9.2 Ride log export: each ride as CSV (one row per sample: time, position, speeds, RPM, gear, riding mode, heart rate and the phone sensors) and JSON (summary, mode changes, compact samples, heart rate), next to the unchanged GPX on the ride detail menu; Export all rides in Settings builds one zip of every ride's CSV, JSON and GPX with a README. Nothing about the bike's identity or the rider is exported. Formats in `docs/EXPORT.md`; the formatters are in FuelKit (`RideLog/`), so the Xcode project gains no new package reference.
+- 9.4 Landscape ride dashboard (built): the ride screen has a landscape layout for a phone on a handlebar mount, with the speed, tachometer, gear, riding mode, fuel, time and distance, and the next turn while navigating. A tap shows Minimise and Slide to end ride for a few seconds. The screen stays on during a ride and the dashboard slows down on a hot phone. Every other screen stays portrait until it has a landscape design. The iPad is not supported. Heart rate has a place in the layout but nothing supplies it during a ride yet. Design in `docs/design/app/ride-dashboard-landscape/`.
 - Later: first-run onboarding, privacy manifest, App Store text and a release checklist.
 
 **Milestone 6 notes, fuel log:**
@@ -442,7 +443,7 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 - Reminders are local notifications at 9:00: 30, 7 and 1 days before a document expires and on the day, and 7 days before a service is due by date. A service due by distance is announced once when it becomes due soon and once when overdue, from the odometer the app already stores. At most 48 are handed to iOS at a time, the nearest first.
 - Service reminders use only the rider's intervals and entries. The bike's own service data is still to be decoded and is not used.
 - Ready for more than one bike: `Bike` has an id, and fill-ups, service entries, intervals, documents, rides and places carry an optional `bikeID`. Nil means the first bike. There is no bike selection and nothing is filtered by it yet. Details in `docs/SCREENS_AND_DATA.md` 2.
-- New screens adapt to landscape and to large text (DESIGN.md 3, Adaptive layout). Still open: Home, the ride screen, ride detail, the Fuel log and Navigate in landscape.
+- New screens adapt to landscape and to large text (DESIGN.md 3, Adaptive layout), but since 9.4 only the ride screen rotates. Still to be designed in landscape: Home, Rides, ride detail, Navigate, Settings and the Fuel log.
 
 **Installing on iPhone (no App Store):**
 
