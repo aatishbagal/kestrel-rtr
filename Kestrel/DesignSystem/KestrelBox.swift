@@ -14,11 +14,11 @@ enum WidgetTokens {
     static let mapRadius: CGFloat = 14
 }
 
-// The Kestrel mark in one colour. Widgets draw the app's own artwork. Controls accept only symbols, so `motorcycle`
-// stands in there until the custom symbol is in the asset catalog: then `symbol` becomes Image("kestrel.mark").
+// The Kestrel mark in one colour. Widgets draw the app's own artwork. Controls accept only symbols, so they use the
+// custom symbol made from the same shapes.
 enum KestrelMarkSymbol {
     static let artwork = Image(.kestrelMark).renderingMode(.template)
-    static let symbol = Image(systemName: "motorcycle")
+    static let symbol = Image("kestrel.mark")
 }
 
 extension View {

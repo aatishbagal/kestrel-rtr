@@ -225,7 +225,7 @@ Numbers use Panchang even inside SF Pro sentences only when they are the headlin
 - No custom-drawn icons, no icon fonts, no image assets for icons, no emoji.
 - Rendering mode: `.monochrome` or `.hierarchical`, tinted Bone (Ink on light boxes).
 - Match the symbol weight to the adjacent text weight (`.fontWeight` flows through automatically when icons sit in text).
-- **One exception, the Kestrel mark as a symbol** (`KestrelMarkSymbol`): a custom SF Symbol named `kestrel.mark`, made from the app icon's five wing shapes in one colour, without the red gradient. Only the widgets and controls use it, as the Sortie button. The owner exports it from the SF Symbols app; it is never redrawn in code. Until it is in the asset catalog, the widgets draw the app's `KestrelMark` artwork in one colour, and the controls, which accept only symbols, show `motorcycle`.
+- **One exception, the Kestrel mark as a symbol** (`KestrelMarkSymbol`): a custom SF Symbol named `kestrel.mark`, made from the app icon's five wing shapes in one colour, without the red gradient. Only the widgets and controls use it, as the Sortie button. It is in the asset catalog, built from the unchanged points of `docs/design/shared/kestrel-mark/kestrel-mark.svg`, and is never redrawn. The controls use the symbol; the widgets draw the app's `KestrelMark` artwork in one colour.
 - Turn arrows use SF Symbols' navigation set (`arrow.turn.up.left`, `arrow.turn.up.right`, `arrow.uturn.left`, `arrow.triangle.turn.up.right.diamond`, roundabout symbols).
 
 The only non-symbol images in the app are the app icon, the rider's own bike photo, the Kestrel mark, the developer's ATSH monogram, and the developer card's background artwork.

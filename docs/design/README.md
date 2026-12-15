@@ -78,7 +78,7 @@ A design is implemented only after its status is `approved`. Only the owner sets
 | Watch complications (circular, rectangular, inline, corner) | `complications/watch-complications/` | not started | — | No Watch widget extension yet |
 | iOS home screen widgets (small, medium, large) | `widgets/home-screen/` | implemented | 0.28.0 | v2.1. One widget in three sizes. Both styles are offered, Red glow is the default. Start sortie during an auto-detected ride turns that ride into the sortie |
 | Lock screen widgets (circular, rectangular, inline) | `widgets/lock-screen/` | implemented | 0.28.0 | v2. The inline widget shows fuel alone where the line is too short |
-| Controls | `widgets/controls/` | implemented | 0.28.0 | v2. Go Home shows no distance. Sortie shows `motorcycle` until `kestrel.mark` is in the asset catalog |
+| Controls | `widgets/controls/` | implemented | 0.28.0 | v2. Go Home shows no distance. Sortie shows the custom symbol `kestrel.mark` |
 | Live Activity and Dynamic Island | `live-activity/ride-activity/` | not started | — | The app already has this, built without a design here |
 | Watch Smart Stack widget | `watch/smart-stack-widget/` | not started | — | No Watch widget extension yet |
 
