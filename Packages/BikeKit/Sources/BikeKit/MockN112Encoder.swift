@@ -82,6 +82,11 @@ struct MockN112Pipeline {
         lastFuelAnomalies = []
     }
 
+    // Sends the whole snapshot again with the next update.
+    mutating func repeatSnapshot() {
+        hasSentSnapshot = false
+    }
+
     // The gear the bike was in at start stays unknown until the first change.
     mutating func decode(_ reading: MockClusterReading, at date: Date) -> BikeTelemetry? {
         let snapshot = hasSentSnapshot ? [] : MockN112Encoder.snapshot(for: reading)

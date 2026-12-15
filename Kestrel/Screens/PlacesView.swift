@@ -21,6 +21,7 @@ struct PlacesView: View {
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isDemoMode) private var isDemoMode
 
     @State private var width: CGFloat = 370
     @State private var isListPresented = false
@@ -31,7 +32,9 @@ struct PlacesView: View {
     var body: some View {
         MapReader { proxy in
             Map(position: $cameraPosition) {
-                UserAnnotation()
+                if !isDemoMode {
+                    UserAnnotation()
+                }
                 ForEach(allPlaces) { place in
                     Marker(place.name, systemImage: place.mapSymbolName, coordinate: place.coordinate)
                         .tint(Color.bone)
@@ -81,9 +84,11 @@ struct PlacesView: View {
     private var mapButtons: some View {
         GlassEffectContainer {
             VStack(spacing: BentoGrid.spacing) {
-                MapButton("Show my location", systemImage: cameraPosition.followsUserLocation ? "location.fill" : "location") {
-                    withAnimation(reduceMotion ? nil : .smooth) {
-                        cameraPosition = .userLocation(fallback: cameraPosition)
+                if !isDemoMode {
+                    MapButton("Show my location", systemImage: cameraPosition.followsUserLocation ? "location.fill" : "location") {
+                        withAnimation(reduceMotion ? nil : .smooth) {
+                            cameraPosition = .userLocation(fallback: cameraPosition)
+                        }
                     }
                 }
                 MapButton("Pinned places", systemImage: "list.bullet") {
@@ -147,17 +152,19 @@ struct PlacesView: View {
                 ) {
                     focus(on: parked)
                 } action: {
-                    Button {
-                        parked.openWalkingDirections()
-                    } label: {
-                        Chip {
-                            Label("Walk", systemImage: "figure.walk")
-                                .font(.kestrelLabelEmphasized)
+                    if !isDemoMode {
+                        Button {
+                            parked.openWalkingDirections()
+                        } label: {
+                            Chip {
+                                Label("Walk", systemImage: "figure.walk")
+                                    .font(.kestrelLabelEmphasized)
+                            }
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Walking directions to your bike")
+                        .accessibilityHint("Opens Maps")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Walking directions to your bike")
-                    .accessibilityHint("Opens Maps")
                 }
             }
         } else {

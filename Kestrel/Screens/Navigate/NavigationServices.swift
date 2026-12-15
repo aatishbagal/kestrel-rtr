@@ -32,6 +32,7 @@ struct NavigationServices {
     var guidanceLocations: @MainActor (Route) -> any LocationSampleProvider
     var guidanceRouteProvider: (any RouteProvider)?
     var fixture: RouteFixture?
+    var defaults = UserDefaults.standard
 
     var rerouteProvider: any RouteProvider {
         guidanceRouteProvider ?? routeProvider

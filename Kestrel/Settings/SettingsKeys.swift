@@ -25,6 +25,8 @@ enum SettingsKeys {
     static let notificationCardDismissed = "settings.notifications.homeCardDismissed"
     static let appearance = "settings.general.appearance"
     static let colorTheme = "settings.general.colorTheme"
+    // The switch only. Demo mode's sample data and settings are made again each time.
+    static let demoMode = "settings.demo.isOn"
     static let developerMode = "settings.developer.isOn"
     // Demo data ("mock") is only honoured while Developer mode is on; otherwise Kestrel uses the real bike.
     static let bikeSource = "settings.developer.bikeSource"

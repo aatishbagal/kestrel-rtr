@@ -20,6 +20,7 @@ struct NavigateView: View {
     @Environment(NavigationSession.self) private var session
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isDemoMode) private var isDemoMode
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @AppStorage(SettingsKeys.avoidsTolls) private var avoidsTolls = false
@@ -179,6 +180,11 @@ struct NavigateView: View {
                 retry: planner.retry,
                 start: startNavigation
             )
+        } else if isDemoMode {
+            GarageLine("Places and routes here are samples. Your location, Apple Maps search and walking directions are not available in demo.")
+                .kestrelBox(cornerRadius: KestrelRadius.listRow, padding: 14)
+                .padding(.horizontal, 16)
+                .padding(.bottom, BentoGrid.spacing)
         } else if isLocationDenied {
             LocationNote()
                 .padding(.horizontal, 16)
@@ -269,7 +275,7 @@ struct NavigateView: View {
             session.preview(fixture.route, to: fixture.destination, options: session.options)
             route = fixture.route
         }
-        voice = VoiceGuide(synthesizer: SystemSpeechSynthesizer())
+        voice = VoiceGuide(synthesizer: SystemSpeechSynthesizer(), defaults: services.defaults)
         watchSync?.voiceGuide = voice
         guard startGuidance(on: route) else { return }
         recents.add(destination)

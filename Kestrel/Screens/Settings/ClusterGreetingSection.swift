@@ -12,6 +12,7 @@ struct ClusterGreetingSection: View {
 
     @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
+    @Environment(\.isDemoMode) private var isDemoMode
 
     @State private var pendingName: RiderName?
     @State private var isSending = false
@@ -20,6 +21,16 @@ struct ClusterGreetingSection: View {
     @State private var waitUntil: Date?
 
     var body: some View {
+        if isDemoMode {
+            SettingsGroup("Cluster greeting") {
+                DemoUnavailableRow(title: "Rider name", detail: "With your own bike, the cluster greets you with this name when it starts.")
+            }
+        } else {
+            greeting
+        }
+    }
+
+    private var greeting: some View {
         SettingsGroup("Cluster greeting") {
             nameField
             if let problem = Self.problem(typedName) {

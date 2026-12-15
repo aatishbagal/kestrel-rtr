@@ -24,6 +24,7 @@ struct NavigationView: View {
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isDemoMode) private var isDemoMode
 
     @State private var cameraPosition = MapCameraPosition.automatic
     @State private var camera = NavigationCameraState()
@@ -206,7 +207,7 @@ struct NavigationView: View {
                 )
                 .padding(.horizontal, 16)
             }
-            if let simulation {
+            if let simulation, !isDemoMode {
                 SimulationControls(provider: simulation, spokenLine: voice?.lastSpokenLine)
                     .padding(.horizontal, 16)
             }

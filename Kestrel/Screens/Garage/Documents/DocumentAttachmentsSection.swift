@@ -22,8 +22,19 @@ struct DocumentAttachmentsSection: View {
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.isDemoMode) private var isDemoMode
 
     var body: some View {
+        if isDemoMode {
+            SettingsGroup("Scans") {
+                DemoUnavailableRow(title: "Scans", detail: "With your own bike you can add scans, photos and PDFs here, locked with Face ID.")
+            }
+        } else {
+            scans
+        }
+    }
+
+    private var scans: some View {
         SettingsGroup("Scans") {
             if attachments.isEmpty {
                 GarageLine("Add a scan, a photo or a PDF. It is stored in Kestrel and your private iCloud, and left out of every export.")

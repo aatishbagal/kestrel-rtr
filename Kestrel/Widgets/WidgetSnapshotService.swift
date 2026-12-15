@@ -92,6 +92,11 @@ final class WidgetSnapshotService {
         }
     }
 
+    // Before demo mode takes over: a waiting change is written now, and nothing is written after it.
+    func suspend() {
+        writeBeforeSuspension()
+    }
+
     private func writeBeforeSuspension() {
         guard let pendingWrite else { return }
         pendingWrite.cancel()

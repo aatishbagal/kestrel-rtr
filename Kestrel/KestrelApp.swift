@@ -1,14 +1,16 @@
 import BikeKit
 import NavKit
-import OSLog
-import RideActivity
 import SwiftData
 import SwiftUI
 
 typealias KestrelBikeService = BikeServiceSelector<MockBikeService, BLEBikeService>
 
 extension KestrelBikeService {
-    static func make(source: BikeSource) -> KestrelBikeService {
+    static func make(
+        source: BikeSource,
+        transport: any BikeTransport = CoreBluetoothTransport(restorationIdentifier: CoreBluetoothTransport.restorationIdentifier),
+        defaults: UserDefaults = .standard
+    ) -> KestrelBikeService {
         let phoneStatusSettings = ClusterPhoneStatusSettings(
             signalBarsKey: SettingsKeys.clusterSignalBars,
             networkTypeKey: SettingsKeys.clusterNetworkType,
@@ -16,9 +18,10 @@ extension KestrelBikeService {
         )
         let phoneNetwork = CoreTelephonyNetworkReader()
         return KestrelBikeService(
-            mock: MockBikeService(phoneStatusSettings: phoneStatusSettings, phoneNetwork: phoneNetwork),
+            mock: MockBikeService(defaults: defaults, phoneStatusSettings: phoneStatusSettings, phoneNetwork: phoneNetwork),
             real: BLEBikeService(
-                transport: CoreBluetoothTransport(restorationIdentifier: CoreBluetoothTransport.restorationIdentifier),
+                transport: transport,
+                defaults: defaults,
                 rememberedPeripheralKey: SettingsKeys.realBikePeripheral,
                 openingSequenceSettings: OpeningSequenceSettings(
                     runsAfterConnectingKey: SettingsKeys.runsOpeningSequence,
@@ -63,193 +66,38 @@ extension BikeConnectionManager {
 @main
 struct KestrelApp: App {
     @UIApplicationDelegateAdaptor(KestrelAppDelegate.self) private var appDelegate
-    @State private var bikeService: KestrelBikeService
-    @State private var connectionManager: BikeConnectionManager
-    @State private var lastKnownBike: LastKnownBikeStore
-    @State private var rideRecording: RideRecordingService
-    @State private var parkedLocation: ParkedLocationService
-    @State private var rideDeletion: RideDeletion
-    @State private var packetCapture: PacketCapture
-    @State private var navigationSession: NavigationSession
-    @State private var liveActivity: LiveActivityController
-    @State private var watchSync: WatchSyncService
-    @State private var notifications: NotificationService
-    @State private var garageReminders: GarageReminderService
-    @State private var widgetActions: WidgetActionHandler
-    @State private var recentDestinations = RecentDestinations()
-    @State private var developerMode: DeveloperMode
-    @State private var theme: ThemeStore
-    @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
-    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
+    @State private var session: AppSession
     @Environment(\.scenePhase) private var scenePhase
-    private let modelContainer: ModelContainer
-    private let navigationServices: NavigationServices
 
     init() {
-        do {
-            modelContainer = try .kestrel()
-        } catch {
-            fatalError("Could not open the ride store: \(error)")
-        }
-        let developerMode = DeveloperMode()
-        let bikeService = KestrelBikeService.make(source: developerMode.enforceSource())
-        let locationProvider = CoreLocationProvider()
-        let rideRecording = RideRecordingService(
-            bikeService: bikeService,
-            locationProvider: locationProvider,
-            modelContext: modelContainer.mainContext
+        let session = AppSession(
+            demoMode: DemoMode(),
+            makeReal: {
+                do {
+                    return .real(modelContainer: try .kestrel())
+                } catch {
+                    fatalError("Could not open the ride store: \(error)")
+                }
+            },
+            makeDemo: { try .demo() }
         )
-        let navigationSession = NavigationSession()
-        let liveActivity = LiveActivityController(host: SystemActivityHost())
-        let modelContext = modelContainer.mainContext
-        Self.assignBikeIDs(in: modelContext)
-        liveActivity.bikeName = { Bike.displayName(in: modelContext) }
-        liveActivity.connect(ride: rideRecording, navigation: navigationSession)
-        RideActivityRegistry.shared.handler = liveActivity
-        let watchSync = WatchSyncService(host: SystemWatchSession())
-        let connectionManager = BikeConnectionManager.make(for: bikeService, developerMode: developerMode)
-        developerMode.onSourceRequired = { [weak bikeService, weak connectionManager] source in
-            bikeService?.select(source)
-            connectionManager?.sourceChanged(to: source)
-        }
-        let lastKnownBike = LastKnownBikeStore()
-        _developerMode = State(initialValue: developerMode)
-        _bikeService = State(initialValue: bikeService)
-        _connectionManager = State(initialValue: connectionManager)
-        _lastKnownBike = State(initialValue: lastKnownBike)
-        _rideRecording = State(initialValue: rideRecording)
-        _navigationSession = State(initialValue: navigationSession)
-        _liveActivity = State(initialValue: liveActivity)
-        _watchSync = State(initialValue: watchSync)
-        let rideDeletion = RideDeletion(modelContext: modelContainer.mainContext)
-        _rideDeletion = State(initialValue: rideDeletion)
-        // Made here, before launching finishes, so that the tap that launched the app is delivered.
-        let notifications = NotificationService(
-            host: SystemNotificationHost(),
-            isAppActive: { UIApplication.shared.applicationState == .active }
-        )
-        notifications.connect(ride: rideRecording, deletion: rideDeletion)
-        _notifications = State(initialValue: notifications)
-        let garageReminders = GarageReminderService(
-            notifications: notifications,
-            modelContext: modelContext,
-            odometerKm: { lastKnownBike.value(for: .real)?.odometerKm }
-        )
-        lastKnownBike.onOdometer = { [weak garageReminders] source, km in
-            if source == .real {
-                garageReminders?.odometerChanged(to: km)
-            }
-        }
-        _garageReminders = State(initialValue: garageReminders)
-        _packetCapture = State(initialValue: PacketCapture(
-            source: bikeService,
-            mock: bikeService.mock,
-            isMockActive: { bikeService.source == .mock }
-        ))
-        let parkedLocation = ParkedLocationService(
-            bikeService: bikeService,
-            locationProvider: locationProvider,
-            geocoder: MapKitPlaceGeocoder(),
-            modelContext: modelContainer.mainContext
-        )
-        _parkedLocation = State(initialValue: parkedLocation)
-        navigationServices = .forLaunch(locationProvider: locationProvider)
-        let widgetActions = WidgetActionHandler(
-            rideRecording: rideRecording,
-            places: parkedLocation,
-            modelContext: modelContext,
-            isLocationDenied: { locationProvider.isAuthorizationDenied }
-        )
-        WidgetActionRegistry.shared.handler = widgetActions
-        _widgetActions = State(initialValue: widgetActions)
-        let theme = ThemeStore()
-        _theme = State(initialValue: theme)
-        let widgetSnapshots = WidgetSnapshotService(
-            modelContext: modelContext,
-            rideRecording: rideRecording,
-            bike: { lastKnownBike.value(for: bikeService.source) },
-            theme: { theme.theme }
-        )
-        theme.onChange = { [weak widgetSnapshots] in
-            widgetSnapshots?.themeChanged()
-        }
-        widgetActions.onRecordingChanged = { [weak widgetSnapshots] in
-            widgetSnapshots?.refresh()
-        }
+        _session = State(initialValue: session)
         // Started here rather than from a view, so that a background relaunch by iOS for the bike (which may
         // not connect a scene) still restores the Bluetooth state and runs every consumer.
-        Task {
-            bikeService.start()
-            connectionManager.start()
-            async let recording: Void = rideRecording.run()
-            async let parking: Void = parkedLocation.run()
-            async let activity: Void = liveActivity.run(ride: rideRecording, navigation: navigationSession)
-            async let watch: Void = watchSync.run(ride: rideRecording, navigation: navigationSession, bike: bikeService)
-            async let lastKnown: Void = Self.follow(bikeService, into: lastKnownBike)
-            // Also on a launch in the background: reading the permission fills the pending reminders up again.
-            async let reminders: Void = notifications.refreshAuthorization()
-            async let widgets: Void = widgetSnapshots.run()
-            _ = await (recording, parking, activity, watch, lastKnown, reminders, widgets)
-        }
+        session.start()
     }
 
     var body: some Scene {
         WindowGroup {
-            RootTabView(
-                rideSession: rideRecording,
-                places: parkedLocation,
-                rideDeletion: rideDeletion,
-                packetCapture: packetCapture,
-                navigation: navigationServices,
-                recentDestinations: recentDestinations
-            )
-            .kestrelThemed()
-            .environment(theme)
-            .environment(navigationSession)
-            .environment(liveActivity)
-            .environment(watchSync)
-            .environment(notifications)
-            .environment(garageReminders)
-            .environment(widgetActions)
-            .environment(lastKnownBike)
-            .environment(bikeService)
-            .environment(connectionManager)
-            .environment(developerMode)
-            .preferredColorScheme(appearance.colorScheme)
-                .onChange(of: bikeSource) { _, stored in
-                    // A stored demo choice outside Developer mode is put back to the real bike at once.
-                    let source = BikeSourceRule.effective(stored: stored, isDeveloperModeOn: developerMode.isOn)
-                    if source != stored {
-                        developerMode.enforceSource()
-                    }
-                    bikeService.select(source)
-                    connectionManager.sourceChanged(to: source)
-                }
+            ServicesRoot(services: session.services)
+                .defaultAppStorage(session.services.defaults)
+                .modelContainer(session.services.modelContainer)
+                .environment(session.demoMode)
+                // Nothing on screen carries over between the rider's own data and demo mode.
+                .id(ObjectIdentifier(session.services))
                 .onChange(of: scenePhase) { _, phase in
-                    bikeService.real.logLifecycle(Self.lifecycleNote(for: phase))
-                    connectionManager.appActivityChanged(Self.activity(for: phase))
-                    if phase == .active {
-                        liveActivity.appBecameActive()
-                        // A Bike record from before 0.26.0 can arrive from iCloud at any time.
-                        Self.assignBikeIDs(in: modelContainer.mainContext)
-                        Task {
-                            await notifications.refreshAuthorization()
-                            garageReminders.refresh()
-                        }
-                    }
-                    if phase == .background {
-                        lastKnownBike.save()
-                    }
+                    session.scenePhaseChanged(to: phase)
                 }
-        }
-        .modelContainer(modelContainer)
-    }
-
-    private static func assignBikeIDs(in context: ModelContext) {
-        do {
-            try Bike.assignIDs(in: context)
-        } catch {
-            Logger(subsystem: Bundle.main.bundleIdentifier ?? "Kestrel", category: "Bike").error("Could not give the bike its id")
         }
     }
 
@@ -270,10 +118,40 @@ struct KestrelApp: App {
         @unknown default: .inactive
         }
     }
+}
 
-    private static func follow(_ bikeService: KestrelBikeService, into lastKnownBike: LastKnownBikeStore) async {
-        for await status in bikeService.statusUpdates() {
-            lastKnownBike.record(status, from: bikeService.source)
+// The app's screens on one set of services. Settings are read below defaultAppStorage, so demo mode has its own.
+private struct ServicesRoot: View {
+    let services: AppServices
+
+    @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
+    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
+
+    var body: some View {
+        RootTabView(
+            rideSession: services.rideRecording,
+            places: services.parkedLocation,
+            rideDeletion: services.rideDeletion,
+            packetCapture: services.packetCapture,
+            navigation: services.navigationServices,
+            recentDestinations: services.recentDestinations
+        )
+        .kestrelThemed()
+        .environment(services.theme)
+        .environment(services.navigationSession)
+        .environment(services.outside?.liveActivity)
+        .environment(services.outside?.watchSync)
+        .environment(services.outside?.notifications)
+        .environment(services.outside?.garageReminders)
+        .environment(services.outside?.widgetActions)
+        .environment(services.lastKnownBike)
+        .environment(services.bikeService)
+        .environment(services.outside?.connectionManager)
+        .environment(services.outside?.developerMode)
+        .environment(\.isDemoMode, services.isDemo)
+        .preferredColorScheme(appearance.colorScheme)
+        .onChange(of: bikeSource) { _, stored in
+            services.storedBikeSourceChanged(to: stored)
         }
     }
 }

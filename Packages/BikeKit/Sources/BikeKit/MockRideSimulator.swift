@@ -1,6 +1,14 @@
 import BikeProtocol
 import Foundation
 
+// How the mock bike behaves. Developer mode uses automatic: it connects, rides, drops out and switches off on
+// its own, to exercise every state. Demo mode uses onRequest: it connects once, stays connected with readable
+// fuel, and rides only while asked to.
+public enum MockBikeBehaviour: Hashable, Sendable {
+    case automatic
+    case onRequest(odometerKm: Double, fuelLitres: Double)
+}
+
 struct MockRideSimulator {
     static let gearCount = 5
     static let redlineRPM = 10_000
@@ -87,8 +95,11 @@ struct MockRideSimulator {
     private var topSpeedKmh: Int
     private var speedMissingRemaining = 0.0
     private var warningCode = 0
+    private let ridesOnRequest: Bool
+    private var isRideRequested = false
 
-    init(seed: UInt64) {
+    init(seed: UInt64, behaviour: MockBikeBehaviour = .automatic) {
+        ridesOnRequest = behaviour != .automatic
         rng = SeededGenerator(seed: seed)
         style = .random(using: &rng)
         clusterRNG = SeededGenerator(seed: seed ^ 0x4E31_3132_4D4F_434B)
@@ -99,6 +110,11 @@ struct MockRideSimulator {
         topSpeedKmh = Int.random(in: Self.topSpeedStartRangeKmh, using: &clusterRNG)
         fuelLitres = 0
         fuelLitres = startingFuelLitres()
+        if case .onRequest(let odometerKm, let fuelLitres) = behaviour {
+            self.odometerKm = odometerKm
+            self.fuelLitres = min(max(fuelLitres, 0), Self.tankLitres)
+            ridingMode = .urban
+        }
         restart()
     }
 
@@ -106,9 +122,28 @@ struct MockRideSimulator {
         speed = 0
         gear = 0
         rpm = 0
-        phase = .ignitionOff(remaining: random(2...4))
+        phase = .ignitionOff(remaining: ridesOnRequest ? 0 : random(2...4))
         status = .disconnected
         pipeline.reset()
+    }
+
+    // On request only. Asking before the bike is connected starts the ride once it is. Ending it puts the bike
+    // at a standstill at once, with its engine running.
+    mutating func setRideRequested(_ isRequested: Bool) {
+        guard ridesOnRequest, isRequested != isRideRequested else { return }
+        isRideRequested = isRequested
+        switch phase {
+        case .ignitionOff, .connecting, .ignitionOn, .engineOff:
+            break
+        default:
+            if isRequested {
+                pullAway()
+            } else {
+                speed = 0
+                gear = 0
+                phase = .idlingBeforeRide(remaining: 0)
+            }
+        }
     }
 
     mutating func advance(by seconds: Double, at date: Date) {
@@ -117,7 +152,9 @@ struct MockRideSimulator {
             if remaining > seconds {
                 phase = .ignitionOff(remaining: remaining - seconds)
             } else {
-                phase = .connecting(remaining: random(1.5...3), succeeds: chance(0.85))
+                phase = ridesOnRequest
+                    ? .connecting(remaining: 1, succeeds: true)
+                    : .connecting(remaining: random(1.5...3), succeeds: chance(0.85))
                 pipeline.reset()
             }
 
@@ -137,13 +174,13 @@ struct MockRideSimulator {
             if remaining > seconds {
                 phase = .ignitionOn(remaining: remaining - seconds)
             } else {
-                phase = .idlingBeforeRide(remaining: random(3...6))
+                phase = .idlingBeforeRide(remaining: ridesOnRequest ? 0 : random(3...6))
             }
 
         case .idlingBeforeRide(let remaining):
             if remaining > seconds {
                 phase = .idlingBeforeRide(remaining: remaining - seconds)
-            } else {
+            } else if !ridesOnRequest || isRideRequested {
                 pullAway()
             }
 
@@ -166,7 +203,7 @@ struct MockRideSimulator {
             speed += ((target - speed) * 0.3 + random(-4...4)) * seconds
             if remaining > seconds {
                 phase = .cruising(target: target, remaining: remaining - seconds)
-            } else if style.dropoutSegment == segmentsRemaining {
+            } else if !ridesOnRequest, style.dropoutSegment == segmentsRemaining {
                 speed = 0
                 gear = 0
                 phase = .ignitionOff(remaining: random(1.5...3))
@@ -179,7 +216,7 @@ struct MockRideSimulator {
             if speed <= 0 {
                 speed = 0
                 segmentsRemaining -= 1
-                if segmentsRemaining > 0 {
+                if segmentsRemaining > 0 || ridesOnRequest {
                     gear = chance(0.5) ? 0 : 1
                     phase = .stopped(remaining: random(3...8))
                 } else {
@@ -292,6 +329,7 @@ struct MockRideSimulator {
         rideMovingSeconds = 0
         speedMissingRemaining = 0
         warningCode = Self.warningCodes.0
+        guard !ridesOnRequest else { return }
         if clusterChance(0.25) {
             fuelLitres = max(fuelLitres, Double.random(in: 6...Self.tankLitres, using: &clusterRNG))
         }
@@ -308,6 +346,10 @@ struct MockRideSimulator {
 
     private mutating func updateCluster(over seconds: Double) {
         let distance = speed * seconds / 3600
+        // The automatic mock sends its odometer once per connection. This one stays connected, so it sends each change.
+        if ridesOnRequest, Int((odometerKm + distance) * 10) != Int(odometerKm * 10) {
+            pipeline.repeatSnapshot()
+        }
         odometerKm += distance
         if speed >= 1 {
             rideDistanceKm += distance
@@ -320,7 +362,7 @@ struct MockRideSimulator {
         }
 
         speedMissingRemaining = max(speedMissingRemaining - seconds, 0)
-        if isCruising, speedMissingRemaining == 0, clusterChance(0.02 * seconds) {
+        if !ridesOnRequest, isCruising, speedMissingRemaining == 0, clusterChance(0.02 * seconds) {
             speedMissingRemaining = Double.random(in: 0.5...1.5, using: &clusterRNG)
         }
 

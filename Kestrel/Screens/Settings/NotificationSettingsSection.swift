@@ -9,8 +9,19 @@ struct NotificationSettingsSection: View {
     @Environment(NotificationService.self) private var notifications: NotificationService?
     @Environment(GarageReminderService.self) private var garageReminders: GarageReminderService?
     @Environment(\.openURL) private var openURL
+    @Environment(\.isDemoMode) private var isDemoMode
 
     var body: some View {
+        if isDemoMode {
+            SettingsGroup("Notifications") {
+                DemoUnavailableRow(title: "Reminders")
+            }
+        } else {
+            switches
+        }
+    }
+
+    private var switches: some View {
         SettingsGroup("Notifications") {
             SettingsToggle("Ride recorded", isOn: $notifiesRideRecorded)
                 .onChange(of: notifiesRideRecorded) { _, isOn in allowIfNeeded(isOn) }

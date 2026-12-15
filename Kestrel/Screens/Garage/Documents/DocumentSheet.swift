@@ -131,6 +131,8 @@ struct DocumentSheet: View {
     let document: BikeDocument?
     let isDemo: Bool
 
+    @Environment(\.isDemoMode) private var isDemoMode
+
     @State private var kind: DocumentKind
     @State private var customName: String
     @State private var expiryDate: Date?
@@ -201,7 +203,11 @@ struct DocumentSheet: View {
                 DocumentNotesRow(text: $notes)
             }
             SettingsGroup("Reminders") {
-                SettingsToggle("Remind me", isOn: $remindersEnabled)
+                if isDemoMode {
+                    DemoUnavailableRow(title: "Remind me")
+                } else {
+                    SettingsToggle("Remind me", isOn: $remindersEnabled)
+                }
                 GarageLine("At 9:00, 30 days, 7 days and 1 day before, and on the day it expires.")
                     .padding(.vertical, 6)
                 if remindersEnabled {
@@ -244,7 +250,7 @@ struct DocumentSheet: View {
         target.provider = provider.trimmedOrNil
         target.cost = FuelEntry.positive(cost)
         target.notes = notes.trimmedOrNil
-        target.remindersEnabled = remindersEnabled
+        target.remindersEnabled = remindersEnabled && !isDemoMode
         if document == nil {
             modelContext.insert(target)
         }

@@ -20,17 +20,28 @@ enum GarageDestination: Hashable {
     }
 }
 
-// Shows the rider's own records, or demo ones while Kestrel runs on demo data, which only Developer mode offers.
+// Shows the rider's own records, or demo ones while Kestrel runs on demo data. Demo mode's whole store is sample
+// data already; Developer mode's mock bike brings a store of its own here.
 // The demo store is in memory, so nothing fake is ever saved with the rider's data.
 struct DemoDataScope<Content: View>: View {
     @ViewBuilder let content: (_ isDemo: Bool) -> Content
 
     @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
+    @Environment(\.isDemoMode) private var isDemoMode
     @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
     @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
     @Environment(DeveloperMode.self) private var developerMode: DeveloperMode?
 
     var body: some View {
+        if isDemoMode {
+            content(true)
+        } else {
+            riderOrMock
+        }
+    }
+
+    @ViewBuilder
+    private var riderOrMock: some View {
         switch BikeSourceRule.effective(stored: bikeSource, isDeveloperModeOn: developerMode?.isOn ?? false) {
         case .real:
             content(false)

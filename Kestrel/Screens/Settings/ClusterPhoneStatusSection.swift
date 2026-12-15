@@ -11,8 +11,19 @@ struct ClusterPhoneStatusSection: View {
     @AppStorage(SettingsKeys.clusterFiveGPolicy) private var fiveGPolicy = FiveGNetworkPolicy.standard
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
     @Environment(DeveloperMode.self) private var developerMode: DeveloperMode?
+    @Environment(\.isDemoMode) private var isDemoMode
 
     var body: some View {
+        if isDemoMode {
+            SettingsGroup("Cluster phone status") {
+                DemoUnavailableRow(title: "Phone status")
+            }
+        } else {
+            pickers
+        }
+    }
+
+    private var pickers: some View {
         SettingsGroup("Cluster phone status") {
             pickerRow("Signal bars", selection: $signalBars, options: ClusterSignalBarsSetting.allCases, label: Self.signalTitle)
             note("iOS does not tell apps the signal strength, so Kestrel shows a fixed value on the cluster.")

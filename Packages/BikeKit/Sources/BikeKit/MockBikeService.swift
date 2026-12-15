@@ -23,13 +23,14 @@ public final class MockBikeService: BikeTrafficLogging {
 
     public init(
         seed: UInt64 = .random(in: .min ... .max),
+        behaviour: MockBikeBehaviour = .automatic,
         tickInterval: Duration = .milliseconds(250),
         clock: BikeClock = .system,
         defaults: UserDefaults = .standard,
         phoneStatusSettings: ClusterPhoneStatusSettings = .standard,
         phoneNetwork: (any PhoneNetworkReading)? = nil
     ) {
-        simulator = MockRideSimulator(seed: seed)
+        simulator = MockRideSimulator(seed: seed, behaviour: behaviour)
         status = simulator.status
         self.tickInterval = tickInterval
         self.clock = clock
@@ -78,6 +79,11 @@ public final class MockBikeService: BikeTrafficLogging {
         if !isOverridden {
             publish(simulator.status)
         }
+    }
+
+    // Only with the onRequest behaviour; the automatic mock rides on its own.
+    public func setRiding(_ isRiding: Bool) {
+        simulator.setRideRequested(isRiding)
     }
 
     public func override(_ status: BikeStatus) {
