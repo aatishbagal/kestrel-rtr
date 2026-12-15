@@ -4,28 +4,38 @@ import SwiftUI
 import WidgetKit
 
 enum WidgetStyle: String, AppEnum {
+    case matchApp
     case redGlow
     case slate
 
     static let typeDisplayRepresentation: TypeDisplayRepresentation = "Style"
     static let caseDisplayRepresentations: [WidgetStyle: DisplayRepresentation] = [
+        .matchApp: "Match app",
         .redGlow: "Red glow",
         .slate: "Slate"
     ]
+
+    var choice: WidgetStyleChoice {
+        switch self {
+        case .matchApp: .matchApp
+        case .redGlow: .redGlow
+        case .slate: .slate
+        }
+    }
 }
 
 struct HomeWidgetConfiguration: WidgetConfigurationIntent {
     static let title: LocalizedStringResource = "Kestrel"
     static let description = IntentDescription("Where your bike is parked, its fuel and a sortie button.")
 
-    @Parameter(title: "Style", default: .redGlow)
+    @Parameter(title: "Style", default: .matchApp)
     var style: WidgetStyle
 }
 
 struct HomeWidgetEntry: TimelineEntry {
     let date: Date
     let content: WidgetContent
-    var style = WidgetStyle.redGlow
+    var look = WidgetLook.redGlow
     var map: UIImage?
 }
 
@@ -35,7 +45,7 @@ struct HomeWidgetProvider: AppIntentTimelineProvider {
     var store = WidgetSnapshotStore.shared
 
     func placeholder(in context: Context) -> HomeWidgetEntry {
-        HomeWidgetEntry(date: .now, content: WidgetContent(nil))
+        HomeWidgetEntry(date: .now, content: WidgetContent(nil), look: WidgetStyleChoice.matchApp.look(in: SharedTheme.load()))
     }
 
     func snapshot(for configuration: HomeWidgetConfiguration, in context: Context) async -> HomeWidgetEntry {
@@ -61,7 +71,8 @@ struct HomeWidgetProvider: AppIntentTimelineProvider {
         if context.family == .systemLarge, content.canWalkToBike, let parked = snapshot?.parked {
             map = await ParkedMap(cache: store.map).image(of: parked, widgetWidth: context.displaySize.width, scale: context.environmentVariants.displayScale?.max() ?? 3)
         }
-        return HomeWidgetEntry(date: now, content: content, style: configuration.style, map: map)
+        let look = configuration.style.choice.look(in: snapshot?.theme ?? SharedTheme.load())
+        return HomeWidgetEntry(date: now, content: content, look: look, map: map)
     }
 }
 

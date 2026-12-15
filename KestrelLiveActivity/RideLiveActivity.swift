@@ -7,6 +7,7 @@ struct RideLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: RideActivityAttributes.self) { context in
             LockScreenView(attributes: context.attributes, state: context.state)
+                .environment(\.themeGlow, ThemeGlow(theme: SharedTheme.load()))
                 .activityBackgroundTint(context.state.pendingEnd == nil ? Color.box : Color.bone)
                 .activitySystemActionForegroundColor(context.state.pendingEnd == nil ? Color.bone : Color.ink)
                 .widgetURL(context.state.summary?.rideID.map(RideActivityLink.ride))

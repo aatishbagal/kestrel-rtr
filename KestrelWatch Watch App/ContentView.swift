@@ -1,3 +1,4 @@
+import RideActivity
 import SwiftUI
 import WatchLink
 
@@ -31,6 +32,7 @@ struct ContentView: View {
         }
         .containerBackground(Color.background, for: .tabView)
         .background(Color.background)
+        .environment(\.themeGlow, ThemeGlow(theme: model.state.theme))
         .onChange(of: model.state.mode.isRideActive) { _, isActive in
             if isActive {
                 page = .navigation

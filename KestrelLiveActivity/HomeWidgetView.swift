@@ -10,7 +10,7 @@ struct HomeWidgetView: View {
     @Environment(\.widgetRenderingMode) private var renderingMode
 
     private var palette: WidgetPalette {
-        WidgetPalette(style: entry.style, isFullColor: renderingMode == .fullColor)
+        WidgetPalette(look: entry.look, isFullColor: renderingMode == .fullColor)
     }
 
     var body: some View {
@@ -24,45 +24,45 @@ struct HomeWidgetView: View {
         .foregroundStyle(Color.bone)
         .environment(\.widgetPalette, palette)
         .containerBackground(for: .widget) {
-            HomeWidgetBackground(style: entry.style, glow: family == .systemMedium ? .bottomLeading : .bottom)
+            HomeWidgetBackground(look: entry.look, glow: family == .systemMedium ? .bottomLeading : .bottom)
         }
     }
 }
 
-// The colours that differ between the two styles. Outside full colour the system keeps only a colour's opacity, so
-// solid fills would become solid blocks; the translucent ones are used there for both styles.
+// The colours that differ between the two looks. Outside full colour the system keeps only a colour's opacity, so
+// solid fills would become solid blocks; the translucent ones are used there for both looks.
 struct WidgetPalette {
-    let style: WidgetStyle
+    let look: WidgetLook
     let isFullColor: Bool
 
     var chip: Color {
-        isFullColor && style == .redGlow ? .boxRaised : .chipOnSlate
+        isFullColor && look == .redGlow ? .boxRaised : .chipOnSlate
     }
 
     var secondary: Color {
-        style == .slate ? .boneSecondaryOnSlate : .boneSecondary
+        look == .slate ? .boneSecondaryOnSlate : .boneSecondary
     }
 }
 
 extension EnvironmentValues {
-    @Entry var widgetPalette = WidgetPalette(style: .redGlow, isFullColor: true)
+    @Entry var widgetPalette = WidgetPalette(look: .redGlow, isFullColor: true)
 }
 
 private struct HomeWidgetBackground: View {
     static let glowOpacity = 0.32
     static let glowRadius: CGFloat = 240
 
-    let style: WidgetStyle
+    let look: WidgetLook
     let glow: UnitPoint
 
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     var body: some View {
-        switch style {
+        switch look {
         case .redGlow:
             Color.box.overlay {
                 RadialGradient(
-                    colors: [Color.kestrelRed.opacity(reduceTransparency ? Self.glowOpacity / 2 : Self.glowOpacity), .clear],
+                    colors: [Color.kestrelGlow(.red).opacity(reduceTransparency ? Self.glowOpacity / 2 : Self.glowOpacity), .clear],
                     center: glow,
                     startRadius: 0,
                     endRadius: Self.glowRadius

@@ -80,10 +80,14 @@ final class WatchSyncService {
         defaults.object(forKey: SettingsKeys.watchHapticCues) as? Bool ?? true
     }
 
+    private var theme: Theme {
+        ThemeStore.stored(in: defaults)
+    }
+
     // MARK: State
 
     func state(for inputs: Inputs) -> WatchState {
-        guard sendsRides else { return WatchState(mode: .idle, cuesEnabled: cuesEnabled) }
+        guard sendsRides else { return WatchState(mode: .idle, cuesEnabled: cuesEnabled, theme: theme) }
         let isConnected = inputs.bike.connection == .connected
         let telemetry = isConnected ? inputs.bike.telemetry : nil
         let mode: WatchState.Mode
@@ -103,7 +107,8 @@ final class WatchSyncService {
             rpm: isActive ? telemetry?.rpm : nil,
             rideStart: isActive ? inputs.rideStart ?? inputs.navigationStart : (mode == .ended ? current.rideStart : nil),
             navigation: mode == .navigating ? inputs.navigation : nil,
-            cuesEnabled: cuesEnabled
+            cuesEnabled: cuesEnabled,
+            theme: theme
         )
     }
 

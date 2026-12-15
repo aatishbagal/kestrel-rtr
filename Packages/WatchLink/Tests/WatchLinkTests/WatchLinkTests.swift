@@ -312,6 +312,18 @@ struct WatchRuleTests {
         #expect(!WatchCuePolicy.shouldPlay(cue, state: off, isWorkoutRunning: true, at: now))
     }
 
+    @Test func aThemeFromAnOlderOrNewerPhoneReadsAsRed() throws {
+        func decoded(_ theme: String) throws -> WatchState {
+            try JSONDecoder().decode(WatchState.self, from: Data(#"{"version":1,"mode":"idle"\#(theme)}"#.utf8))
+        }
+        #expect(try decoded("").theme == .red)
+        #expect(try decoded(#","theme":"slate""#).theme == .slate)
+        #expect(try decoded(#","theme":"addedLater""#).theme == .red)
+        var slate = riding
+        slate.theme = .slate
+        #expect(slate.differsInContext(from: riding))
+    }
+
     @Test func staleCuesNeverPlay() {
         let cue = WatchCueMessage(cue: .turnNow(.right), sentAt: now)
         let test = WatchCueMessage(cue: .turnNow(.right), sentAt: now, isTest: true)

@@ -17,9 +17,9 @@ private enum PreviewData {
     static let long = WidgetSnapshot(parked: longName, fuelBars: 8, odometerKm: 123_456, week: .init(start: week.start, distance: 1_248_200, rideCount: 24))
     static let all: [WidgetSnapshot?] = [parked, oneBar, noFuel, sortie, ride, noSpot, nil, long]
 
-    static func home(_ style: WidgetStyle) -> [HomeWidgetEntry] {
+    static func home(_ style: WidgetStyleChoice, theme: Theme = .red) -> [HomeWidgetEntry] {
         all.enumerated().map { index, snapshot in
-            HomeWidgetEntry(date: .now.addingTimeInterval(Double(index)), content: WidgetContent(snapshot), style: style)
+            HomeWidgetEntry(date: .now.addingTimeInterval(Double(index)), content: WidgetContent(snapshot), look: style.look(in: theme))
         }
     }
 
@@ -28,12 +28,14 @@ private enum PreviewData {
     }
 }
 
-#Preview("2x2 Red glow", as: .systemSmall) { HomeWidget() } timeline: { for entry in PreviewData.home(.redGlow) { entry } }
-#Preview("2x2 Slate", as: .systemSmall) { HomeWidget() } timeline: { for entry in PreviewData.home(.slate) { entry } }
-#Preview("2x4 Red glow", as: .systemMedium) { HomeWidget() } timeline: { for entry in PreviewData.home(.redGlow) { entry } }
-#Preview("2x4 Slate", as: .systemMedium) { HomeWidget() } timeline: { for entry in PreviewData.home(.slate) { entry } }
-#Preview("4x4 Red glow", as: .systemLarge) { HomeWidget() } timeline: { for entry in PreviewData.home(.redGlow) { entry } }
-#Preview("4x4 Slate", as: .systemLarge) { HomeWidget() } timeline: { for entry in PreviewData.home(.slate) { entry } }
+#Preview("2x2 Match app, Red", as: .systemSmall) { HomeWidget() } timeline: { for entry in PreviewData.home(.matchApp) { entry } }
+#Preview("2x2 Match app, Slate", as: .systemSmall) { HomeWidget() } timeline: { for entry in PreviewData.home(.matchApp, theme: .slate) { entry } }
+#Preview("2x2 Red glow, Slate theme", as: .systemSmall) { HomeWidget() } timeline: { for entry in PreviewData.home(.redGlow, theme: .slate) { entry } }
+#Preview("2x2 Slate, Red theme", as: .systemSmall) { HomeWidget() } timeline: { for entry in PreviewData.home(.slate) { entry } }
+#Preview("2x4 Match app, Red", as: .systemMedium) { HomeWidget() } timeline: { for entry in PreviewData.home(.matchApp) { entry } }
+#Preview("2x4 Match app, Slate", as: .systemMedium) { HomeWidget() } timeline: { for entry in PreviewData.home(.matchApp, theme: .slate) { entry } }
+#Preview("4x4 Match app, Red", as: .systemLarge) { HomeWidget() } timeline: { for entry in PreviewData.home(.matchApp) { entry } }
+#Preview("4x4 Match app, Slate", as: .systemLarge) { HomeWidget() } timeline: { for entry in PreviewData.home(.matchApp, theme: .slate) { entry } }
 #Preview("Lock, Parked", as: .accessoryRectangular) { ParkedLockWidget() } timeline: { for entry in PreviewData.lock { entry } }
 #Preview("Lock, Sortie", as: .accessoryCircular) { SortieLockWidget() } timeline: { for entry in PreviewData.lock { entry } }
 #Preview("Lock, Directions", as: .accessoryCircular) { DirectionsLockWidget() } timeline: { for entry in PreviewData.lock { entry } }

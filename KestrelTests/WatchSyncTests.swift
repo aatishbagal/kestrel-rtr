@@ -126,6 +126,16 @@ struct WatchSyncServiceTests {
         #expect(host.contexts.map(\.mode) == [.riding, .ended])
     }
 
+    @Test func theThemeReachesTheWatchWithAndWithoutRides() {
+        service.update(riding(), at: start)
+        #expect(service.current.theme == .red)
+        defaults.set(Theme.slate.rawValue, forKey: SettingsKeys.colorTheme)
+        service.update(riding(), at: start.addingTimeInterval(1))
+        #expect(host.contexts.map(\.theme) == [.red, .slate])
+        defaults.set(false, forKey: SettingsKeys.watchSendsRides)
+        #expect(service.state(for: riding()).theme == .slate)
+    }
+
     @Test func gearIsUnknownOrNeutral() {
         #expect(service.state(for: riding(telemetry(gear: nil))).gear == nil)
         #expect(service.state(for: riding(telemetry(gear: .neutral))).gear == WatchState.neutralGear)

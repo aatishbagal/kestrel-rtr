@@ -115,6 +115,7 @@ public struct WatchState: Codable, Hashable, Sendable {
     public var rideStart: Date?
     public var navigation: Navigation?
     public var cuesEnabled: Bool
+    public var theme: Theme
 
     public init(
         version: Int = WatchState.currentVersion,
@@ -127,7 +128,8 @@ public struct WatchState: Codable, Hashable, Sendable {
         rpm: Int? = nil,
         rideStart: Date? = nil,
         navigation: Navigation? = nil,
-        cuesEnabled: Bool = true
+        cuesEnabled: Bool = true,
+        theme: Theme = .red
     ) {
         self.version = version
         self.sequence = sequence
@@ -140,12 +142,13 @@ public struct WatchState: Codable, Hashable, Sendable {
         self.rideStart = rideStart
         self.navigation = navigation
         self.cuesEnabled = cuesEnabled
+        self.theme = theme
     }
 
     public static let idle = WatchState(mode: .idle)
 
     private enum CodingKeys: String, CodingKey {
-        case version, sequence, sentAt, mode, bike, speedKmh, gear, rpm, rideStart, navigation, cuesEnabled
+        case version, sequence, sentAt, mode, bike, speedKmh, gear, rpm, rideStart, navigation, cuesEnabled, theme
     }
 
     public init(from decoder: any Decoder) throws {
@@ -161,6 +164,7 @@ public struct WatchState: Codable, Hashable, Sendable {
         rideStart = try container.decodeIfPresent(Date.self, forKey: .rideStart)
         navigation = try? container.decodeIfPresent(Navigation.self, forKey: .navigation)
         cuesEnabled = try container.decodeIfPresent(Bool.self, forKey: .cuesEnabled) ?? true
+        theme = try container.decodeIfPresent(Theme.self, forKey: .theme) ?? .red
     }
 
     // Whether moving from this state to the next one changes what the Watch must keep if it misses live messages.
@@ -169,6 +173,7 @@ public struct WatchState: Codable, Hashable, Sendable {
             || bike != other.bike
             || rideStart != other.rideStart
             || cuesEnabled != other.cuesEnabled
+            || theme != other.theme
             || navigation?.maneuverID != other.navigation?.maneuverID
             || navigation?.status != other.navigation?.status
             || navigation?.arrow != other.navigation?.arrow
