@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kestrel mark, one colour</title>
+<meta name="claude:search" content="Design sheet for the one-colour Kestrel mark: the five wing shapes of the app icon drawn flat, shown on a dark box, on a light Start sortie button, in a lock screen fuel ring and on a control, with its minimum size. A shared design element for widgets and controls.">
+<style>
+/*
+VOICE: a plain brand sheet: the mark, where it goes, how small it may be.
+IDEA: a specimen card, like a logo sheet in a style guide.
+PICTURE: the mark large on Box, then each place it is used at true size.
+COLOUR and TYPE: Kestrel tokens; system font stands in for Panchang.
+LAYOUT: header, large specimen, row of uses, sizes row, rules.
+*/
+:root{color-scheme:dark;--bg:#000;--box:#1C1C1E;--raised:#2C2C2E;--bone:#DAD8D4;--bone2:rgba(218,216,212,.6);--bone3:rgba(218,216,212,.35);--ink:#000}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--bone);font:16px/1.55 -apple-system,"SF Pro Text",system-ui,sans-serif;overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.wrap{max-width:1100px;margin:0 auto;padding:28px max(4vw,16px) 56px}
+h1{font:600 28px/1.1 "SF Pro Display",-apple-system,system-ui,sans-serif;font-stretch:expanded;text-transform:uppercase;letter-spacing:.02em;margin:0 0 6px}
+h2{font:600 16px/1.2 "SF Pro Display",-apple-system,system-ui,sans-serif;font-stretch:expanded;text-transform:uppercase;letter-spacing:.03em;margin:34px 0 12px}
+.meta{color:var(--bone2);margin:0;max-width:70ch}
+.pill{display:inline-block;background:var(--raised);border-radius:999px;padding:2px 10px;font-size:13px;margin-right:6px;color:var(--bone)}
+.hero{margin-top:22px;background:var(--box);border-radius:28px;padding:48px 24px;display:flex;justify-content:center;color:var(--bone)}
+.uses{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.use{background:var(--box);border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:14px}
+.use .stage{height:120px;display:flex;align-items:center;justify-content:center;border-radius:16px;background:#111113}
+.use b{font-size:15px}
+.use>span{font-size:13px;color:var(--bone2)}
+.btn{height:36px;border-radius:999px;background:var(--bone);color:var(--ink);display:inline-flex;gap:6px;align-items:center;padding:0 16px;font-weight:600;font-size:14px}
+.ring{position:relative;width:72px;height:72px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;color:#fff}
+.ctl{width:72px;height:72px;border-radius:22px;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;color:#fff}
+.sizes{display:flex;flex-wrap:wrap;gap:22px;align-items:flex-end;background:var(--box);border-radius:22px;padding:20px}
+.sizes div{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;color:var(--bone2)}
+ul{margin:0;padding-left:20px;color:var(--bone2)}li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Kestrel mark, one colour</h1>
+  <p class="meta"><span class="pill">Draft v1</span>docs/design/shared/kestrel-mark/ · the five wing shapes of the app icon (Kestrel/AppIcon.icon/Assets/kestrel-symbol-balanced.svg), unchanged, in one flat colour</p>
+  <div class="hero" id="hero"></div>
+
+  <h2>Where it is used</h2>
+  <div class="uses" id="uses"></div>
+
+  <h2>Sizes</h2>
+  <div class="sizes" id="sizes"></div>
+  <p class="meta" style="margin-top:10px">Minimum 14 pt wide; below that the inner wings merge.</p>
+
+  <h2>Rules</h2>
+  <ul>
+    <li>One colour: Bone on dark, Ink on light boxes, or whatever the system applies (tinted, clear, lock screen, Control Center). Never red.</li>
+    <li>Never redraw, stretch, rotate or outline the shapes.</li>
+    <li>Always paired with a text or accessibility label; never a status indicator; never animated.</li>
+  </ul>
+</div>
+<script>
+{
+const mark = (w, colour = 'currentColor') => `<svg width="${w}" height="${(w * 424 / 564).toFixed(1)}" viewBox="230 300 564 424" fill="${colour}" aria-hidden="true"><polygon points="400,401.9 500,459.6 500,563.6 400,505.9"/><polygon points="238,308.4 388,395 388,571 284,510.9"/><polygon points="624,401.9 524,459.6 524,563.6 624,505.9"/><polygon points="786,308.4 636,395 636,571 740,510.9"/><polygon points="512,597.6 538,620.6 512,715.6 486,620.6"/></svg>`;
+document.getElementById('hero').innerHTML = mark(300);
+const r = 32, c = 2 * Math.PI * r;
+const ring = `<svg width="72" height="72" style="position:absolute;inset:0" aria-hidden="true"><circle cx="36" cy="36" r="${r}" fill="none" stroke="rgba(255,255,255,.22)" stroke-width="5"/><circle cx="36" cy="36" r="${r}" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-dasharray="${c * 0.75} ${c}" transform="rotate(-90 36 36)"/></svg>`;
+document.getElementById('uses').innerHTML = [
+  ['Home screen widget', 'Start sortie button, Ink on Bone, 20 pt', `<div class="btn">${mark(20)}Start sortie</div>`],
+  ['Lock screen widget', 'Sortie circle inside the fuel ring, 30 pt', `<div class="ring">${ring}${mark(30)}</div>`],
+  ['Control', 'Sortie control when off, 26 pt', `<div class="ctl">${mark(26)}</div>`],
+  ['On a dark box', 'Bone on Box, any size from 14 pt', `<div style="color:var(--bone)">${mark(64)}</div>`],
+].map(([b, s, x]) => `<div class="use"><div class="stage">${x}</div><b>${b}</b><span>${s}</span></div>`).join('');
+document.getElementById('sizes').innerHTML = [14, 18, 20, 26, 30, 48].map((w) => `<div><span style="color:var(--bone)">${mark(w)}</span><span>${w} pt</span></div>`).join('');
+}
+</script>
+</body>
+</html>

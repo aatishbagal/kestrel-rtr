@@ -32,6 +32,11 @@ Define each as a colour asset in `Assets.xcassets` and use it by name. Never har
 | `Bone` | `#DAD8D4` | All text, icons, chart lines, map route, app tint (`AccentColor`), light boxes |
 | `BoneSecondary` | `Bone` at 60% opacity | Secondary text, units, captions |
 | `BoneTertiary` | `Bone` at 35% opacity | Chevrons, disabled text, placeholder |
+| `SlateTop` | `#3A3F4D` | Slate widget style only: the background's lightest stop |
+| `SlateMid` | `#1A1C22` | Slate widget style only: the stop at 60% |
+| `SlateBottom` | `#0D0D10` | Slate widget style only: the darkest stop |
+| `ChipOnSlate` | `Bone` at 9% opacity | Slate widget style only: chips, the Directions button and unlit fuel segments |
+| `BoneSecondaryOnSlate` | `Bone` at 72% opacity | Slate widget style only: secondary text, because 60% fails 4.5 : 1 over `SlateTop` |
 | `Ink` | `#000000` | Text and icons on Bone (light) boxes |
 | `InkSecondary` | `#3C3C43` at 75% opacity | Secondary text on Bone boxes |
 | `KestrelRed` | `#D02830` | **Glow only** (see 2.2) |
@@ -220,6 +225,7 @@ Numbers use Panchang even inside SF Pro sentences only when they are the headlin
 - No custom-drawn icons, no icon fonts, no image assets for icons, no emoji.
 - Rendering mode: `.monochrome` or `.hierarchical`, tinted Bone (Ink on light boxes).
 - Match the symbol weight to the adjacent text weight (`.fontWeight` flows through automatically when icons sit in text).
+- **One exception, the Kestrel mark as a symbol** (`KestrelMarkSymbol`): a custom SF Symbol named `kestrel.mark`, made from the app icon's five wing shapes in one colour, without the red gradient. Only the widgets and controls use it, as the Sortie button. The owner exports it from the SF Symbols app; it is never redrawn in code. Until it is in the asset catalog, the widgets draw the app's `KestrelMark` artwork in one colour, and the controls, which accept only symbols, show `motorcycle`.
 - Turn arrows use SF Symbols' navigation set (`arrow.turn.up.left`, `arrow.turn.up.right`, `arrow.uturn.left`, `arrow.triangle.turn.up.right.diamond`, roundabout symbols).
 
 The only non-symbol images in the app are the app icon, the rider's own bike photo, the Kestrel mark, the developer's ATSH monogram, and the developer card's background artwork.
@@ -460,6 +466,21 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
 - No glow in Dynamic Island compact or minimal views (too small); glow allowed on the lock-screen Live Activity's main box.
 - No status dots, no emoji.
 - Watch: Bone text on black, large Panchang numbers, turn arrow as the main element.
+
+### Home screen widget, lock screen widgets and controls
+
+The designs are in `docs/design/widgets/`: `home-screen/`, `lock-screen/` and `controls/`. Their `spec.md` files hold the layout, states and wording.
+
+- **No dates or times** on any of them: no clock, no "2 hr ago", no ride timer.
+- **Two styles for the home screen widget**, chosen in its settings: **Red glow** (the default: `Box` with the glow recipe at 0.32) and **Slate**.
+- **Exception, the Slate palette:** Slate is the only place with a background other than `Background`, `Box` or `BoxRaised`. It is an elliptical gradient centred 30% across the top edge, with a radius of 120% of the widget: `SlateTop` at 0%, `SlateMid` at 60%, `SlateBottom` at 100%. It has no glow. The Slate tokens are not used in the app.
+- Red stays what it is elsewhere: the glow, and the fuel gauge's lowest bar when it is the only one lit.
+
+| Token | Value | Use |
+| --- | --- | --- |
+| `WidgetCapsuleHeight` | 36 pt (2×2, 2×4), 40 pt (4×4) | Buttons: the app's 54 pt capsule does not fit a widget |
+| `WidgetTallButtonRadius` | 16 pt | The two stacked buttons in the 2×4 |
+| `WidgetMapRadius` | 14 pt | The 4×4 map, concentric with the widget inside its 16 pt margin |
 
 ---
 
