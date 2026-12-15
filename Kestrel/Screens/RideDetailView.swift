@@ -1,14 +1,22 @@
 import OSLog
+import RideActivity
 import SwiftData
 import SwiftUI
 
 struct RideDetailView: View {
+    // What the shared image shows that can change while the screen is open.
+    private struct ShareContent: Equatable {
+        let name: String
+        let slateAmount: Double
+    }
+
     let ride: Ride
 
     @Environment(\.modelContext) private var modelContext
     @Environment(RideDeletion.self) private var deletion: RideDeletion?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.themeGlow) private var themeGlow
 
     @State private var width: CGFloat = 370
     @State private var samples: [RideSample] = []
@@ -55,12 +63,12 @@ struct RideDetailView: View {
                 menu
             }
         }
-        .task(id: ride.name) {
+        .task(id: ShareContent(name: ride.name, slateAmount: themeGlow.slateAmount)) {
             if !isLoaded {
                 load()
             }
             exportGPX()
-            shareImage = await RideShareImage.render(ride: ride, route: route, scale: displayScale)
+            shareImage = await RideShareImage.render(ride: ride, route: route, scale: displayScale, glow: themeGlow)
         }
         .alert("Rename ride", isPresented: $isRenaming) {
             TextField("Name", text: $newName)
