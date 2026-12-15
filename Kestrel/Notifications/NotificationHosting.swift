@@ -16,6 +16,12 @@ nonisolated struct LocalNotification: Hashable, Sendable {
     let route: AppRoute
 }
 
+// Shown by iOS at a local date and time, whether or not Kestrel is running.
+nonisolated struct ScheduledNotification: Hashable, Sendable {
+    let notification: LocalNotification
+    let date: DateComponents
+}
+
 // Keeps UserNotifications out of NotificationService so it can be tested with a fake.
 protocol NotificationHosting: AnyObject {
     // Called when a notification is tapped, also when the tap launched the app.
@@ -23,6 +29,8 @@ protocol NotificationHosting: AnyObject {
     func authorization() async -> NotificationAuthorization
     func requestAuthorization() async -> NotificationAuthorization
     func post(_ notification: LocalNotification)
+    // Makes these the only pending notifications whose identifiers start with one of the prefixes.
+    func replaceScheduled(identifierPrefixes: [String], with notifications: [ScheduledNotification]) async
     // Both remove pending and delivered notifications.
     func remove(identifiers: [String])
     func remove(threadIdentifier: String) async
@@ -62,13 +70,7 @@ final class SystemNotificationHost: NSObject, NotificationHosting {
     // A ride usually ends in the background just as location updates stop, so the app holds a background task
     // until iOS has taken the request. Without permission iOS refuses it, which is only logged.
     func post(_ notification: LocalNotification) {
-        let content = UNMutableNotificationContent()
-        content.title = notification.title
-        content.body = notification.body
-        content.sound = .default
-        content.threadIdentifier = notification.threadIdentifier
-        content.userInfo = notification.route.userInfo
-        let request = UNNotificationRequest(identifier: notification.identifier, content: content, trigger: nil)
+        let request = UNNotificationRequest(identifier: notification.identifier, content: Self.content(of: notification), trigger: nil)
         let application = UIApplication.shared
         var background = UIBackgroundTaskIdentifier.invalid
         let finish = {
@@ -85,6 +87,37 @@ final class SystemNotificationHost: NSObject, NotificationHosting {
             }
             finish()
         }
+    }
+
+    func replaceScheduled(identifierPrefixes: [String], with notifications: [ScheduledNotification]) async {
+        let wanted = Set(notifications.map(\.notification.identifier))
+        let stale = await center.pendingNotificationRequests().map(\.identifier).filter { identifier in
+            !wanted.contains(identifier) && identifierPrefixes.contains { identifier.hasPrefix($0) }
+        }
+        center.removePendingNotificationRequests(withIdentifiers: stale)
+        for scheduled in notifications {
+            let trigger = UNCalendarNotificationTrigger(dateMatching: scheduled.date, repeats: false)
+            let request = UNNotificationRequest(
+                identifier: scheduled.notification.identifier,
+                content: Self.content(of: scheduled.notification),
+                trigger: trigger
+            )
+            do {
+                try await center.add(request)
+            } catch {
+                logger.error("Could not schedule a notification: \(error.localizedDescription)")
+            }
+        }
+    }
+
+    private static func content(of notification: LocalNotification) -> UNNotificationContent {
+        let content = UNMutableNotificationContent()
+        content.title = notification.title
+        content.body = notification.body
+        content.sound = .default
+        content.threadIdentifier = notification.threadIdentifier
+        content.userInfo = notification.route.userInfo
+        return content
     }
 
     func remove(identifiers: [String]) {
@@ -106,7 +139,8 @@ extension SystemNotificationHost: UNUserNotificationCenterDelegate {
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        completionHandler([])
+        let route = AppRoute(userInfo: notification.request.content.userInfo)
+        completionHandler(route?.staysInNotificationCenter == true ? [.list] : [])
     }
 
     nonisolated func userNotificationCenter(

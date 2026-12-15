@@ -6,10 +6,17 @@ import RideActivity
 @Observable
 final class NotificationService {
     // Nil until iOS has been asked for the first time.
-    private(set) var authorization: NotificationAuthorization?
+    private(set) var authorization: NotificationAuthorization? {
+        didSet {
+            if authorization != oldValue {
+                onAuthorizationChanged?()
+            }
+        }
+    }
     // Where a tapped notification leads. RootTabView opens it and clears it.
     var openedRoute: AppRoute?
 
+    @ObservationIgnored var onAuthorizationChanged: (() -> Void)?
     @ObservationIgnored private let host: any NotificationHosting
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let isAppActive: () -> Bool
@@ -39,6 +46,18 @@ final class NotificationService {
 
     func requestAuthorization() async {
         authorization = await host.requestAuthorization()
+    }
+
+    func post(_ notification: LocalNotification) {
+        host.post(notification)
+    }
+
+    func remove(identifiers: [String]) {
+        host.remove(identifiers: identifiers)
+    }
+
+    func replaceScheduled(identifierPrefixes: [String], with notifications: [ScheduledNotification]) async {
+        await host.replaceScheduled(identifierPrefixes: identifierPrefixes, with: notifications)
     }
 
     private var announcesRides: Bool {

@@ -6,7 +6,7 @@ import SwiftUI
 
 struct RootTabView: View {
     enum Destination: Hashable {
-        case home, rides, settings, navigate
+        case home, rides, settings, garage, navigate
     }
 
     let rideSession: RideRecordingService
@@ -20,6 +20,7 @@ struct RootTabView: View {
     @State private var placeSearch: PlaceSearchModel
     @State private var isShortRidePromptDeferred = false
     @State private var openedRideID: UUID?
+    @State private var openedGarageScreen: GarageDestination?
     // A destination chosen outside the Navigate tab, such as a pinned place on Home; Navigate plans the
     // route and clears it.
     @State private var requestedDestination: NavigationDestination?
@@ -62,13 +63,16 @@ struct RootTabView: View {
     private var tabs: some View {
         TabView(selection: $selection) {
             Tab("Home", systemImage: "house", value: .home) {
-                HomeView(session: rideSession, openTab: { selection = $0 }, openRoute: openRoute)
+                HomeView(session: rideSession, openTab: { selection = $0 }, openRoute: openRoute, openFuelLog: { openGarage(.fuel) })
             }
             Tab("Rides", systemImage: "road.lanes", value: .rides) {
                 RidesView(openedRideID: $openedRideID)
             }
             Tab("Settings", systemImage: "gearshape", value: .settings) {
-                SettingsView(session: rideSession, packetCapture: packetCapture)
+                SettingsView(session: rideSession, packetCapture: packetCapture, openGarage: { selection = .garage })
+            }
+            Tab("Garage", systemImage: "wrench.and.screwdriver", value: .garage) {
+                GarageScreen(opened: $openedGarageScreen)
             }
             Tab("Navigate", systemImage: "arrow.triangle.turn.up.right.diamond", value: .navigate, role: .search) {
                 NavigateView(
@@ -87,7 +91,16 @@ struct RootTabView: View {
         case .ride(let id):
             selection = .rides
             openedRideID = id
+        case .document(let id):
+            openGarage(.document(id))
+        case .service:
+            openGarage(.service)
         }
+    }
+
+    private func openGarage(_ destination: GarageDestination) {
+        openedGarageScreen = destination
+        selection = .garage
     }
 
     private func openRoute(to destination: NavigationDestination) {

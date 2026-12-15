@@ -4,34 +4,7 @@ import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
 
-// Opens the rider's fuel log, or the demo one while Kestrel runs on demo data, which only Developer mode
-// offers. The demo log has its own in-memory store, so nothing fake is ever saved with the rider's data.
-struct FuelLogScreen: View {
-    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
-    @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
-    @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
-    @Environment(DeveloperMode.self) private var developerMode: DeveloperMode?
-
-    var body: some View {
-        switch BikeSourceRule.effective(stored: bikeSource, isDeveloperModeOn: developerMode?.isOn ?? false) {
-        case .real:
-            FuelLogView(isDemo: false)
-        case .mock:
-            let demo = DemoFuelData.container(
-                liveOdometerKm: bikeService?.status.telemetry?.odometerKm,
-                storedOdometerKm: lastKnownBike?.value(for: .mock)?.odometerKm
-            )
-            if let demo {
-                FuelLogView(isDemo: true)
-                    .modelContainer(demo)
-                    .id(ObjectIdentifier(demo))
-            } else {
-                ContentUnavailableView("Demo data is not available", systemImage: "fuelpump")
-            }
-        }
-    }
-}
-
+// The Fuel and Service screens of the Garage tab.
 struct FuelLogView: View {
     private enum Sheet: Identifiable {
         case add(OdometerSuggestion?)
@@ -66,6 +39,7 @@ struct FuelLogView: View {
     private var serviceRecords: [ServiceRecord]
     @Query private var intervalSettings: [ServiceIntervalSetting]
     @Query private var rides: [Ride]
+    @Query private var documents: [BikeDocument]
 
     @Environment(RideDeletion.self) private var deletion: RideDeletion?
     @Environment(KestrelBikeService.self) private var bikeService: KestrelBikeService?
@@ -80,19 +54,24 @@ struct FuelLogView: View {
     @AppStorage(SettingsKeys.fuelLastImportBatch) private var lastImportBatch = ""
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
-    @State private var segment = Segment.fuel
+    @State private var segment: Segment
     @State private var sheet: Sheet?
     @State private var width: CGFloat = 370
     @State private var isChoosingFile = false
     @State private var isConfirmingUndo = false
     @State private var importMessage: String?
 
+    init(isDemo: Bool, segment: Segment = .fuel) {
+        self.isDemo = isDemo
+        _segment = State(initialValue: segment)
+    }
+
     var body: some View {
         let records = fills.map(\.record)
         let services = serviceRecords.map(\.record)
         let fuelRides = rides.excludingPendingDeletion(deletion).map(\.fuelRide)
         let statistics = FuelStatistics(fills: records, rides: fuelRides)
-        let costs = CostsSummary(fills: records, services: services, now: .now)
+        let costs = CostsSummary(fills: records, services: services, documents: documents.map(\.record), now: .now)
 
         ScrollView {
             VStack(alignment: .leading, spacing: BentoGrid.spacing) {

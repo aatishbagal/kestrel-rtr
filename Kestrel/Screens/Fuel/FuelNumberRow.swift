@@ -8,16 +8,25 @@ struct FuelNumberRow: View {
     var prompt = ""
     var isFocused: FocusState<Bool>.Binding?
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
-        HStack(spacing: 8) {
+        // At accessibility text sizes the title gets a line of its own instead of breaking inside a word.
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2)) : AnyLayout(HStackLayout(spacing: 8))
+        layout {
             Text(title)
                 .accessibilityHidden(true)
-            Spacer(minLength: 8)
-            field
-            if let unit {
-                Text(unit)
-                    .foregroundStyle(Color.boneSecondary)
-                    .accessibilityHidden(true)
+            if !isStacked {
+                Spacer(minLength: 8)
+            }
+            HStack(spacing: 8) {
+                field
+                if let unit {
+                    Text(unit)
+                        .foregroundStyle(Color.boneSecondary)
+                        .accessibilityHidden(true)
+                }
             }
         }
         .settingsRowHeight()

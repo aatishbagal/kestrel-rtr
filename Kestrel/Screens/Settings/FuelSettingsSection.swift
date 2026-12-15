@@ -3,6 +3,8 @@ import SwiftUI
 import UIKit
 
 struct FuelSettingsSection: View {
+    let openGarage: () -> Void
+
     @AppStorage(SettingsKeys.fuelTankCapacityLitres) private var tankCapacity = FuelPreferences.tankCapacityLitres
     @AppStorage(SettingsKeys.fuelReserveLitres) private var reserve: Double?
     @AppStorage(SettingsKeys.fuelCurrencyCode) private var currencyCode = FuelPreferences.defaultCurrencyCode
@@ -14,9 +16,8 @@ struct FuelSettingsSection: View {
 
     var body: some View {
         SettingsGroup("Fuel") {
-            NavigationRow("Fuel log") {
-                FuelLogScreen()
-            }
+            ActionRow("Open Garage", action: openGarage)
+            note("The fuel log, service, documents and costs are in the Garage tab.")
             FuelNumberRow(title: "Tank capacity", text: $tankText, unit: "L", isFocused: $isTankFocused)
                 .onChange(of: tankText) {
                     if let litres = FuelEntry.positive(tankText) {

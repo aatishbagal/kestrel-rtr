@@ -5,6 +5,7 @@ import SwiftUI
 struct SettingsView: View {
     let session: RideRecordingService
     let packetCapture: PacketCapture
+    var openGarage: () -> Void = {}
 
     @AppStorage(SettingsKeys.detectsRidesAutomatically) private var detectsRidesAutomatically = true
     @AppStorage(SettingsKeys.isPhoneMounted) private var isPhoneMounted = false
@@ -46,7 +47,8 @@ struct SettingsView: View {
                     ClusterGreetingSection()
                     ClusterPhoneStatusSection()
                     rides
-                    FuelSettingsSection()
+                    FuelSettingsSection(openGarage: openGarage)
+                    DocumentSettingsSection()
                     navigation
                     NotificationSettingsSection()
                     general

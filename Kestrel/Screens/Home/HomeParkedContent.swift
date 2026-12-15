@@ -59,7 +59,7 @@ struct HomeParkedContent: View {
             .contentShape(RoundedRectangle(cornerRadius: KestrelRadius.box, style: .continuous))
         }
         .buttonStyle(.plain)
-        .accessibilityHint("Opens the fuel log")
+        .accessibilityHint("Opens the fuel log in Garage")
     }
 
     private var lifetime: some View {

@@ -16,6 +16,11 @@ enum SettingsKeys {
     static let watchSendsRides = "settings.watch.sendRides"
     static let watchHapticCues = "settings.watch.hapticCues"
     static let notifiesRideRecorded = "settings.notifications.rideRecorded"
+    static let notifiesDocuments = "settings.notifications.documents"
+    static let notifiesService = "settings.notifications.service"
+    // Which distance-based service reminders were shown, so none repeats. Kept on this device only.
+    static let serviceReminderLedger = "garage.serviceReminderLedger"
+    static let locksDocumentScans = "settings.documents.lockScans"
     // Set once the owner answers or closes the Home card that offers notifications; it is not shown again.
     static let notificationCardDismissed = "settings.notifications.homeCardDismissed"
     static let appearance = "settings.general.appearance"

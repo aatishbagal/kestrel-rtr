@@ -44,6 +44,8 @@ final class LastKnownBikeStore {
 
     private(set) var values: [BikeSource: LastKnownBike]
 
+    // Called with each odometer value the bike sends, after it is stored.
+    @ObservationIgnored var onOdometer: ((BikeSource, Double) -> Void)?
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let key: String
     @ObservationIgnored private var lastSaved: Date?
@@ -68,6 +70,9 @@ final class LastKnownBikeStore {
             values[source] = updated
             if lastSaved.map({ date.timeIntervalSince($0) >= Self.saveInterval }) ?? true {
                 save(at: date)
+            }
+            if let km = telemetry.odometerKm {
+                onOdometer?(source, km)
             }
         } else if status.connection == .disconnected {
             save(at: date)

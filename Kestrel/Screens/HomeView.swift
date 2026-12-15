@@ -7,9 +7,10 @@ struct HomeView: View {
     let session: RideRecordingService
     let openTab: (RootTabView.Destination) -> Void
     var openRoute: (NavigationDestination) -> Void = { _ in }
+    // Opens the fuel screen in the Garage tab.
+    var openFuelLog: () -> Void = {}
 
     @State private var width: CGFloat = 370
-    @State private var isShowingFuelLog = false
 
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
     @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
@@ -32,7 +33,7 @@ struct HomeView: View {
                         startSortie: { session.startSortie() },
                         openTab: openTab,
                         openRoute: openRoute,
-                        openFuelLog: { isShowingFuelLog = true }
+                        openFuelLog: openFuelLog
                     )
                 }
                 .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
@@ -44,9 +45,6 @@ struct HomeView: View {
             }
             .background(Color.background)
             .toolbar(.hidden, for: .navigationBar)
-            .navigationDestination(isPresented: $isShowingFuelLog) {
-                FuelLogScreen()
-            }
         }
     }
 

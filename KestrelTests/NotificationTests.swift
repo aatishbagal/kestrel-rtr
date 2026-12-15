@@ -7,13 +7,14 @@ import Testing
 
 private let start = Date(timeIntervalSince1970: 1_800_000_000)
 
-private final class FakeNotificationHost: NotificationHosting {
+final class FakeNotificationHost: NotificationHosting {
     var onOpen: ((AppRoute) -> Void)?
     var status = NotificationAuthorization.notDetermined
     var answer = NotificationAuthorization.allowed
     private(set) var requests = 0
     private(set) var posted: [LocalNotification] = []
     private(set) var removed: [String] = []
+    private(set) var scheduled: [String: ScheduledNotification] = [:]
 
     func authorization() async -> NotificationAuthorization {
         status
@@ -29,8 +30,16 @@ private final class FakeNotificationHost: NotificationHosting {
         posted.append(notification)
     }
 
+    func replaceScheduled(identifierPrefixes: [String], with notifications: [ScheduledNotification]) async {
+        scheduled = scheduled.filter { key, _ in !identifierPrefixes.contains { key.hasPrefix($0) } }
+        for notification in notifications {
+            scheduled[notification.notification.identifier] = notification
+        }
+    }
+
     func remove(identifiers: [String]) {
         removed += identifiers
+        identifiers.forEach { scheduled[$0] = nil }
     }
 
     func remove(threadIdentifier: String) async {
@@ -226,9 +235,15 @@ private final class Harness {
 }
 
 @Suite struct AppRouteTests {
-    @Test func survivesUserInfo() {
-        let route = AppRoute.ride(UUID())
+    @Test(arguments: [AppRoute.ride(UUID()), .document(UUID()), .service])
+    func survivesUserInfo(route: AppRoute) {
         #expect(AppRoute(userInfo: route.userInfo) == route)
+    }
+
+    @Test func onlyGarageRemindersStayInNotificationCenter() {
+        #expect(!AppRoute.ride(UUID()).staysInNotificationCenter)
+        #expect(AppRoute.document(UUID()).staysInNotificationCenter)
+        #expect(AppRoute.service.staysInNotificationCenter)
     }
 
     @Test func ignoresWhatItDoesNotKnow() {
@@ -236,5 +251,6 @@ private final class Harness {
         #expect(AppRoute(userInfo: ["route.kind": "somewhere", "route.id": UUID().uuidString]) == nil)
         #expect(AppRoute(userInfo: ["route.kind": "ride", "route.id": "not-a-uuid"]) == nil)
         #expect(AppRoute(userInfo: ["route.kind": "ride"]) == nil)
+        #expect(AppRoute(userInfo: ["route.kind": "document"]) == nil)
     }
 }
