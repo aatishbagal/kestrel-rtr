@@ -75,6 +75,7 @@ struct KestrelApp: App {
     @State private var watchSync: WatchSyncService
     @State private var notifications: NotificationService
     @State private var garageReminders: GarageReminderService
+    @State private var widgetActions: WidgetActionHandler
     @State private var recentDestinations = RecentDestinations()
     @State private var developerMode: DeveloperMode
     @AppStorage(SettingsKeys.appearance) private var appearance = AppearancePreference.dark
@@ -152,6 +153,22 @@ struct KestrelApp: App {
         )
         _parkedLocation = State(initialValue: parkedLocation)
         navigationServices = .forLaunch(locationProvider: locationProvider)
+        let widgetActions = WidgetActionHandler(
+            rideRecording: rideRecording,
+            places: parkedLocation,
+            modelContext: modelContext,
+            isLocationDenied: { locationProvider.isAuthorizationDenied }
+        )
+        WidgetActionRegistry.shared.handler = widgetActions
+        _widgetActions = State(initialValue: widgetActions)
+        let widgetSnapshots = WidgetSnapshotService(
+            modelContext: modelContext,
+            rideRecording: rideRecording,
+            bike: { lastKnownBike.value(for: bikeService.source) }
+        )
+        widgetActions.onRecordingChanged = { [weak widgetSnapshots] in
+            widgetSnapshots?.refresh()
+        }
         // Started here rather than from a view, so that a background relaunch by iOS for the bike (which may
         // not connect a scene) still restores the Bluetooth state and runs every consumer.
         Task {
@@ -164,7 +181,8 @@ struct KestrelApp: App {
             async let lastKnown: Void = Self.follow(bikeService, into: lastKnownBike)
             // Also on a launch in the background: reading the permission fills the pending reminders up again.
             async let reminders: Void = notifications.refreshAuthorization()
-            _ = await (recording, parking, activity, watch, lastKnown, reminders)
+            async let widgets: Void = widgetSnapshots.run()
+            _ = await (recording, parking, activity, watch, lastKnown, reminders, widgets)
         }
     }
 
@@ -183,6 +201,7 @@ struct KestrelApp: App {
             .environment(watchSync)
             .environment(notifications)
             .environment(garageReminders)
+            .environment(widgetActions)
             .environment(lastKnownBike)
             .environment(bikeService)
             .environment(connectionManager)

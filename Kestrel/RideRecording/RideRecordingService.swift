@@ -10,7 +10,7 @@ import SwiftData
 final class RideRecordingService {
     struct ActiveRide {
         let id = UUID()
-        let kind: Ride.Kind
+        var kind: Ride.Kind
         let startedAt: Date
         var distanceMetres: Double
         var topSpeed: Double?
@@ -45,7 +45,7 @@ final class RideRecordingService {
 
     private(set) var status: BikeStatus
     private(set) var activeRide: ActiveRide?
-    // An auto-detected ride under 100 m, held in memory until the rider decides to save or discard it.
+    // An auto-detected ride under 100 m, or one ended from a widget, held in memory until the rider decides to save or discard it.
     private(set) var pendingShortRide: PendingShortRide?
     // A discarded ride, kept in memory for a few seconds so the rider can undo the discard.
     private(set) var discardedRide: DiscardedRide?
@@ -100,6 +100,34 @@ final class RideRecordingService {
     func startSortie(at date: Date = .now) {
         guard activeRide == nil else { return }
         begin(.sortie, at: date, track: RideTrack(samples: [sample(at: date)]))
+    }
+
+    // From a widget, a control or Siri. An auto-detected ride that is recording becomes the sortie: the same ride and
+    // track go on, and from then on only the rider ends it.
+    func startOrConvertToSortie(at date: Date = .now) {
+        guard let ride = activeRide else {
+            startSortie(at: date)
+            return
+        }
+        guard ride.kind == .auto else { return }
+        activeRide?.kind = .sortie
+        detector.reset()
+    }
+
+    // Ends the ride where the app cannot ask. One under 100 m waits for the rider's decision, as a short
+    // auto-detected ride does.
+    func endRideOutsideTheApp(at date: Date = .now) {
+        guard let activeRide else { return }
+        guard isActiveRideShort else {
+            endRide(saving: true, at: date)
+            return
+        }
+        if activeRide.kind == .auto {
+            autoRideEndedForConnection = true
+        }
+        let ride = makeRide(activeRide, track: track, endingAt: date)
+        finishRecording()
+        hold(ride, reason: .rider)
     }
 
     func endRide(saving: Bool, at date: Date = .now) {
@@ -242,13 +270,17 @@ final class RideRecordingService {
         let ride = makeRide(activeRide, track: trimmed, endingAt: endDate)
         finishRecording()
         if trimmed.distance < Self.shortRideMetres {
-            pendingShortRide = PendingShortRide(ride: ride, reason: end.reason)
-            onRideOutcome?(ride, .awaitingDecision)
-            onRideEvent?(.ended(ride, .awaitingDecision))
+            hold(ride, reason: end.reason)
         } else {
             save(ride)
             onRideEvent?(.ended(ride, .saved))
         }
+    }
+
+    private func hold(_ ride: Ride, reason: RideDetector.EndReason) {
+        pendingShortRide = PendingShortRide(ride: ride, reason: reason)
+        onRideOutcome?(ride, .awaitingDecision)
+        onRideEvent?(.ended(ride, .awaitingDecision))
     }
 
     private func finishRecording() {

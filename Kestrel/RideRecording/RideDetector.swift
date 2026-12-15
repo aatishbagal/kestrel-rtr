@@ -12,6 +12,8 @@ struct RideDetector {
     enum EndReason: Equatable {
         case disconnected
         case stopped
+        // Ended from a widget or a control, where the app cannot ask about a short ride.
+        case rider
     }
 
     struct End: Equatable {

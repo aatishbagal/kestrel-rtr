@@ -19,6 +19,7 @@ struct RootTabView: View {
     @State private var selection = Destination.home
     @State private var placeSearch: PlaceSearchModel
     @State private var isShortRidePromptDeferred = false
+    @State private var isLocationProblemPresented = false
     @State private var openedRideID: UUID?
     @State private var openedGarageScreen: GarageDestination?
     // A destination chosen outside the Navigate tab, such as a pinned place on Home; Navigate plans the
@@ -30,6 +31,8 @@ struct RootTabView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(NotificationService.self) private var notifications: NotificationService?
     @Environment(LiveActivityController.self) private var liveActivity: LiveActivityController?
+    @Environment(WidgetActionHandler.self) private var widgetActions: WidgetActionHandler?
+    @Environment(\.openURL) private var openURL
 
     @Query private var bikes: [Bike]
 
@@ -103,6 +106,19 @@ struct RootTabView: View {
         selection = .garage
     }
 
+    private func open(_ request: WidgetActionHandler.Request) {
+        switch request {
+        case .navigate(let destination):
+            rideSession.isRideScreenPresented = false
+            openRoute(to: destination)
+        case .places:
+            rideSession.isRideScreenPresented = false
+            selection = .navigate
+        case .locationProblem:
+            isLocationProblemPresented = true
+        }
+    }
+
     private func openRoute(to destination: NavigationDestination) {
         requestedDestination = destination
         selection = .navigate
@@ -114,6 +130,10 @@ struct RootTabView: View {
         tabs
         .tabBarMinimizeBehavior(.onScrollDown)
         .onOpenURL { url in
+            if let link = WidgetActionLink(url) {
+                widgetActions?.open(link)
+                return
+            }
             guard let id = RideActivityLink.rideID(from: url) else { return }
             open(.ride(id))
         }
@@ -123,6 +143,11 @@ struct RootTabView: View {
             // The ride screen covers the tabs; a ride in progress keeps recording in the accessory.
             rideSession.isRideScreenPresented = false
             open(route)
+        }
+        .onChange(of: widgetActions?.request, initial: true) { _, request in
+            guard let request else { return }
+            widgetActions?.request = nil
+            open(request)
         }
         .onChange(of: bikes.displayName) { _, name in
             liveActivity?.bikeRenamed(name)
@@ -150,6 +175,16 @@ struct RootTabView: View {
             Button("Decide later", role: .cancel) {}
         } message: { pending in
             Text(shortRideMessage(for: pending))
+        }
+        .alert("Sortie not started", isPresented: $isLocationProblemPresented) {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    openURL(url)
+                }
+            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Kestrel can't use your location. Allow location access in Settings, then start the sortie again.")
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
@@ -188,6 +223,7 @@ struct RootTabView: View {
         let cause = switch pending.reason {
         case .disconnected: "your bike disconnected"
         case .stopped: "you stopped moving"
+        case .rider: "you ended it outside the app"
         }
         return "Your \(distance) ride from \(time) ended when \(cause). Save it anyway or discard it?"
     }
@@ -266,6 +302,7 @@ private extension View {
     }
 }
 
+#if DEBUG
 #Preview(traits: .seededData) {
     @Previewable @Environment(\.modelContext) var modelContext
     let bikeService = MockBikeService()
@@ -289,3 +326,4 @@ private extension View {
             _ = await (recording, parking)
         }
 }
+#endif
