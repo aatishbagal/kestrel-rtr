@@ -23,7 +23,7 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack {
-            PullRevealScrollView(onBarFilled: switchTheme) {
+            PullRevealScrollView(onOpened: switchTheme) {
                 VStack(alignment: .leading, spacing: BentoGrid.spacing) {
                     mark
                     header
@@ -45,7 +45,7 @@ struct HomeView: View {
                 .padding(.bottom, 16)
                 .animation(.smooth, value: session.activeRide == nil)
             } reveal: { progress in
-                KestrelMarkReveal(progress: progress.mark, bar: progress.bar)
+                KestrelMarkReveal(progress: progress)
             }
             .background(Color.background)
             .toolbar(.hidden, for: .navigationBar)

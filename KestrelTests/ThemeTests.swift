@@ -89,53 +89,26 @@ private func freshDefaults() throws -> UserDefaults {
 }
 
 @Suite struct PullLatchTests {
-    private let markEnd = PullReveal.distance
-    private let barEnd = PullReveal.distance + PullReveal.barDistance
+    private let open = PullReveal.distance
 
-    // Sizes read from an iPhone with safe areas of 47 and 83 points.
-    @Test func thePullStartsAtTheEndOfTheContent() {
-        func overscroll(_ offset: CGFloat, contentHeight: CGFloat = 1_102) -> CGFloat {
-            PullReveal.overscroll(offset: offset, contentHeight: contentHeight, topInset: 47, bottomInset: 83, fullHeight: 844)
-        }
-        #expect(overscroll(300) == 0)
-        #expect(overscroll(341) == 0)
-        #expect(overscroll(341 + 96) == 96)
-        #expect(overscroll(-47, contentHeight: 200) == 0)
-        #expect(overscroll(-27, contentHeight: 200) == 20)
-    }
-
-    @Test func theMarkOpensFirstAndThenTheBarFills() {
-        #expect(PullProgress(overscroll: -20) == PullProgress(overscroll: 0))
-        #expect(PullProgress(overscroll: markEnd / 2).mark == 0.5)
-        #expect(PullProgress(overscroll: markEnd / 2).bar == 0)
-        #expect(PullProgress(overscroll: markEnd).mark == 1)
-        #expect(PullProgress(overscroll: markEnd).bar == 0)
-        #expect(abs(PullProgress(overscroll: (markEnd + barEnd) / 2).bar - 0.5) < 0.001)
-        #expect(PullProgress(overscroll: barEnd + 50).mark == 1)
-        #expect(PullProgress(overscroll: barEnd + 50).bar == 1)
-    }
-
-    @Test func fillsOnceUntilTheFingerLiftsAndTheContentReturns() {
+    @Test func opensOnceUntilTheFingerLiftsAndTheContentReturns() {
         var latch = PullLatch()
         func pull(_ overscroll: CGFloat, isDragging: Bool) -> Bool {
             latch.update(overscroll: overscroll, isDragging: isDragging)
         }
-        #expect(!pull(barEnd - 1, isDragging: true))
-        #expect(pull(barEnd, isDragging: true))
-        #expect(!pull(barEnd + 10, isDragging: true))
+        #expect(!pull(open - 1, isDragging: true))
+        #expect(pull(open, isDragging: true))
+        #expect(!pull(open + 10, isDragging: true))
         // Back to the start and down again without lifting.
         #expect(!pull(0, isDragging: true))
-        #expect(!pull(barEnd, isDragging: true))
-        #expect(latch.bar(PullProgress(overscroll: markEnd)) == 1)
-        // Lifted, then caught again before the content is back at rest.
-        #expect(!pull(barEnd, isDragging: false))
-        #expect(!pull(barEnd, isDragging: true))
-        #expect(latch.bar(PullProgress(overscroll: barEnd)) == 0)
-        #expect(!pull(20, isDragging: false))
-        #expect(latch.phase == .returning)
-        #expect(!pull(0.3, isDragging: false))
-        #expect(latch.phase == .armed)
-        #expect(pull(barEnd, isDragging: true))
+        #expect(!pull(open, isDragging: true))
+        // Lifted, then caught again before the content is back.
+        #expect(!pull(open, isDragging: false))
+        #expect(!pull(open, isDragging: true))
+        #expect(!latch.isArmed)
+        #expect(!pull(0, isDragging: false))
+        #expect(latch.isArmed)
+        #expect(pull(open, isDragging: true))
     }
 
     @Test func lettingGoEarlyOrAFlingDoesNothing() {
@@ -143,10 +116,18 @@ private func freshDefaults() throws -> UserDefaults {
         func pull(_ overscroll: CGFloat, isDragging: Bool) -> Bool {
             latch.update(overscroll: overscroll, isDragging: isDragging)
         }
-        #expect(!pull(barEnd - 1, isDragging: true))
-        #expect(!pull(barEnd - 1, isDragging: false))
-        #expect(!pull(barEnd + 40, isDragging: false))
-        #expect(latch.phase == .armed)
+        #expect(!pull(open - 1, isDragging: true))
+        #expect(!pull(open - 1, isDragging: false))
+        #expect(!pull(open + 40, isDragging: false))
+        #expect(latch.isArmed)
+    }
+
+    // The theme switches with the hard tap, so both must come at the same distance.
+    @MainActor
+    @Test func theLastTapComesWhenTheLatchFires() {
+        let last = PullReveal.hapticSteps
+        #expect(PullReveal.feedback(from: last - 1, to: last) == .impact(flexibility: .rigid, intensity: 0.8))
+        #expect(PullReveal.feedback(from: last, to: last - 1) == nil)
     }
 }
 
