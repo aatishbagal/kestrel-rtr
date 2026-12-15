@@ -347,9 +347,14 @@ Map with the route in Bone and a destination marker. Glass sheet: destination na
 
 ### 3.15 Widgets and controls
 
-- **Parked bike** (lock screen rectangular/circular, home small): "Parked · 2 hr ago", place name; tap opens walking directions.
-- **Riding stats** (home small/medium, StandBy): this week's km, rides and ride time; medium adds a 7-day bar chart and the last ride.
-- **Navigate Home** control (Control Center, lock screen, Action button).
+Built in 7.2 from `docs/design/widgets/`. None of them shows a date or a time.
+
+- **Kestrel** (home small, medium and large): parked place, fuel, **Start sortie** or **End**, and **Directions**. Large adds a map of the parked spot, the odometer, and this week's distance and rides. The style is Red glow or Slate, chosen in Edit Widget. During a ride the place gives way to "Sortie recording" or "Ride recording".
+- **Lock screen:** Parked (rectangular), Sortie inside a fuel ring (circular), Directions (circular), and an inline line with the place and fuel.
+- **Controls** (Control Center, lock screen, Action button): **Go Home** (or another pinned place), **Sortie**, **Parked bike** and **Pin here**.
+- **Data:** the widget snapshot, a file the app writes to the App Group container. Fields: parked place (name and coordinates), fuel bars, odometer, this week's distance and number of rides, pinned places, and the recording state (idle, ride, sortie). It is written at most once every 30 seconds.
+- Directions opens walking directions in Apple Maps. With no parked spot, it opens Places.
+- Ending a sortie from a widget or control ends it at once. A ride under the minimum distance waits, and Kestrel asks about it when next opened.
 
 ### 3.16 Apple Watch
 
@@ -413,7 +418,7 @@ The bike's own records, in a tab of their own. Layout rules are in DESIGN.md 10.
 | iCloud sync | Phase 2 | Rider's own private iCloud via SwiftData + CloudKit |
 | Live Activity | Phase 2 | Lock screen and Dynamic Island, riding and navigating modes |
 | Ride recorded notification | Phase 2, built | Local notification when a ride was saved in the background; a tap opens the ride |
-| Widgets and control | Phase 2 | Parked bike, riding stats, Navigate Home |
+| Widgets and controls | Phase 2, built | Parked place, fuel, sortie and directions on the home and lock screen; Go Home, Sortie, Parked bike and Pin here controls |
 | Call alerts on cluster | Phase 2 | Limited by iOS (see plan's open questions) |
 | Apple Watch app | Phase 3 | Haptic turn cues, bike data, stats, parked compass |
 | Heart rate | Phase 3 | From the Watch workout session, per ride average, max and chart |

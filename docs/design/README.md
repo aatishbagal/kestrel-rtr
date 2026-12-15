@@ -76,9 +76,9 @@ A design is implemented only after its status is `approved`. Only the owner sets
 | Watch Stats and heart rate | `watch/stats-and-heart-rate/` | not started | — | Nothing on the Watch reads or receives heart rate yet |
 | Watch ride summary | `watch/ride-summary/` | not started | — | The Watch receives no summary values yet |
 | Watch complications (circular, rectangular, inline, corner) | `complications/watch-complications/` | not started | — | No Watch widget extension yet |
-| iOS home screen widgets (small, medium, large) | `widgets/home-screen/` | not started | — | No home screen widget yet |
-| Lock screen widgets (circular, rectangular, inline) | `widgets/lock-screen/` | not started | — | No lock screen widget yet |
-| Controls | `widgets/controls/` | not started | — | No control yet |
+| iOS home screen widgets (small, medium, large) | `widgets/home-screen/` | implemented | 0.28.0 | v2.1. One widget in three sizes. Both styles are offered, Red glow is the default. Start sortie during an auto-detected ride turns that ride into the sortie |
+| Lock screen widgets (circular, rectangular, inline) | `widgets/lock-screen/` | implemented | 0.28.0 | v2. The inline widget shows fuel alone where the line is too short |
+| Controls | `widgets/controls/` | implemented | 0.28.0 | v2. Go Home shows no distance. Sortie shows `motorcycle` until `kestrel.mark` is in the asset catalog |
 | Live Activity and Dynamic Island | `live-activity/ride-activity/` | not started | — | The app already has this, built without a design here |
 | Watch Smart Stack widget | `watch/smart-stack-widget/` | not started | — | No Watch widget extension yet |
 
@@ -101,6 +101,9 @@ Read from the code, for context. They were built from DESIGN.md, without designs
 | iPhone | Navigate tab and turn-by-turn navigation | `Kestrel/Screens/Navigate/` |
 | iPhone | Ride screen | `Kestrel/Screens/Ride/RideView.swift` |
 | iPhone | Live Activity (lock screen) and Dynamic Island | `KestrelLiveActivity/` |
+| iPhone | Home screen widget | `KestrelLiveActivity/HomeWidget.swift`, `KestrelLiveActivity/HomeWidgetView.swift` |
+| iPhone | Lock screen widgets | `KestrelLiveActivity/LockScreenWidgets.swift` |
+| iPhone | Controls | `KestrelLiveActivity/Controls.swift` |
 | Watch | Navigation page | `KestrelWatch Watch App/NavigationPage.swift` |
 | Watch | Bike page | `KestrelWatch Watch App/BikePage.swift` |
 | Watch | Idle page (also shown after a ride ends) | `KestrelWatch Watch App/IdlePage.swift` |
@@ -117,9 +120,10 @@ Use these names in "Data bindings". The code is authoritative; check it before r
 | `RideActivityState` | Live Activity | `mode`, `connection`, `isConnected`, `distance`, `topSpeed`, `timerStart`, `navigation`, `summary` (`distance`, `duration`, `rideID`), `pendingEnd` |
 | `RideActivityState.Navigation` | Live Activity | `arrow`, `maneuverIndex`, `distanceToManeuver`, `street`, `arrival`, `remainingDistance`, `status` |
 | `BikeTelemetry` | iPhone app | `speedKmh`, `rpm`, `gear`, `odometerKm`, `fuelBars`, `fuelReadAt`, `distanceToEmptyKm`, `topSpeedKmh`, `averageSpeedKmh`, `warningCode`, `ridingMode`, `ridingModeChangedAt` |
+| `WidgetSnapshot` | Widgets and controls | parked place, fuel, odometer, this week's distance and rides, pinned places, `recording` (idle, ride, sortie) |
 | `Ride` | iPhone app (saved rides) | `kind`, `name`, `startDate`, `endDate`, `distance`, `duration`, `averageSpeed`, `topSpeed`, `best0to60`, `maxRPM`, `maxLean`, `maxGForce`, `altitudeGain`, `maxAltitude`, `averageHeartRate`, `maxHeartRate`, `navigatedTo` |
 
-No widget, complication or control receives any data yet. A design for one marks its bindings with the source field it expects and "new field needed" for delivery to that surface.
+Home screen widgets, lock screen widgets and controls read only `WidgetSnapshot`. No complication receives any data yet. A design that needs another value marks its bindings with the source field it expects and "new field needed" for delivery to that surface.
 
 ## Platform limits
 

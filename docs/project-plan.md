@@ -126,6 +126,8 @@ flowchart TD
     ENC --> BLE
     BLE --> PKT[Packet codec<br/>framing, checksum, handshake]
     UI --> LA[Live Activity]
+    UI --> SNAP[Widget snapshot<br/>App Group file]
+    SNAP --> WID[Widgets and controls]
     UI --> WC[Watch via WatchConnectivity]
 ```
 
@@ -135,6 +137,7 @@ Modules, as Swift packages inside one Xcode workspace:
 - **BikeKit**: `BikeService` protocol, `MockBikeService`, `BLEBikeService`, connection state machine.
 - **NavKit**: route following, off-route detection, distance to next maneuver, turn-type inference from route geometry, maneuver-to-arrow mapping.
 - **FuelKit**: pure Swift. Fuel economy, range, service schedule, costs, document expiry, reminder planning, and CSV import and export.
+- **RideActivity**: shared by the app and the widgets extension. Live Activity attributes and state, the widget snapshot with its file store and 30-second limit, and the text each widget and control shows.
 - **App, LiveActivity, Watch** targets on top.
 
 **Auto-connect design (iOS):**
@@ -337,17 +340,32 @@ One Live Activity per ride, with two modes: Riding (no destination) and Navigati
 
 ## Widgets and controls
 
-Two widgets and one control earn a place; everything else the Live Activity already covers while riding.
+Built in 7.2. One home screen widget, four lock screen widgets and four controls, from the designs in `docs/design/widgets/`. They replace the first plan (Parked bike, Riding stats and Navigate Home).
 
-| Item | Where | Shows or does | Why it's worth it |
-| --- | --- | --- | --- |
-| Parked bike | Lock screen (rectangular, circular), home screen (small) | "Parked · 2h ago" and the place name; tap opens walking directions | Finding the bike in a big lot is the question you actually ask off the bike |
-| Riding stats | Home screen (small, medium), StandBy | This week: km, rides, ride time; medium adds a 7-day bar chart and last ride | Glanceable progress without opening the app |
-| Navigate Home | Control Center, lock screen control, Action button | Starts navigation to the saved Home place in one press | Set it up before gloves go on; the bike connects and the cluster shows the first turn |
+| Item | Where | Shows or does |
+| --- | --- | --- |
+| Kestrel | Home screen (small, medium, large), in Red glow or Slate | Where the bike is parked, fuel, Start or End sortie, Directions; large adds a map, the odometer and this week's distance and rides |
+| Parked, Sortie, Directions | Lock screen (rectangular and two circular) | Parked place, sortie button inside a fuel ring, walking directions |
+| Inline | Lock screen, beside the date | Place and fuel, or fuel alone where the line is too short |
+| Go Home | Control Center, lock screen, Action button | Opens Kestrel with the route to Home, or to another pinned place chosen in its settings |
+| Sortie | Same | Starts and ends a sortie without opening the app |
+| Parked bike | Same | Walking directions to the bike in Apple Maps |
+| Pin here | Same | Saves the current location to Places as "Dropped pin" |
 
-**Skipped:** a bike status widget (connection only matters while riding, and the Live Activity shows it then) and any fuel or service widget (no such data from the RTR, per the official app).
+**How they work:**
 
-All three are built with WidgetKit and App Intents, which also expose "Navigate home" and "Where's my bike?" to Siri and Shortcuts at no extra cost.
+- **Snapshot:** widgets and controls never talk to the bike or open the ride store. The app writes one small file, the widget snapshot, to the App Group container: parked place, fuel, odometer, this week's totals, pinned places and whether a ride is recording. It is written only when something changed and at most once every 30 seconds, so a widget can be up to 30 seconds behind. The one exception is when iOS is about to suspend the app with a change still waiting: the change is written early.
+- **Privacy:** the snapshot holds the parked location and the pinned places, so it stays in that container. It is never logged, exported or sent anywhere. Clearing the parked location removes it from the snapshot and deletes the cached map image.
+- **No dates or times** on any widget or control.
+- **Intents:** the buttons and controls are App Intents that run in the app. Starting a sortie during an auto-detected ride turns that ride into the sortie.
+- **Live Activity:** a sortie started while the app is in the background can be refused a Live Activity by iOS. The recording does not depend on it.
+- **Lock screen buttons:** if iOS opens the app instead of running the button, the widget's link asks the app for the same action.
+
+**Verified in the Simulator:** every size and style, tinted icons, starting and ending a sortie from the home screen with the app closed, ending one from the lock screen control, saving a pin from Control Center, and opening Apple Maps from Directions.
+
+**Not verified on a phone yet:** widget sizes on other phones, starting a sortie without the app opening, the lock screen buttons, the light button in tinted mode, the controls on the Action button, and the map drawn by the timeline.
+
+**Skipped:** a bike status widget, because the connection only matters while riding and the Live Activity shows it then.
 
 ## Ride data and bike photo
 
