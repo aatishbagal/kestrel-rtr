@@ -395,7 +395,9 @@ struct GarageLine: View {
     }
 }
 
+#if DEBUG
 #Preview("Garage", traits: .seededData) {
     GarageScreen(opened: .constant(nil))
         .preferredColorScheme(.dark)
 }
+#endif

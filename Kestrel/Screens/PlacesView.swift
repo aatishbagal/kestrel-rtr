@@ -369,6 +369,7 @@ private struct PlacesListSheet: View {
     }
 }
 
+#if DEBUG
 #Preview("Places", traits: .seededData) {
     @Previewable @Environment(\.modelContext) var modelContext
     @Previewable @State var cameraPosition = MapCameraPosition.userLocation(fallback: .automatic)
@@ -403,3 +404,4 @@ private struct PlacesListSheet: View {
     .modelContainer(container)
     .preferredColorScheme(.dark)
 }
+#endif

@@ -85,6 +85,7 @@ extension Array where Element == Place {
     }
 }
 
+#if DEBUG
 #Preview {
     VStack(spacing: 10) {
         ForEach(PreviewSeedData.pinnedPlaces) { place in
@@ -97,3 +98,4 @@ extension Array where Element == Place {
     .background(Color.background)
     .preferredColorScheme(.dark)
 }
+#endif

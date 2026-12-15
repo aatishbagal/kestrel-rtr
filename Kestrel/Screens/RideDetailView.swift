@@ -221,6 +221,7 @@ struct RideDetailHeader: View {
     }
 }
 
+#if DEBUG
 #Preview("Sortie", traits: .seededData) {
     @Previewable @Query(sort: \Ride.startDate, order: .reverse) var rides: [Ride]
     NavigationStack {
@@ -240,3 +241,4 @@ struct RideDetailHeader: View {
     }
     .preferredColorScheme(.dark)
 }
+#endif

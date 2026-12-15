@@ -366,6 +366,7 @@ extension View {
     }
 }
 
+#if DEBUG
 #Preview(traits: .seededData) {
     @Previewable @Environment(\.modelContext) var modelContext
     let bikeService = MockBikeService()
@@ -377,3 +378,4 @@ extension View {
             await session.run()
         }
 }
+#endif

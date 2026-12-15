@@ -42,6 +42,7 @@ extension Ride {
     }
 }
 
+#if DEBUG
 #Preview {
     let rides = PreviewSeedData.rides(relativeTo: .now)
     VStack(spacing: 10) {
@@ -53,3 +54,4 @@ extension Ride {
     .background(Color.background)
     .preferredColorScheme(.dark)
 }
+#endif

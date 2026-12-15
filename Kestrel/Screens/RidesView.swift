@@ -138,6 +138,7 @@ private extension Ride {
     }
 }
 
+#if DEBUG
 #Preview("Rides", traits: .seededData) {
     RidesView()
         .preferredColorScheme(.dark)
@@ -148,3 +149,4 @@ private extension Ride {
         .modelContainer(for: Ride.self, inMemory: true)
         .preferredColorScheme(.dark)
 }
+#endif

@@ -84,9 +84,11 @@ struct HomeView: View {
     }
 }
 
+#if DEBUG
 #Preview(traits: .seededData) {
     @Previewable @Environment(\.modelContext) var modelContext
     let session = RideRecordingService(bikeService: MockBikeService(status: .disconnected), locationProvider: CoreLocationProvider(), modelContext: modelContext)
     HomeView(session: session) { _ in }
         .preferredColorScheme(.dark)
 }
+#endif

@@ -379,6 +379,7 @@ struct LocationNote: View {
     }
 }
 
+#if DEBUG
 #Preview("Route", traits: .seededData) {
     @Previewable @Environment(\.modelContext) var modelContext
     @Previewable @State var scenario = NavigationServices.FakeScenario.route
@@ -406,3 +407,4 @@ struct LocationNote: View {
     }
     .preferredColorScheme(.dark)
 }
+#endif
