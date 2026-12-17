@@ -91,12 +91,17 @@ Rides, places, the bike and the Garage are stored with SwiftData and synced to t
 - **Building your own copy:** register the container under your own team. With a free Apple developer account, which cannot use iCloud, remove the iCloud capability; Kestrel then keeps its data on the device only.
 - **Before relying on sync:** Xcode builds use CloudKit's development environment, which can be reset. Deploy the schema to production in the [CloudKit Console](https://icloud.developer.apple.com/) and set the iCloud container environment to Production in the entitlements. Redeploy after every schema change. This is a manual step.
 
+## Website
+
+The project website, PLACEHOLDER: website URL, is not live yet. Its source is the [`site/`](site/) folder: one static page with no build step. [docs/SITE.md](docs/SITE.md) explains how to change it and how it is deployed.
+
 ## Documentation
 
 - [docs/PROTOCOL.md](docs/PROTOCOL.md): the cluster protocol as far as it is known
 - [docs/DESIGN.md](docs/DESIGN.md) and [docs/SCREENS_AND_DATA.md](docs/SCREENS_AND_DATA.md): design rules and every screen
 - [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md): fonts, icons and other third-party material
 - [docs/RELEASING.md](docs/RELEASING.md): how a release is cut
+- [docs/SITE.md](docs/SITE.md): the website, its checks and its deployment
 - [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md)
 
 ## Trademarks
