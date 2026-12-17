@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Kestrel drawn screens</title>
+<link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=panchang@600&display=swap">
+<style>
+:root{color-scheme:dark;
+--background:#000;--box:#1C1C1E;--box-raised:#2C2C2E;--bone:#DAD8D4;
+--bone-2:rgba(218,216,212,.6);--bone-3:rgba(218,216,212,.35);--ink:#000;--red:#D02830;
+--sheet:#0c0c0d;
+--panchang:"SF Pro Display",-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;
+--sf:-apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sheet);color:var(--bone);font:15px/1.5 var(--sf);overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+/* Watch screen, 1 CSS px = 1 pt before zoom */
+.zoom{zoom:var(--z,1.5)}
+.watch{position:relative;width:var(--w);height:var(--h);border-radius:var(--r);background:var(--background);overflow:hidden;
+ outline:7px solid #161617;outline-offset:6px;margin:13px;font-family:var(--sf);color:var(--bone)}
+.bar{height:var(--bar);display:flex;align-items:flex-end;justify-content:space-between;padding:0 calc(var(--m) + 8px) 4px calc(var(--m) + 10px);font-size:15px;font-weight:600}
+.bar .st{font-size:14px;font-weight:600;color:var(--bone);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.bar .st.dim{color:var(--bone-2)}
+.bar .clock{color:var(--bone);font-variant-numeric:tabular-nums}
+.content{position:absolute;left:var(--m);right:var(--m);top:var(--bar);bottom:0;padding-top:4px;display:flex;flex-direction:column;gap:var(--gap)}
+.box{background:var(--box);border-radius:22px;padding:var(--pad);position:relative;overflow:hidden}
+.num{font-family:var(--panchang);font-stretch:expanded;font-weight:600;line-height:1;letter-spacing:.01em;white-space:nowrap}
+.unit{font-size:13px;color:var(--bone-2);line-height:1.2}
+.cap{font-size:12px;color:var(--bone-2);line-height:1.25;white-space:nowrap}
+.aod .clock{color:var(--bone-2)}
+.aod .box{background:transparent}
+.aod .hide-aod{visibility:hidden}
+svg{display:block}
+.tile{border-radius:22px;padding:8px 10px}
+.tile .tv{display:flex;align-items:baseline;gap:3px;flex-wrap:wrap}
+.tile .cap{margin-top:3px}
+.compact{display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:22px;padding:8px 12px}
+.compact .l{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--bone-2)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.title{font-family:var(--panchang);font-stretch:expanded;font-weight:600;font-size:17px;text-transform:uppercase;line-height:1.15;padding:2px 4px 0}
+.light{background:var(--bone);color:var(--ink);border-radius:999px;height:44px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:17px;flex:none}
+.scrollhint{position:absolute;left:0;right:0;bottom:0;height:18px;background:linear-gradient(transparent,#000)}
+:root{--panchang:"Panchang","SF Pro Display",-apple-system,system-ui,sans-serif}
+.s-phone{position:relative;width:300px;height:620px;border-radius:52px;background:#000;box-shadow:0 0 0 9px #161617,0 0 0 10px #2a2a2c;overflow:hidden;flex:none;color:var(--bone);font-family:var(--sf)}
+.s-ps{position:absolute;inset:0;padding:54px 14px 0;display:flex;flex-direction:column;gap:10px;font-size:15px}
+.s-island{position:absolute;top:11px;left:50%;width:96px;height:28px;border-radius:20px;background:#000;transform:translateX(-50%);box-shadow:0 0 0 1px #111}
+.s-sb{position:absolute;top:16px;left:30px;right:26px;display:flex;justify-content:space-between;font-size:15px;font-weight:600}
+.s-hd{display:flex;justify-content:space-between;align-items:baseline;padding:4px 4px 0;font-size:14px}
+.s-hd .t{font-family:var(--panchang);font-stretch:expanded;font-weight:600;font-size:20px}
+.s-line{font-size:13px;color:var(--bone-2);padding:0 4px}
+.s-pb{background:var(--box);border-radius:28px;padding:14px 16px;position:relative;overflow:hidden}
+.s-pt{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.s-pt2{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.s-tl{background:var(--box);border-radius:18px;padding:10px 12px}
+.s-tl .v{font-family:var(--panchang);font-stretch:expanded;font-weight:600;font-size:18px;line-height:1.1}
+.s-tl .v small{font-family:var(--sf);font-size:11px;color:var(--bone-2);font-weight:400}
+.s-tl .c{font-size:11.5px;color:var(--bone-2);margin-top:3px}
+.s-land{position:relative;width:956px;height:440px;border-radius:56px;background:#000;box-shadow:0 0 0 10px #161617,0 0 0 11px #2a2a2c;overflow:hidden;color:var(--bone);font-family:var(--sf)}
+.s-island2{position:absolute;left:11px;top:50%;width:37px;height:126px;border-radius:20px;background:#0a0a0a;transform:translateY(-50%)}
+.s-home{position:absolute;bottom:8px;left:50%;width:220px;height:5px;border-radius:3px;background:rgba(218,216,212,.5);transform:translateX(-50%)}
+.s-b{position:absolute;background:var(--box);border-radius:28px;overflow:hidden;padding:16px}
+.s-t{font-size:15px;color:var(--bone-2)}.s-u{font-size:17px;color:var(--bone-2)}
+.s-garage{width:300px;background:#000;border-radius:28px;padding:10px;display:flex;flex-direction:column;gap:8px;color:var(--bone);font-family:var(--sf)}
+.s-gr{background:var(--box);border-radius:22px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;gap:10px}
+.s-gr .s-t{font-size:13px;margin-top:2px}
+.s-gr small{font-family:var(--sf);font-size:12px;color:var(--bone-2);font-weight:400}
+.s-chip{font-family:var(--sf);font-size:13px;font-weight:600;background:var(--bone);color:#000;border-radius:999px;padding:4px 10px;letter-spacing:0}
+html,body{margin:0;background:var(--background);overflow:hidden}
+#out{position:absolute;left:0;top:0}
+.s-phone,.s-land{box-shadow:none;border-radius:0}
+.s-island,.s-island2,.s-home{display:none}
+.watch{outline:none;margin:0;border-radius:0}
+.s-garage{border-radius:0}
+</style>
+</head>
+<body>
+<div id="out"></div>
+<script>
+const DEVICES = {
+  '42': { name: '42 mm', sub: 'Series 10 and later, 187 × 223 pt', w: 187, h: 223, r: 36, bar: 30, m: 8, pad: 8, gap: 5, hero: 46, num: 28, arrow: 70 },
+  '46': { name: '46 mm', sub: 'Series 10 and later, 208 × 248 pt', w: 208, h: 248, r: 40, bar: 34, m: 8, pad: 10, gap: 6, hero: 52, num: 32, arrow: 84 },
+  '49': { name: '49 mm Ultra', sub: 'Ultra 3, 211 × 257 pt', w: 211, h: 257, r: 42, bar: 36, m: 9, pad: 10, gap: 6, hero: 56, num: 34, arrow: 86 },
+};
+const SLANT = Math.tan(14 * Math.PI / 180);
+const C = { bone: '#DAD8D4', raised: '#2C2C2E', red: '#D02830', ink: '#000', bone3: 'rgba(218,216,212,.35)' };
+let uid = 0;
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Tachometer: 25 bars, one per 500 rpm, 0 to 12,000. Bars from 9,000 are red. Labels every 2,000 rpm.
+function tach(W, rpm, bh, labels, ls = 10.5) {
+  const n = 25, g = 0.9, sl = bh * SLANT, bw = (W - sl) / (n + (n - 1) * g), firstRed = 18;
+  const f = rpm == null ? 0 : Math.min(rpm / 12000, 1), edge = (W - sl) * f, id = 'c' + (++uid);
+  let base = '', lit = '';
+  for (let i = 0; i < n; i++) {
+    const x = i * bw * (1 + g), p = `${x},${bh} ${x + sl},0 ${x + sl + bw},0 ${x + bw},${bh}`;
+    const t = i < firstRed ? 0 : (i - firstRed) / (n - 1 - firstRed);
+    base += `<polygon points="${p}" fill="${C.raised}"/>`;
+    if (i >= firstRed) base += `<polygon points="${p}" fill="${C.red}" fill-opacity="${(0.15 + 0.25 * t).toFixed(2)}"/>`;
+    lit += i < firstRed ? `<polygon points="${p}" fill="${C.bone}"/>` : `<polygon points="${p}" fill="${C.red}" fill-opacity="${(0.75 + 0.25 * t).toFixed(2)}"/>`;
+  }
+  let lab = '';
+  const lh = labels ? Math.round(ls * 1.3) : 0;
+  if (labels) for (let v = 0; v <= 12; v += 2) {
+    const x = (v * 2) * bw * (1 + g) + bw / 2, cx = Math.min(Math.max(x, ls * 0.4), W - ls * 0.6);
+    lab += `<text x="${cx}" y="${bh + lh}" fill="${C.bone3}" font-size="${ls}" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif">${v}</text>`;
+  }
+  return `<svg width="${W}" height="${bh + lh}" viewBox="0 0 ${W} ${bh + lh}" aria-hidden="true"><defs><clipPath id="${id}"><polygon points="${-sl},${bh} ${-sl},0 ${edge + sl},0 ${edge},${bh}"/></clipPath></defs>${base}<g clip-path="url(#${id})">${lit}</g>${lab}</svg>`;
+}
+
+// Fuel gauge: 8 slanted segments, lit from the left. One lit segment alone is red. Unknown: all unlit.
+function fuel(W, bars, h) {
+  const n = 8, gap = 3, sl = h * SLANT, sw = (W - sl - gap * (n - 1)) / n;
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const x = i * (sw + gap), on = bars != null && i < bars;
+    const fill = !on ? C.raised : bars === 1 ? C.red : C.bone;
+    s += `<polygon points="${x},${h} ${x + sl},0 ${x + sl + sw},0 ${x + sw},${h}" fill="${fill}"/>`;
+  }
+  return `<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" aria-hidden="true">${s}</svg>`;
+}
+
+// Riding mode strip: Rain, Urban, Sport; active at full opacity, others at 30%.
+function modeStrip(W, mode, h, fs = 10) {
+  const order = ['rain', 'urban', 'sport'], gap = 3, half = h * SLANT / 2, sw = (W - 2 * gap - 2 * half) / 3;
+  let s = '';
+  order.forEach((m, i) => {
+    const x = half + i * (sw + gap), op = m === mode ? 1 : 0.3;
+    s += `<g opacity="${op}"><polygon points="${x - half},${h} ${x + half},0 ${x + sw + half},0 ${x + sw - half},${h}" fill="${C.bone}"/>
+      <text x="${x + sw / 2}" y="${h / 2 + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="700" letter-spacing=".04em" fill="${C.ink}" font-family="-apple-system,system-ui,sans-serif">${m.toUpperCase()}</text></g>`;
+  });
+  return `<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" aria-hidden="true">${s}</svg>`;
+}
+
+// Simple stand-ins for SF Symbols. The real symbol names are in spec.md.
+const SYM = {
+  straight: '<path d="M50 90V24" /><path d="M28 44 50 18 72 44" />',
+  right: '<path d="M32 92V56q0-18 18-18h26" /><path d="M64 18l22 20-22 20" />',
+  left: '<g transform="translate(100 0) scale(-1 1)"><path d="M32 92V56q0-18 18-18h26" /><path d="M64 18l22 20-22 20" /></g>',
+  slight: '<path d="M38 92V66l36-38" /><path d="M50 24h28v28" />',
+  uturn: '<path d="M70 92V44q0-22-20-22T30 44v24" /><path d="M14 54l16 20 16-20" />',
+  round: '<path d="M50 92V70" /><path d="M50 70a22 22 0 1 1 22-22" /><path d="M58 40l14 10 10-14" />',
+  flag: '<path d="M30 92V14" /><path d="M30 16h46v30H30" /><path d="M30 31h46M45 16v30M61 16v30" stroke-width="5" opacity=".6"/>',
+  house: '<path d="M14 48 50 16l36 32M26 40v46h48V40M42 86V62h16v24" />',
+  case: '<path d="M14 34h72v50H14zM36 34V22h28v12M14 54h72" />',
+  pin: '<path d="M50 90S20 58 20 38a30 30 0 0 1 60 0c0 20-30 52-30 52Z" /><circle cx="50" cy="38" r="9" />',
+  walk: '<circle cx="54" cy="14" r="7" /><path d="M50 30 40 58l16 14 4 22M50 30l18 18 14 2M44 42l-16 10-4 14M40 58 30 92" />',
+  play: '<path d="M30 16 82 50 30 84Z" />',
+  plus: '<path d="M50 18v64M18 50h64" />',
+  pump: '<path d="M22 88V20q0-6 6-6h28q6 0 6 6v68M16 88h52M30 30h24v18H30zM62 40h10q6 0 6 6v28q0 6 6 6V40l-8-10" />',
+};
+function sym(name, size, opts = '') {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" fill="none" stroke="${C.bone}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${opts}>${SYM[name]}</svg>`;
+}
+// Filled stand-ins: location.north.fill (rotated by bearing), heart.fill, motorcycle.
+const FILLED = {
+  north: '<path d="M50 6 84 90 50 72 16 90Z"/>',
+  heart: '<path d="M50 88C20 66 8 50 8 32 8 18 19 8 32 8c8 0 14 4 18 10 4-6 10-10 18-10 13 0 24 10 24 24 0 18-12 34-42 56Z"/>',
+  moto: '<circle cx="20" cy="68" r="14" fill="none" stroke="#DAD8D4" stroke-width="8"/><circle cx="80" cy="68" r="14" fill="none" stroke="#DAD8D4" stroke-width="8"/><path d="M20 68 42 40h26l12 28M50 40l-6-12h-12M62 40l8-12h12" fill="none" stroke="#DAD8D4" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+function fsym(name, size, rotate = 0) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" fill="${C.bone}" aria-hidden="true"><g transform="rotate(${rotate} 50 50)">${FILLED[name]}</g></svg>`;
+}
+// StatBox at Watch size: number with its unit, title under it.
+function statTile(title, value, unit, d, opts = {}) {
+  const glow = opts.glow ? 'background-image:radial-gradient(circle 180px at 0% 0%, rgba(208,40,48,.32), transparent);' : '';
+  return `<div class="box tile ${opts.cls || ''}" style="${glow}"><div class="tv"><span class="num" style="font-size:${opts.size || 20}px">${esc(value)}</span>${unit ? `<span class="unit">${esc(unit)}</span>` : ''}</div><div class="cap">${esc(title)}</div></div>`;
+}
+function spinner(size) {
+  let s = '';
+  for (let i = 0; i < 8; i++) s += `<line x1="50" y1="12" x2="50" y2="30" transform="rotate(${i * 45} 50 50)" stroke-opacity="${(0.25 + i * 0.1).toFixed(2)}"/>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" stroke="${C.bone}" stroke-width="10" stroke-linecap="round" aria-hidden="true">${s}</svg>`;
+}
+function watch(d, aod, top, body) {
+  return `<div class="watch ${aod ? 'aod' : ''}" style="--w:${d.w}px;--h:${d.h}px;--r:${d.r}px;--bar:${d.bar}px;--m:${d.m}px;--pad:${d.pad}px;--gap:${d.gap}px">
+    <div class="bar"><span class="st ${top && top.dim ? 'dim' : ''}">${top ? esc(top.t) : ''}</span><span class="clock">10:09</span></div>
+    <div class="content">${body}</div></div>`;
+}
+// Portrait ride screen, 300 x 620.
+function sitePhone() {
+  const W = 272;
+  return `<div class="s-phone"><div class="s-ps"><div class="s-island"></div><div class="s-sb"><span>8:58</span><span>5G</span></div>
+    <div class="s-hd"><span class="t">RTR 200 4V</span><span>Connected</span></div>
+    <div class="s-line">Ride detected · recording since 8:46</div>
+    <div class="s-pb" style="background-image:radial-gradient(circle 240px at 0% 100%,rgba(208,40,48,.38),transparent)">
+      <div style="display:flex;align-items:flex-end;gap:6px"><span class="num" style="font-size:64px">74</span><span class="unit" style="margin-bottom:8px">km/h</span></div>
+      <div style="margin-top:12px">${tach(W - 32, 6400, 16, true)}</div>
+      <div style="margin-top:12px;display:flex;justify-content:center">${modeStrip(180, 'sport', 17)}</div>
+    </div>
+    <div class="s-pt"><div class="s-tl"><div class="v">3</div><div class="c">Gear</div></div><div class="s-tl"><div class="v">6,400</div><div class="c">RPM</div></div><div class="s-tl"><div class="v">112 <small>bpm</small></div><div class="c">Heart</div></div></div>
+    <div class="s-pt2"><div class="s-tl"><div class="v">12:41</div><div class="c">Time</div></div><div class="s-tl"><div class="v">5.2 <small>km</small></div><div class="c">Distance</div></div></div>
+    <div class="s-tl" style="display:flex;align-items:center;gap:8px">${sym('pump', 14)}${fuel(200, 6, 12)}<span class="c" style="margin:0 0 0 auto">6/8</span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;margin-bottom:34px"><div style="height:46px;border-radius:999px;background:var(--bone);color:#000;display:flex;align-items:center;justify-content:center;font-weight:600">Navigate</div><div style="height:46px;border-radius:999px;background:var(--box);display:flex;align-items:center;justify-content:center;font-weight:600">End ride</div></div>
+  </div></div>`;
+}
+// Landscape dashboard (layout A), drawn at 956 x 440 points.
+function siteDash() {
+  const L = 78, T = 10, W = 956 - 156, H = 440 - 10 - 21 - 40, g = 12, col = (W - 2 * g) / 3, leftW = col * 2 + g, rowH = 84, spH = H - rowH - g;
+  const b = (x, y, w, h, inner, extra = '') => `<div class="s-b" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;${extra}">${inner}</div>`;
+  const stats = [['Time', '12:41', ''], ['Distance', '5.2', 'km'], ['Heart', '112', 'bpm']];
+  const sw = (leftW - 2 * g) / 3, topH = Math.round((H - g) * 0.56), botH = H - g - topH;
+  let out = b(0, 0, leftW, spH, `<div style="position:absolute;inset:0;padding:18px;display:flex;flex-direction:column;justify-content:center;background-image:radial-gradient(circle 420px at 0% 100%,rgba(208,40,48,.36),transparent)">
+      <div style="display:flex;align-items:baseline;gap:10px"><span class="num" style="font-size:112px">74</span><span class="s-u">km/h</span></div>
+      <div style="margin-top:14px">${tach(leftW - 36, 6400, 26, true, 15)}</div>
+      <div style="margin-top:14px;height:24px">${modeStrip(280, 'sport', 24, 13)}</div></div>
+      <div style="position:absolute;right:16px;top:16px;width:91px;height:101px;border-radius:20px;background:var(--box-raised);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px"><div class="num" style="font-size:53px">3</div><div class="s-t">Gear</div></div>`);
+  stats.forEach(([t, n, u], i) => { out += b(i * (sw + g), spH + g, sw, rowH, `<div><span class="num" style="font-size:28px">${n}</span>${u ? ` <span class="s-u" style="font-size:15px">${u}</span>` : ''}</div><div class="s-t" style="margin-top:6px">${t}</div>`, 'border-radius:22px;padding:14px 16px'); });
+  out += b(leftW + g, 0, col, topH, `<div style="display:flex;align-items:center;gap:14px">${sym('right', 100)}<div><div class="num" style="font-size:60px">300</div><div class="s-u" style="margin-top:4px">m</div></div></div>
+      <div style="margin-top:12px;font-size:20px;font-weight:600">Riverside Avenue</div><div style="position:absolute;left:16px;bottom:14px;font-size:15px;color:var(--bone-2)">Arrive 9:23 · 8.1 km left</div>`, 'background-image:radial-gradient(circle 300px at 50% 0%,rgba(208,40,48,.3),transparent)');
+  out += b(leftW + g, topH + g, col, botH, `<div class="s-t" style="margin-bottom:10px">Fuel</div><div style="display:flex;align-items:center;gap:8px">${sym('pump', 20)}${fuel(col - 60, 6, 22)}</div><div style="margin-top:10px;font-size:15px;color:var(--bone-2)">Updated just now</div>`);
+  return `<div class="s-land"><div class="s-island2"></div><div class="s-home"></div><div style="position:absolute;left:${L}px;top:${T}px;width:${W}px;height:${440 - T - 21}px">
+    <div style="display:flex;justify-content:space-between;align-items:center;height:30px"><span style="font-size:17px;font-weight:600">Sortie <span style="color:var(--bone-2);font-weight:500;margin-left:10px">Navigating to Home</span></span><span style="display:flex;gap:18px;align-items:baseline"><span style="font-size:17px;font-weight:600">Connected</span><span class="num" style="font-size:22px">8:58</span></span></div>
+    <div style="position:absolute;left:0;right:0;top:40px;bottom:0">${out}</div></div></div>`;
+}
+function siteWatch(kind) {
+  const d = DEVICES['46'], inner = d.w - 2 * d.m - 2 * d.pad;
+  if (kind === 'nav') return watch(d, false, null, `<div class="box" style="background-image:radial-gradient(circle 240px at 50% 0%, rgba(208,40,48,.35), transparent)">
+      <div style="display:flex;align-items:center;gap:8px">${sym('right', d.arrow)}<div style="display:flex;flex-direction:column;gap:3px"><div class="num" style="font-size:35px">300</div><div class="unit">m</div></div></div>
+      <div style="margin-top:8px;font-weight:600;font-size:17px;line-height:1.2">Riverside Avenue</div></div>
+      <div style="font-size:14px;color:var(--bone-2);text-align:center">Arrive 9:23 · 8.1 km left</div>`);
+  return watch(d, false, { t: 'Connected' }, `
+    <div class="box" style="background-image:radial-gradient(circle 240px at 0% 100%, rgba(208,40,48,.34), transparent)">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div style="display:flex;flex-direction:column;gap:3px"><div class="num" style="font-size:${d.hero}px;height:${d.hero}px">74</div><div class="unit">km/h</div></div>
+        <div style="background:var(--box-raised);border-radius:16px;width:50px;height:56px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px"><div class="num" style="font-size:${d.num}px">3</div><div class="cap">Gear</div></div>
+      </div>
+      <div style="margin-top:8px">${tach(inner, 6400, 14, true)}</div>
+      <div style="margin-top:8px;display:flex;justify-content:center">${modeStrip(150, 'sport', 15)}</div>
+    </div>
+    <div class="box" style="padding-top:8px;padding-bottom:8px"><div style="display:flex;align-items:center;gap:6px">${sym('pump', 13)}${fuel(inner - 19, 6, 10)}</div><div class="cap" style="margin-top:4px">Updated just now</div></div>`);
+}
+// Small Garage card, 300 wide.
+function siteGarage() {
+  const row = (t, v, c) => `<div class="s-gr"><div><div style="font-weight:600">${t}</div><div class="s-t">${c}</div></div><div class="num" style="font-size:20px">${v}</div></div>`;
+  return `<div class="s-garage">${row('Fuel economy', '41.8 <small>km/l</small>', 'Last fill 3 days ago')}${row('Estimated range', '~170 <small>km</small>', 'An estimate, not a bike reading')}${row('Next service', '1,240 <small>km</small>', 'Or by 14 Feb')}${row('Insurance', '<span class="s-chip">Valid</span>', 'Expires in 212 days')}</div>`;
+}
+const screens = { dashboard: siteDash, ride: sitePhone, 'watch-nav': () => siteWatch('nav'), 'watch-bike': () => siteWatch('bike'), garage: siteGarage };
+const name = new URLSearchParams(location.search).get('s') || 'dashboard';
+document.getElementById('out').innerHTML = screens[name]();
+</script>
+</body>
+</html>
