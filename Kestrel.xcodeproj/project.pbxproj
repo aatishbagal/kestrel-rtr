@@ -44,6 +44,13 @@
 			remoteGlobalIDString = 4B0000000000000000000010;
 			remoteInfo = Kestrel;
 		};
+		6A0000000000000000000007 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 4B0000000000000000000001 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4B0000000000000000000010;
+			remoteInfo = Kestrel;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -72,8 +79,6 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
-		4C0000000000000000000002 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
-		4C0000000000000000000003 /* Local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Local.xcconfig.example; sourceTree = "<group>"; };
 		0D962C7E30D1955A003B179A /* KestrelLiveActivityExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = KestrelLiveActivityExtension.entitlements; sourceTree = "<group>"; };
 		0DA8192930CB274500CA6357 /* KestrelWatch Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "KestrelWatch Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		0DA8193530CB27D000CA6357 /* KestrelWatch-Watch-App-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "KestrelWatch-Watch-App-Info.plist"; sourceTree = "<group>"; };
@@ -82,6 +87,9 @@
 		0DC07FC230C9289000C3CC54 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		4B000000000000000000001A /* Kestrel.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Kestrel.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		4B000000000000000000005A /* KestrelTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KestrelTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		4C0000000000000000000002 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
+		4C0000000000000000000003 /* Local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Local.xcconfig.example; sourceTree = "<group>"; };
+		6A0000000000000000000001 /* KestrelScreenshots.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = KestrelScreenshots.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -157,6 +165,11 @@
 			path = KestrelTests;
 			sourceTree = "<group>";
 		};
+		6A0000000000000000000002 /* KestrelScreenshots */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = KestrelScreenshots;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -199,18 +212,16 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		6A0000000000000000000004 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
-		4C0000000000000000000001 /* Config */ = {
-			isa = PBXGroup;
-			children = (
-				4C0000000000000000000002 /* Shared.xcconfig */,
-				4C0000000000000000000003 /* Local.xcconfig.example */,
-			);
-			path = Config;
-			sourceTree = "<group>";
-		};
 		0DC07FBF30C9289000C3CC54 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
@@ -228,6 +239,7 @@
 				0DA8193530CB27D000CA6357 /* KestrelWatch-Watch-App-Info.plist */,
 				4B0000000000000000000004 /* Kestrel */,
 				4B0000000000000000000054 /* KestrelTests */,
+				6A0000000000000000000002 /* KestrelScreenshots */,
 				0DC07FC430C9289000C3CC54 /* KestrelLiveActivity */,
 				0DA8192A30CB274500CA6357 /* KestrelWatch Watch App */,
 				0DC07FBF30C9289000C3CC54 /* Frameworks */,
@@ -242,8 +254,18 @@
 				4B000000000000000000005A /* KestrelTests.xctest */,
 				0DC07FBE30C9289000C3CC54 /* KestrelLiveActivityExtension.appex */,
 				0DA8192930CB274500CA6357 /* KestrelWatch Watch App.app */,
+				6A0000000000000000000001 /* KestrelScreenshots.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		4C0000000000000000000001 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				4C0000000000000000000002 /* Shared.xcconfig */,
+				4C0000000000000000000003 /* Local.xcconfig.example */,
+			);
+			path = Config;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -349,6 +371,27 @@
 			productReference = 4B000000000000000000005A /* KestrelTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		6A0000000000000000000006 /* KestrelScreenshots */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 6A0000000000000000000009 /* Build configuration list for PBXNativeTarget "KestrelScreenshots" */;
+			buildPhases = (
+				6A0000000000000000000003 /* Sources */,
+				6A0000000000000000000004 /* Frameworks */,
+				6A0000000000000000000005 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				6A0000000000000000000008 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				6A0000000000000000000002 /* KestrelScreenshots */,
+			);
+			name = KestrelScreenshots;
+			productName = KestrelScreenshots;
+			productReference = 6A0000000000000000000001 /* KestrelScreenshots.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -370,6 +413,10 @@
 					};
 					4B0000000000000000000050 = {
 						CreatedOnToolsVersion = 27.0;
+						TestTargetID = 4B0000000000000000000010;
+					};
+					6A0000000000000000000006 = {
+						CreatedOnToolsVersion = 27.3;
 						TestTargetID = 4B0000000000000000000010;
 					};
 				};
@@ -400,6 +447,7 @@
 				4B0000000000000000000050 /* KestrelTests */,
 				0DC07FBD30C9289000C3CC54 /* KestrelLiveActivityExtension */,
 				0DA8192830CB274500CA6357 /* KestrelWatch Watch App */,
+				6A0000000000000000000006 /* KestrelScreenshots */,
 			);
 		};
 /* End PBXProject section */
@@ -427,6 +475,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		4B0000000000000000000056 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6A0000000000000000000005 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -464,6 +519,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		6A0000000000000000000003 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -481,6 +543,11 @@
 			isa = PBXTargetDependency;
 			target = 4B0000000000000000000010 /* Kestrel */;
 			targetProxy = 4B0000000000000000000053 /* PBXContainerItemProxy */;
+		};
+		6A0000000000000000000008 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4B0000000000000000000010 /* Kestrel */;
+			targetProxy = 6A0000000000000000000007 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -934,6 +1001,42 @@
 			};
 			name = Release;
 		};
+		6A000000000000000000000A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(KESTREL_DEVELOPMENT_TEAM)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(KESTREL_BUNDLE_ID_PREFIX).screenshots";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Kestrel;
+			};
+			name = Debug;
+		};
+		6A000000000000000000000B /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = "$(KESTREL_DEVELOPMENT_TEAM)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(KESTREL_BUNDLE_ID_PREFIX).screenshots";
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				TEST_TARGET_NAME = Kestrel;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -978,6 +1081,15 @@
 			buildConfigurations = (
 				4B000000000000000000005B /* Debug */,
 				4B000000000000000000005C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		6A0000000000000000000009 /* Build configuration list for PBXNativeTarget "KestrelScreenshots" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				6A000000000000000000000A /* Debug */,
+				6A000000000000000000000B /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
