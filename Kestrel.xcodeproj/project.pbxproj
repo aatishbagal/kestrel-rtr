@@ -753,6 +753,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Kestrel/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Kestrel;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Kestrel uses Bluetooth to connect to the bike you pair, read what its cluster reports, such as odometer and fuel, and reconnect on its own when you switch the ignition on, including while the app is in the background.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
@@ -797,6 +798,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Kestrel/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Kestrel;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Kestrel uses Bluetooth to connect to the bike you pair, read what its cluster reports, such as odometer and fuel, and reconnect on its own when you switch the ignition on, including while the app is in the background.";
 				INFOPLIST_KEY_NSLocationAlwaysAndWhenInUseUsageDescription = "Kestrel uses your location to record your rides and to guide you while navigating, including while your phone is locked or in your pocket. With Always, rides are also recorded when Kestrel detects them on its own after your bike connects.";
