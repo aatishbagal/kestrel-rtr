@@ -1,4 +1,5 @@
 import Foundation
+import RideActivity
 import SwiftData
 import Testing
 @testable import Kestrel
@@ -226,8 +227,15 @@ private func makeContext() throws -> ModelContext {
         let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any]
         let containers = plist?["com.apple.developer.icloud-container-identifiers"] as? [String]
         let services = plist?["com.apple.developer.icloud-services"] as? [String]
-        #expect(containers?.first == "iCloud.io.aatish.kestrel")
+        #expect(containers?.first == "$(KESTREL_ICLOUD_CONTAINER)")
         #expect(services?.contains("CloudKit") == true)
+    }
+
+    @Test func appGroupComesFromTheBuildSetting() {
+        let fromInfoPlist = Bundle.main.object(forInfoDictionaryKey: "KestrelAppGroup") as? String
+        #expect(fromInfoPlist == WidgetSnapshotStore.appGroup)
+        #expect(fromInfoPlist?.hasPrefix("group.") == true)
+        #expect(fromInfoPlist?.contains("$(") == false)
     }
 }
 

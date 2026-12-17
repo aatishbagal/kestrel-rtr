@@ -72,6 +72,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		4C0000000000000000000002 /* Shared.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Shared.xcconfig; sourceTree = "<group>"; };
+		4C0000000000000000000003 /* Local.xcconfig.example */ = {isa = PBXFileReference; lastKnownFileType = text; path = Local.xcconfig.example; sourceTree = "<group>"; };
 		0D962C7E30D1955A003B179A /* KestrelLiveActivityExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = KestrelLiveActivityExtension.entitlements; sourceTree = "<group>"; };
 		0DA8192930CB274500CA6357 /* KestrelWatch Watch App.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "KestrelWatch Watch App.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		0DA8193530CB27D000CA6357 /* KestrelWatch-Watch-App-Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "KestrelWatch-Watch-App-Info.plist"; sourceTree = "<group>"; };
@@ -200,6 +202,15 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		4C0000000000000000000001 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				4C0000000000000000000002 /* Shared.xcconfig */,
+				4C0000000000000000000003 /* Local.xcconfig.example */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
 		0DC07FBF30C9289000C3CC54 /* Frameworks */ = {
 			isa = PBXGroup;
 			children = (
@@ -212,6 +223,7 @@
 		4B0000000000000000000002 = {
 			isa = PBXGroup;
 			children = (
+				4C0000000000000000000001 /* Config */,
 				0D962C7E30D1955A003B179A /* KestrelLiveActivityExtension.entitlements */,
 				0DA8193530CB27D000CA6357 /* KestrelWatch-Watch-App-Info.plist */,
 				4B0000000000000000000004 /* Kestrel */,
@@ -506,7 +518,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_ENTITLEMENTS = "KestrelWatch Watch App/KestrelWatch Watch App.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2AKT9FNM69;
+				DEVELOPMENT_TEAM = "$(KESTREL_DEVELOPMENT_TEAM)";
 				ENABLE_PREVIEWS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
@@ -519,12 +531,12 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Kestrel;
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Kestrel starts a workout while you ride so your Watch stays awake for turn cues with your wrist down. The workout is discarded when the ride ends, and nothing is saved to Health.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.aatish.kestrel;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(KESTREL_BUNDLE_ID_PREFIX)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel.watchkitapp;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(KESTREL_BUNDLE_ID_PREFIX).watchkitapp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -572,7 +584,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_ENTITLEMENTS = "KestrelWatch Watch App/KestrelWatch Watch App.entitlements";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2AKT9FNM69;
+				DEVELOPMENT_TEAM = "$(KESTREL_DEVELOPMENT_TEAM)";
 				ENABLE_PREVIEWS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
@@ -585,12 +597,12 @@
 				INFOPLIST_KEY_CFBundleDisplayName = Kestrel;
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Kestrel starts a workout while you ride so your Watch stays awake for turn cues with your wrist down. The workout is discarded when the ride ends, and nothing is saved to Health.";
 				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown";
-				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = io.aatish.kestrel;
+				INFOPLIST_KEY_WKCompanionAppBundleIdentifier = "$(KESTREL_BUNDLE_ID_PREFIX)";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel.watchkitapp;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(KESTREL_BUNDLE_ID_PREFIX).watchkitapp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
@@ -638,7 +650,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_ENTITLEMENTS = KestrelLiveActivityExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2AKT9FNM69;
+				DEVELOPMENT_TEAM = "$(KESTREL_DEVELOPMENT_TEAM)";
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
@@ -654,7 +666,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel.KestrelLiveActivity;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(KESTREL_BUNDLE_ID_PREFIX).KestrelLiveActivity";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SKIP_INSTALL = YES;
@@ -700,7 +712,7 @@
 				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
 				CODE_SIGN_ENTITLEMENTS = KestrelLiveActivityExtension.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2AKT9FNM69;
+				DEVELOPMENT_TEAM = "$(KESTREL_DEVELOPMENT_TEAM)";
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
 				GCC_WARN_UNDECLARED_SELECTOR = YES;
@@ -716,7 +728,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel.KestrelLiveActivity;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(KESTREL_BUNDLE_ID_PREFIX).KestrelLiveActivity";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				SKIP_INSTALL = YES;
@@ -736,7 +748,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Kestrel/Kestrel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2AKT9FNM69;
+				DEVELOPMENT_TEAM = "$(KESTREL_DEVELOPMENT_TEAM)";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Kestrel/Info.plist;
@@ -755,7 +767,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(KESTREL_BUNDLE_ID_PREFIX)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -780,7 +792,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = Kestrel/Kestrel.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2AKT9FNM69;
+				DEVELOPMENT_TEAM = "$(KESTREL_DEVELOPMENT_TEAM)";
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Kestrel/Info.plist;
@@ -799,7 +811,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(KESTREL_BUNDLE_ID_PREFIX)";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				REGISTER_APP_GROUPS = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -819,6 +831,7 @@
 		};
 		4B0000000000000000000018 /* Debug */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 4C0000000000000000000002 /* Shared.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -853,6 +866,7 @@
 		};
 		4B0000000000000000000019 /* Release */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 4C0000000000000000000002 /* Shared.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -883,9 +897,9 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2AKT9FNM69;
+				DEVELOPMENT_TEAM = "$(KESTREL_DEVELOPMENT_TEAM)";
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(KESTREL_BUNDLE_ID_PREFIX).tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -903,9 +917,9 @@
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 2AKT9FNM69;
+				DEVELOPMENT_TEAM = "$(KESTREL_DEVELOPMENT_TEAM)";
 				GENERATE_INFOPLIST_FILE = YES;
-				PRODUCT_BUNDLE_IDENTIFIER = io.aatish.kestrel.tests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(KESTREL_BUNDLE_ID_PREFIX).tests";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;

@@ -3,7 +3,8 @@ import Foundation
 // One file in the app group container. Only the app writes it; a reader that finds it missing, damaged or written by a
 // newer version gets nil and shows its empty state.
 public struct WidgetSnapshotStore: Sendable {
-    public static let appGroup = "group.io.aatish.kestrel"
+    // KESTREL_APP_GROUP from Config/, written into each target's Info.plist.
+    public static let appGroup = Bundle.main.object(forInfoDictionaryKey: "KestrelAppGroup") as? String ?? "group.com.example.kestrel"
     public static let shared = WidgetSnapshotStore(
         directory: FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: appGroup)?
