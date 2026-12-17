@@ -1,23 +1,57 @@
 import BikeKit
+import NavKit
+import RideActivity
 import SwiftData
 import SwiftUI
 
 struct RootTabView: View {
     enum Destination: Hashable {
-        case home, rides, settings, navigate
+        case home, rides, settings, garage, navigate
     }
 
     let rideSession: RideRecordingService
     let places: ParkedLocationService
     let rideDeletion: RideDeletion
     let packetCapture: PacketCapture
+    let navigation: NavigationServices
+    let recentDestinations: RecentDestinations
 
     @State private var selection = Destination.home
+    @State private var placeSearch: PlaceSearchModel
     @State private var isShortRidePromptDeferred = false
+    @State private var isLocationProblemPresented = false
+    @State private var openedRideID: UUID?
+    @State private var openedGarageScreen: GarageDestination?
+    // A destination chosen outside the Navigate tab, such as a pinned place on Home; Navigate plans the
+    // route and clears it.
+    @State private var requestedDestination: NavigationDestination?
 
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
 
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(NotificationService.self) private var notifications: NotificationService?
+    @Environment(LiveActivityController.self) private var liveActivity: LiveActivityController?
+    @Environment(WidgetActionHandler.self) private var widgetActions: WidgetActionHandler?
+    @Environment(\.openURL) private var openURL
+
+    @Query private var bikes: [Bike]
+
+    init(
+        rideSession: RideRecordingService,
+        places: ParkedLocationService,
+        rideDeletion: RideDeletion,
+        packetCapture: PacketCapture,
+        navigation: NavigationServices,
+        recentDestinations: RecentDestinations
+    ) {
+        self.rideSession = rideSession
+        self.places = places
+        self.rideDeletion = rideDeletion
+        self.packetCapture = packetCapture
+        self.navigation = navigation
+        self.recentDestinations = recentDestinations
+        _placeSearch = State(initialValue: PlaceSearchModel(service: navigation.placeSearch))
+    }
 
     private var isShortRidePromptPresented: Binding<Bool> {
         Binding {
@@ -29,24 +63,95 @@ struct RootTabView: View {
         }
     }
 
+    private var tabs: some View {
+        TabView(selection: $selection) {
+            Tab("Home", systemImage: "house", value: .home) {
+                HomeView(session: rideSession, openTab: { selection = $0 }, openRoute: openRoute, openFuelLog: { openGarage(.fuel) })
+            }
+            Tab("Rides", systemImage: "road.lanes", value: .rides) {
+                RidesView(openedRideID: $openedRideID)
+            }
+            Tab("Settings", systemImage: "gearshape", value: .settings) {
+                SettingsView(session: rideSession, packetCapture: packetCapture, openGarage: { selection = .garage })
+            }
+            Tab("Garage", systemImage: "wrench.and.screwdriver", value: .garage) {
+                GarageScreen(opened: $openedGarageScreen)
+            }
+            Tab("Navigate", systemImage: "arrow.triangle.turn.up.right.diamond", value: .navigate, role: .search) {
+                NavigateView(
+                    places: places,
+                    services: navigation,
+                    recents: recentDestinations,
+                    search: placeSearch,
+                    requestedDestination: $requestedDestination
+                )
+            }
+        }
+    }
+
+    private func open(_ route: AppRoute) {
+        switch route {
+        case .ride(let id):
+            selection = .rides
+            openedRideID = id
+        case .document(let id):
+            openGarage(.document(id))
+        case .service:
+            openGarage(.service)
+        }
+    }
+
+    private func openGarage(_ destination: GarageDestination) {
+        openedGarageScreen = destination
+        selection = .garage
+    }
+
+    private func open(_ request: WidgetActionHandler.Request) {
+        switch request {
+        case .navigate(let destination):
+            rideSession.isRideScreenPresented = false
+            openRoute(to: destination)
+        case .places:
+            rideSession.isRideScreenPresented = false
+            selection = .navigate
+        case .locationProblem:
+            isLocationProblemPresented = true
+        }
+    }
+
+    private func openRoute(to destination: NavigationDestination) {
+        requestedDestination = destination
+        selection = .navigate
+    }
+
     var body: some View {
         @Bindable var rideSession = rideSession
 
-        TabView(selection: $selection) {
-            Tab("Home", systemImage: "house", value: .home) {
-                HomeView(session: rideSession) { selection = $0 }
-            }
-            Tab("Rides", systemImage: "road.lanes", value: .rides) {
-                RidesView()
-            }
-            Tab("Settings", systemImage: "gearshape", value: .settings) {
-                SettingsView(session: rideSession, packetCapture: packetCapture)
-            }
-            Tab("Navigate", systemImage: "arrow.triangle.turn.up.right.diamond", value: .navigate, role: .search) {
-                PlacesView(places: places)
-            }
-        }
+        tabs
         .tabBarMinimizeBehavior(.onScrollDown)
+        .onOpenURL { url in
+            if let link = WidgetActionLink(url) {
+                widgetActions?.open(link)
+                return
+            }
+            guard let id = RideActivityLink.rideID(from: url) else { return }
+            open(.ride(id))
+        }
+        .onChange(of: notifications?.openedRoute, initial: true) { _, route in
+            guard let route else { return }
+            notifications?.openedRoute = nil
+            // The ride screen covers the tabs; a ride in progress keeps recording in the accessory.
+            rideSession.isRideScreenPresented = false
+            open(route)
+        }
+        .onChange(of: widgetActions?.request, initial: true) { _, request in
+            guard let request else { return }
+            widgetActions?.request = nil
+            open(request)
+        }
+        .onChange(of: bikes.displayName) { _, name in
+            liveActivity?.bikeRenamed(name)
+        }
         .sensoryFeedback(trigger: rideSession.activeRide?.id) { old, new in
             guard isHapticsEnabled else { return nil }
             if old == nil, new != nil, rideSession.activeRide?.kind == .sortie { return .start }
@@ -59,7 +164,10 @@ struct RootTabView: View {
         .rideAccessory(rideSession, deletion: rideDeletion)
         .environment(rideDeletion)
         .fullScreenCover(isPresented: $rideSession.isRideScreenPresented) {
-            RideView(session: rideSession)
+            RideScreen(session: rideSession) {
+                rideSession.isRideScreenPresented = false
+                selection = .navigate
+            }
         }
         .alert("Short ride", isPresented: isShortRidePromptPresented, presenting: rideSession.pendingShortRide) { _ in
             Button("Save anyway") { rideSession.resolvePendingShortRide(saving: true) }
@@ -67,6 +175,16 @@ struct RootTabView: View {
             Button("Decide later", role: .cancel) {}
         } message: { pending in
             Text(shortRideMessage(for: pending))
+        }
+        .alert("Sortie not started", isPresented: $isLocationProblemPresented) {
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) {
+                    openURL(url)
+                }
+            }
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Kestrel can't use your location. Allow location access in Settings, then start the sortie again.")
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
@@ -97,6 +215,7 @@ struct RootTabView: View {
             guard !Task.isCancelled else { return }
             rideDeletion.tick(at: .now)
         }
+        .demoBanner()
     }
 
     private func shortRideMessage(for pending: RideRecordingService.PendingShortRide) -> String {
@@ -105,6 +224,7 @@ struct RootTabView: View {
         let cause = switch pending.reason {
         case .disconnected: "your bike disconnected"
         case .stopped: "you stopped moving"
+        case .rider: "you ended it outside the app"
         }
         return "Your \(distance) ride from \(time) ended when \(cause). Save it anyway or discard it?"
     }
@@ -183,14 +303,23 @@ private extension View {
     }
 }
 
+#if DEBUG
 #Preview(traits: .seededData) {
     @Previewable @Environment(\.modelContext) var modelContext
     let bikeService = MockBikeService()
     let locationProvider = CoreLocationProvider()
     let session = RideRecordingService(bikeService: bikeService, locationProvider: locationProvider, modelContext: modelContext)
     let places = ParkedLocationService(bikeService: bikeService, locationProvider: locationProvider, geocoder: MapKitPlaceGeocoder(), modelContext: modelContext)
-    RootTabView(rideSession: session, places: places, rideDeletion: RideDeletion(modelContext: modelContext), packetCapture: PacketCapture(bikeService: bikeService))
-        .preferredColorScheme(.dark)
+    RootTabView(
+        rideSession: session,
+        places: places,
+        rideDeletion: RideDeletion(modelContext: modelContext),
+        packetCapture: PacketCapture(bikeService: bikeService),
+        navigation: .fake(.route),
+        recentDestinations: RecentDestinations(defaults: UserDefaults(suiteName: "preview.navigate") ?? .standard)
+    )
+    .environment(NavigationSession())
+    .preferredColorScheme(.dark)
         .task {
             bikeService.start()
             async let recording: Void = session.run()
@@ -198,3 +327,4 @@ private extension View {
             _ = await (recording, parking)
         }
 }
+#endif

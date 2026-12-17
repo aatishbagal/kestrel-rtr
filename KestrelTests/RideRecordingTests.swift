@@ -1,4 +1,5 @@
 import BikeKit
+import BikeProtocol
 import Foundation
 import SwiftData
 import Testing
@@ -333,6 +334,37 @@ private final class Harness {
         #expect(try harness.savedRides().count == 1)
     }
 
+    @Test func reportsRideStartsAndEndsForTheLiveActivity() throws {
+        let harness = try Harness()
+        var events: [String] = []
+        harness.service.onRideEvent = { event in
+            switch event {
+            case .started(let ride): events.append("started \(ride.kind.rawValue)")
+            case .ended(let ride, let outcome): events.append("ended \(ride.kind.rawValue) \(outcome)")
+            }
+        }
+        harness.service.startSortie(at: harness.now)
+        harness.service.startSortie(at: harness.now)
+        harness.ride(seconds: 20, gpsKmh: 30, bikeKmh: 30)
+        harness.service.endRide(saving: true, at: harness.now)
+        harness.service.startSortie(at: harness.now)
+        harness.service.endRide(saving: false, at: harness.now)
+        harness.ride(seconds: 40, gpsKmh: 12, bikeKmh: 12, metresPerSecond: 1)
+        harness.ride(seconds: 125, gpsKmh: 0, connected: false)
+
+        #expect(events == ["started sortie", "ended sortie saved", "started sortie", "ended sortie discarded", "started auto", "ended auto awaitingDecision"])
+    }
+
+    @Test func tracksTheTopSpeedSoFar() throws {
+        let harness = try Harness()
+        harness.service.startSortie(at: harness.now)
+        #expect(harness.service.activeRide?.topSpeed == nil)
+        harness.ride(seconds: 5, gpsKmh: 40, bikeKmh: 40)
+        harness.ride(seconds: 5, gpsKmh: 70, bikeKmh: 72)
+        harness.ride(seconds: 5, gpsKmh: 20, bikeKmh: 20)
+        #expect(harness.service.activeRide?.topSpeed == 72)
+    }
+
     @Test func aDiscardedShortRideCanBeRestored() throws {
         let harness = try Harness()
         harness.ride(seconds: 40, gpsKmh: 12, bikeKmh: 12, metresPerSecond: 1)
@@ -448,5 +480,49 @@ private final class Harness {
         #expect(stats.rideCount == rides.count)
         #expect(stats.topSpeed == rides.map(\.topSpeed).max())
         #expect(stats.distance == rides.reduce(0) { $0 + $1.distance })
+    }
+}
+
+// Riding modes from heartbeat 56 are stored with their times in the ride record (0.18.0).
+@MainActor
+@Suite struct RideModeRecordingTests {
+    private func status(_ mode: RidingMode?, changedAt: Date?) -> BikeStatus {
+        BikeStatus(connection: .connected, telemetry: BikeTelemetry(speedKmh: 20, rpm: 3000, gear: .engaged(2), ridingMode: mode, ridingModeChangedAt: changedAt))
+    }
+
+    @Test func theStartModeAndEachChangeAreSavedWithTheirTimes() throws {
+        let harness = try Harness()
+        let service = harness.service
+        service.apply(status(.sport, changedAt: start.addingTimeInterval(-300)), at: start)
+        service.startSortie(at: start)
+        service.apply(status(.sport, changedAt: start.addingTimeInterval(-300)), at: start.addingTimeInterval(5))
+        service.apply(status(.rain, changedAt: start.addingTimeInterval(10)), at: start.addingTimeInterval(10))
+        service.apply(.disconnected, at: start.addingTimeInterval(20))
+        service.apply(status(.rain, changedAt: start.addingTimeInterval(30)), at: start.addingTimeInterval(30))
+        service.apply(status(.unknown(0x09), changedAt: start.addingTimeInterval(40)), at: start.addingTimeInterval(40))
+        service.apply(status(.urban, changedAt: start.addingTimeInterval(50)), at: start.addingTimeInterval(50))
+        service.endRide(saving: true, at: start.addingTimeInterval(60))
+        let ride = try #require(try harness.savedRides().first)
+        let changes = ride.modeChanges
+        #expect(changes.map(\.raw) == [0x02, 0x03, 0x09, 0x01])
+        #expect(changes.map(\.label) == ["Sport", "Rain", nil, "Urban"])
+        #expect(changes.map(\.date) == [0, 10, 40, 50].map { start.addingTimeInterval($0) })
+    }
+
+    @Test func aRideWithoutHeartbeatsStoresNothing() throws {
+        let harness = try Harness()
+        harness.service.apply(status(nil, changedAt: nil), at: start)
+        harness.service.startSortie(at: start)
+        harness.service.endRide(saving: true, at: start.addingTimeInterval(60))
+        let ride = try #require(try harness.savedRides().first)
+        #expect(ride.ridingModeChanges == nil)
+        #expect(ride.modeChanges.isEmpty)
+    }
+
+    @Test func storedChangesSurviveEncoding() throws {
+        let changes = [RideModeChange(date: start, mode: .sport), RideModeChange(date: start.addingTimeInterval(3), mode: .rain)]
+        #expect(RideModeChange.decode(RideModeChange.encode(changes)) == changes)
+        #expect(RideModeChange.encode([]) == nil)
+        #expect(RideModeChange.decode(nil).isEmpty)
     }
 }

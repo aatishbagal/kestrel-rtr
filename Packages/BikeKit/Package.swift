@@ -7,8 +7,11 @@ let package = Package(
     products: [
         .library(name: "BikeKit", targets: ["BikeKit"])
     ],
+    dependencies: [
+        .package(path: "../BikeProtocol")
+    ],
     targets: [
-        .target(name: "BikeKit"),
-        .testTarget(name: "BikeKitTests", dependencies: ["BikeKit"])
+        .target(name: "BikeKit", dependencies: ["BikeProtocol"]),
+        .testTarget(name: "BikeKitTests", dependencies: ["BikeKit", "BikeProtocol"])
     ]
 )

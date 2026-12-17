@@ -4,8 +4,9 @@ import Foundation
 import Observation
 import UIKit
 
-// A synthetic packet log for the Developer screen. There is no real Bluetooth link until milestone 4, so
-// "received" packets are built from the mock bike's state and "sent" packets only go into the log.
+// The Developer screen's traffic log. It records whatever the selected bike source reports: synthetic
+// 5501 chunks from the mock, or real notifications, reads and events from the read-only Bluetooth trial.
+// The manual sender and cluster tests only ever reach the mock and this log.
 @MainActor
 @Observable
 final class PacketCapture {
@@ -15,12 +16,30 @@ final class PacketCapture {
         case event
     }
 
+    nonisolated enum Origin: String, Codable, Sendable {
+        case mock
+        case realBike
+    }
+
     nonisolated struct Entry: Identifiable, Hashable, Sendable {
         let id: Int
         let date: Date
         let direction: Direction
         let packet: Packet?
+        var rawBytes: [UInt8]? = nil
         let note: String
+        var origin = Origin.mock
+        var isIdentifying = false
+        var maskedOffsets: Set<Int> = []
+        var marker: OwnerMarker?
+
+        var bytes: [UInt8]? {
+            packet?.bytes ?? rawBytes
+        }
+
+        var isSynthetic: Bool {
+            origin == .mock
+        }
     }
 
     struct TestRun: Hashable {
@@ -31,23 +50,46 @@ final class PacketCapture {
         var isFinished = false
     }
 
-    static let telemetryInterval = Duration.seconds(1)
     static let entryLimit = 10_000
+    // Entries from the bike source reach the list at most this often, in one change, so the Developer screen
+    // redraws a few times a second rather than once per entry. Times, order and sequence numbers are kept.
+    static let flushInterval = Duration.milliseconds(250)
 
     private(set) var entries: [Entry] = []
     private(set) var bikeStatus: BikeStatus
     private(set) var isOverridingBike = false
     private(set) var testRun: TestRun?
 
-    @ObservationIgnored private let bikeService: MockBikeService
+    @ObservationIgnored private let source: any BikeTrafficLogging
+    @ObservationIgnored private let mock: MockBikeService
+    @ObservationIgnored private let isMockActive: () -> Bool
     @ObservationIgnored private var captureTask: Task<Void, Never>?
     @ObservationIgnored private var testTask: Task<Void, Never>?
     @ObservationIgnored private var nextID = 0
+    @ObservationIgnored private var pending: [Entry] = []
+    @ObservationIgnored private var flushTask: Task<Void, Never>?
+    // How many batches have reached the list: each is one change the Developer screen redraws for.
+    @ObservationIgnored private(set) var batchCount = 0
 
-    init(bikeService: MockBikeService) {
-        self.bikeService = bikeService
-        bikeStatus = bikeService.status
-        isOverridingBike = bikeService.isOverridden
+    init(source: any BikeTrafficLogging, mock: MockBikeService, isMockActive: @escaping () -> Bool) {
+        self.source = source
+        self.mock = mock
+        self.isMockActive = isMockActive
+        bikeStatus = source.status
+        isOverridingBike = mock.isOverridden
+    }
+
+    convenience init(bikeService: MockBikeService) {
+        self.init(source: bikeService, mock: bikeService, isMockActive: { true })
+    }
+
+    // The manual sender and cluster tests only make sense against the mock.
+    var canUseMockTools: Bool {
+        isMockActive()
+    }
+
+    private var currentOrigin: Origin {
+        isMockActive() ? .mock : .realBike
     }
 
     var isTestRunning: Bool {
@@ -60,8 +102,8 @@ final class PacketCapture {
         captureTask = Task { [weak self] in
             guard let self else { return }
             async let status: Void = followBikeStatus()
-            async let telemetry: Void = sampleTelemetry()
-            _ = await (status, telemetry)
+            async let traffic: Void = followTraffic()
+            _ = await (status, traffic)
         }
     }
 
@@ -71,33 +113,54 @@ final class PacketCapture {
     }
 
     func send(_ packets: [Packet], note: String) {
+        guard canUseMockTools else { return }
         for packet in packets {
             log(.sent, packet: packet, note: note)
         }
     }
 
     func overrideBike(with message: TelemetryMessage) {
+        guard canUseMockTools else { return }
         let gear: BikeGear = message.gear == TelemetryMessage.neutral ? .neutral : .engaged(Int(message.gear))
         let telemetry = BikeTelemetry(speedKmh: Int(message.speedKmh), rpm: Int(message.rpm), gear: gear)
-        bikeService.override(BikeStatus(connection: .connected, telemetry: telemetry))
-        isOverridingBike = bikeService.isOverridden
+        mock.override(BikeStatus(connection: .connected, telemetry: telemetry))
+        isOverridingBike = mock.isOverridden
         log(.event, note: "Mock bike overridden: \(Self.describe(message))")
-        apply(bikeService.status)
+        apply(source.status)
     }
 
     func resumeSimulation() {
-        bikeService.resumeSimulation()
-        isOverridingBike = bikeService.isOverridden
+        mock.resumeSimulation()
+        isOverridingBike = mock.isOverridden
         log(.event, note: "Mock bike simulation resumed")
-        apply(bikeService.status)
+        apply(source.status)
     }
 
     func clear() {
+        flushPendingEntries()
         entries.removeAll()
+    }
+
+    // Moves the entries waiting for the next batch into the list straight away, for an export.
+    func flushPendingEntries() {
+        flushTask?.cancel()
+        flushTask = nil
+        guard !pending.isEmpty else { return }
+        let batch = pending
+        pending = []
+        entries.append(contentsOf: batch)
+        batchCount += 1
+        trimToLimit()
+    }
+
+    // Everything recorded so far, including the batch not yet shown.
+    var allEntries: [Entry] {
+        entries + pending
     }
 
     func run(_ test: ClusterTest, hold: Duration, at date: Date = .now) {
         stopTest()
+        guard canUseMockTools else { return }
         let steps = test.steps(at: date)
         guard let first = steps.first else { return }
         testRun = TestRun(test: test, stepCount: steps.count, index: 0, step: first)
@@ -140,30 +203,71 @@ final class PacketCapture {
     }
 
     private func followBikeStatus() async {
-        for await update in bikeService.statusUpdates() {
+        for await update in source.statusUpdates() {
             apply(update)
         }
     }
 
-    private func sampleTelemetry() async {
-        while !Task.isCancelled {
-            try? await Task.sleep(for: Self.telemetryInterval)
-            guard !Task.isCancelled, let telemetry = bikeService.status.telemetry else { continue }
-            let message = TelemetryMessage(telemetry)
-            log(.received, packet: message.packet, note: Self.describe(message.packet))
+    private func followTraffic() async {
+        for await entry in source.trafficUpdates() {
+            record(entry)
+        }
+    }
+
+    func record(_ entry: BikeTrafficEntry) {
+        let direction: Direction = switch entry.direction {
+        case .sent: .sent
+        case .received: .received
+        case .event: .event
+        }
+        pending.append(Entry(
+            id: nextID,
+            date: entry.date,
+            direction: direction,
+            packet: nil,
+            rawBytes: entry.bytes,
+            note: entry.note,
+            origin: entry.origin == .mock ? .mock : .realBike,
+            isIdentifying: entry.isIdentifying,
+            maskedOffsets: entry.maskedOffsets,
+            marker: entry.marker
+        ))
+        nextID += 1
+        scheduleFlush()
+    }
+
+    private func scheduleFlush() {
+        guard flushTask == nil else { return }
+        flushTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.flushInterval)
+            guard !Task.isCancelled else { return }
+            self?.flushTask = nil
+            self?.flushPendingEntries()
         }
     }
 
     private func apply(_ update: BikeStatus) {
+        isOverridingBike = mock.isOverridden
         if update.connection != bikeStatus.connection {
-            log(.event, note: "Mock bike \(Self.describe(update.connection).lowercased())")
+            let name = currentOrigin == .mock ? "Mock bike" : "Real bike"
+            log(.event, note: "\(name) \(Self.describe(update.connection).lowercased())")
         }
         bikeStatus = update
     }
 
     private func log(_ direction: Direction, packet: Packet? = nil, note: String) {
-        entries.append(Entry(id: nextID, date: .now, direction: direction, packet: packet, note: note))
+        append(Entry(id: nextID, date: .now, direction: direction, packet: packet, note: note, origin: currentOrigin))
+    }
+
+    // Kestrel's own lines go in at once, after any waiting batch, so sequence numbers stay in order.
+    private func append(_ entry: Entry) {
+        flushPendingEntries()
+        entries.append(entry)
         nextID += 1
+        trimToLimit()
+    }
+
+    private func trimToLimit() {
         if entries.count > Self.entryLimit {
             entries.removeFirst(entries.count - Self.entryLimit)
         }
@@ -203,15 +307,5 @@ extension PacketCapture {
             break
         }
         return "Data ID \(id)"
-    }
-}
-
-extension TelemetryMessage {
-    init(_ telemetry: BikeTelemetry) {
-        let gear: UInt8 = switch telemetry.gear {
-        case .neutral: Self.neutral
-        case .engaged(let number): UInt8(clamping: number)
-        }
-        self.init(speedKmh: UInt8(clamping: telemetry.speedKmh), rpm: UInt16(clamping: telemetry.rpm), gear: gear)
     }
 }

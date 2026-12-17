@@ -28,14 +28,21 @@ struct RideRow: View {
 extension Ride {
     var summary: String {
         let day = startDate.formatted(.dateTime.day().month(.abbreviated))
-        let kilometres = Measurement(value: distance, unit: UnitLength.meters)
+        return "\(day) · \(summaryDistance) · \(summaryDuration)"
+    }
+
+    var summaryDistance: String {
+        Measurement(value: distance, unit: UnitLength.meters)
             .converted(to: .kilometers)
             .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1))))
-        let time = Duration.seconds(duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
-        return "\(day) · \(kilometres) · \(time)"
+    }
+
+    var summaryDuration: String {
+        Duration.seconds(duration).formatted(.units(allowed: [.hours, .minutes, .seconds], width: .narrow))
     }
 }
 
+#if DEBUG
 #Preview {
     let rides = PreviewSeedData.rides(relativeTo: .now)
     VStack(spacing: 10) {
@@ -47,3 +54,4 @@ extension Ride {
     .background(Color.background)
     .preferredColorScheme(.dark)
 }
+#endif

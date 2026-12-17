@@ -1,11 +1,21 @@
 import BikeKit
+import BikeProtocol
+import RideActivity
 import SwiftUI
 
 struct RideView: View {
     let session: RideRecordingService
+    // Leaves the ride screen for the Navigate tab; the ride keeps recording.
+    var openNavigate: () -> Void = {}
 
     @State private var width: CGFloat = 370
     @State private var isConfirmingEnd = false
+
+    @Environment(\.isDemoMode) private var isDemoMode
+    @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
+
+    // The mode strip's height at the capped text size plus a small gap above it.
+    @ScaledMetric(relativeTo: .caption) private var modeStripRoom: CGFloat = 28
 
     private var telemetry: BikeTelemetry? {
         session.status.telemetry
@@ -18,7 +28,13 @@ struct RideView: View {
             header
 
             Speedometer(speedKmh: telemetry?.speedKmh, rpm: telemetry?.rpm)
+                // Room for the mode strip on both sides keeps the speed and tachometer centred where they
+                // were, and on short screens the speed shrinks rather than running under the strip.
+                .padding(.vertical, ridingMode == nil ? 0 : modeStripRoom)
                 .frame(maxHeight: .infinity)
+                .overlay(alignment: .bottom) {
+                    RidingModeStrip(mode: ridingMode)
+                }
                 .kestrelBox(glow: .bottomLeading, glowIntensity: glowIntensity)
                 .animation(.smooth(duration: 0.6), value: glowIntensity)
 
@@ -31,9 +47,30 @@ struct RideView: View {
                     .animation(.snappy, value: gearText)
             }
 
+            if fuel != nil || !clusterTiles.isEmpty {
+                HStack(spacing: BentoGrid.spacing) {
+                    if let fuel {
+                        FuelGauge(reading: fuel)
+                            .frame(maxHeight: .infinity, alignment: .topLeading)
+                            .kestrelBox(padding: 14)
+                    }
+                    ForEach(clusterTiles) { tile in
+                        CompactStatBox(title: tile.title) {
+                            Text("\(Text(tile.value)) \(Text(tile.unit).font(.kestrelMeta).foregroundStyle(Color.boneSecondary))")
+                                .contentTransition(.numericText())
+                        }
+                        .accessibilityLabel(tile.spoken)
+                    }
+                }
+                .frame(minHeight: grid.half)
+                .fixedSize(horizontal: false, vertical: true)
+                .animation(.smooth, value: clusterTiles.map(\.id))
+            }
+
             HStack(spacing: BentoGrid.spacing) {
-                // Navigation arrives in milestone 5; this is inert until then.
-                Button {} label: {
+                Button {
+                    openNavigate()
+                } label: {
                     VStack(alignment: .leading, spacing: 0) {
                         Image(systemName: "location.fill")
                             .font(.system(size: 40, weight: .semibold))
@@ -45,6 +82,7 @@ struct RideView: View {
                 }
                 .buttonStyle(.kestrelLightBox)
                 .frame(width: grid.unit, height: grid.unit)
+                .accessibilityHint("Opens Navigate. The ride keeps recording.")
 
                 VStack(spacing: BentoGrid.spacing) {
                     CompactStatBox(title: "Time") {
@@ -94,7 +132,7 @@ struct RideView: View {
             .accessibilityLabel("Minimise ride")
 
             VStack(alignment: .leading, spacing: 0) {
-                Text(rideTitle)
+                Text(rideTitle.labelledDemo(isDemoMode))
                     .font(.kestrelLabelEmphasized)
                     .foregroundStyle(Color.bone)
                 Text(recordingSince)
@@ -108,8 +146,28 @@ struct RideView: View {
         }
     }
 
+    // Values the bike reports beyond speed, RPM and gear. A value the bike has not sent has no tile.
+    // Top and average speed are left out: a second row would squeeze the speedometer on smaller phones.
+    private var fuel: FuelReading? {
+        guard let telemetry, telemetry.fuelBars != nil else { return nil }
+        return FuelReading(bars: telemetry.fuelBars, readAt: telemetry.fuelReadAt, source: .live)
+    }
+
+    private var clusterTiles: [ClusterTile] {
+        guard let telemetry else { return [] }
+        return [
+            telemetry.odometerKm.map {
+                ClusterTile(id: "odometer", title: "Odo", value: BikeStatusBox.odometerText($0), unit: "km", spoken: "Odometer, \(BikeStatusBox.odometerText($0)) kilometres")
+            },
+        ].compactMap { $0 }
+    }
+
+    private var ridingMode: RidingMode? {
+        RidingModeStrip.mode(session.status, connection: connection?.state)
+    }
+
     private var glowIntensity: Double {
-        0.3 + 1.3 * min(Double(telemetry?.speedKmh ?? 0) / Speedometer.maxSpeedKmh, 1)
+        Speedometer.glowIntensity(speedKmh: telemetry?.speedKmh)
     }
 
     private var gearText: String {
@@ -134,17 +192,20 @@ struct RideView: View {
     }
 }
 
+private struct ClusterTile: Identifiable {
+    let id: String
+    let title: String
+    let value: String
+    let unit: String
+    let spoken: String
+}
+
 extension RideRecordingService.ActiveRide {
     var formattedDistance: String {
         Self.formattedDistance(distanceMetres)
     }
 
     static func formattedDistance(_ metres: Double) -> String {
-        let measurement = Measurement(value: metres, unit: UnitLength.meters)
-        if metres < 1000 {
-            return measurement.formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0))))
-        }
-        return measurement.converted(to: .kilometers)
-            .formatted(.measurement(width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(1))))
+        RideActivityFormatting.rideDistance(metres)
     }
 }

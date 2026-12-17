@@ -1,10 +1,24 @@
 import SwiftUI
 
+// The ride gauges come in the size used on the portrait screens and in the landscape dashboard's larger one.
+nonisolated enum RideGaugeSize: Equatable {
+    case standard
+    case landscape(gridWidth: CGFloat)
+
+    var isLandscape: Bool {
+        self != .standard
+    }
+}
+
 struct Speedometer: View {
     let speedKmh: Int?
     let rpm: Int?
 
     static let maxSpeedKmh = 140.0
+
+    static func glowIntensity(speedKmh: Int?) -> Double {
+        0.3 + 1.3 * min(Double(speedKmh ?? 0) / maxSpeedKmh, 1)
+    }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -35,20 +49,45 @@ struct Speedometer: View {
     }
 }
 
-private struct Tachometer: View {
+struct Tachometer: View {
     let rpm: Int
+    var size = RideGaugeSize.standard
+    var showsLabels = true
 
     static let maxRPM = 12_000
     private static let stepRPM = 500
     private static let labelStepRPM = 2_000
     private static let redlineRPM = 9_000
 
-    private static let labelHeight: CGFloat = 18
-    private static let spacing: CGFloat = 8
+    // The landscape gauge's full height, bars and labels.
+    static func landscapeHeight(gridWidth: CGFloat, showsLabels: Bool) -> CGFloat {
+        let gauge = Tachometer(rpm: 0, size: .landscape(gridWidth: gridWidth), showsLabels: showsLabels)
+        return LandscapeTokens.tachometerBarHeight + gauge.labelHeight + gauge.spacing
+    }
+
+    private var labelHeight: CGFloat {
+        guard showsLabels else { return 0 }
+        return switch size {
+        case .standard: 18
+        case .landscape(let gridWidth): (LandscapeTokens.tachometerLabel.value(gridWidth: gridWidth) * 1.3).rounded()
+        }
+    }
+
+    private var spacing: CGFloat {
+        guard showsLabels else { return 0 }
+        return size.isLandscape ? 2 : 8
+    }
+
+    private var labelFont: Font {
+        switch size {
+        case .standard: .kestrelCaption
+        case .landscape(let gridWidth): .system(size: LandscapeTokens.tachometerLabel.value(gridWidth: gridWidth))
+        }
+    }
 
     var body: some View {
         GeometryReader { proxy in
-            let barsHeight = proxy.size.height - Self.labelHeight - Self.spacing
+            let barsHeight = proxy.size.height - labelHeight - spacing
             let count = Self.maxRPM / Self.stepRPM + 1
             let firstRedBar = Self.redlineRPM / Self.stepRPM
             let bars = SlantedBars(count: count, height: barsHeight)
@@ -57,7 +96,7 @@ private struct Tachometer: View {
             let redStart = bars.bottomCenterX(ofBar: firstRedBar, width: proxy.size.width) / proxy.size.width
             let fraction = min(Double(rpm) / Double(Self.maxRPM), 1)
 
-            VStack(alignment: .leading, spacing: Self.spacing) {
+            VStack(alignment: .leading, spacing: spacing) {
                 ZStack {
                     bars.fill(Color.boxRaised)
                     redBars.fill(redFade(from: redStart, opacities: 0.15...0.4))
@@ -74,12 +113,13 @@ private struct Tachometer: View {
                 Canvas { context, size in
                     for value in stride(from: 0, through: Self.maxRPM, by: Self.labelStepRPM) {
                         let x = bars.bottomCenterX(ofBar: value / Self.stepRPM, width: size.width)
-                        let label = context.resolve(Text("\(value / 1000)").font(.kestrelCaption).foregroundStyle(Color.boneTertiary))
+                        let label = context.resolve(Text("\(value / 1000)").font(labelFont).foregroundStyle(Color.boneTertiary))
                         let halfWidth = label.measure(in: size).width / 2
                         context.draw(label, at: CGPoint(x: min(max(x, halfWidth), size.width - halfWidth), y: size.height / 2))
                     }
                 }
-                .frame(height: Self.labelHeight)
+                .frame(height: labelHeight)
+                .opacity(showsLabels ? 1 : 0)
             }
         }
     }
@@ -96,13 +136,13 @@ private struct Tachometer: View {
     }
 }
 
-private nonisolated struct SlantedBars: Shape {
+nonisolated struct SlantedBars: Shape {
     let count: Int
     let height: CGFloat
     var range: Range<Int>?
 
     private static let gapRatio = 0.9
-    private static let slantAngle = Angle.degrees(14)
+    static let slantAngle = Angle.degrees(14)
 
     var slant: CGFloat {
         height * tan(Self.slantAngle.radians)

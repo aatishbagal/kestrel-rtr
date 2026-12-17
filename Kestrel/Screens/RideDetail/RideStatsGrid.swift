@@ -86,6 +86,7 @@ extension Ride {
     }
 }
 
+#if DEBUG
 #Preview {
     let rides = PreviewSeedData.rides(relativeTo: .now)
     ScrollView {
@@ -98,3 +99,4 @@ extension Ride {
     .background(Color.background)
     .preferredColorScheme(.dark)
 }
+#endif

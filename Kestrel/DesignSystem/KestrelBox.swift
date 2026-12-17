@@ -1,3 +1,4 @@
+import RideActivity
 import SwiftUI
 
 enum KestrelRadius {
@@ -6,9 +7,25 @@ enum KestrelRadius {
     static let tile: CGFloat = 18
 }
 
+// The home screen widget's own sizes, with the values of DESIGN.md 12.
+enum WidgetTokens {
+    static let capsuleHeight: CGFloat = 36
+    static let largeCapsuleHeight: CGFloat = 40
+    static let tallButtonRadius: CGFloat = 16
+    static let mapRadius: CGFloat = 14
+}
+
+// The Kestrel mark in one colour. Widgets draw the app's own artwork. Controls accept only symbols, so they use the
+// custom symbol made from the same shapes.
+enum KestrelMarkSymbol {
+    static let artwork = Image(.kestrelMark).renderingMode(.template)
+    static let symbol = Image("kestrel.mark")
+}
+
 extension View {
-    func kestrelBox(glow: UnitPoint? = nil, glowIntensity: Double = 1, cornerRadius: CGFloat = KestrelRadius.box, padding: CGFloat = 16) -> some View {
-        modifier(KestrelBoxModifier(glow: glow, glowIntensity: glowIntensity, cornerRadius: cornerRadius, padding: padding))
+    // A glowOpacity is used as it is; without one the opacity follows the box's size and glowIntensity.
+    func kestrelBox(glow: UnitPoint? = nil, glowIntensity: Double = 1, glowOpacity: Double? = nil, cornerRadius: CGFloat = KestrelRadius.box, padding: CGFloat = 16) -> some View {
+        modifier(KestrelBoxModifier(glow: glow, glowIntensity: glowIntensity, fixedGlowOpacity: glowOpacity, cornerRadius: cornerRadius, padding: padding))
     }
 
     func kestrelLightBox() -> some View {
@@ -24,9 +41,11 @@ extension View {
 private struct KestrelBoxModifier: ViewModifier {
     let glow: UnitPoint?
     let glowIntensity: Double
+    let fixedGlowOpacity: Double?
     let cornerRadius: CGFloat
     let padding: CGFloat
 
+    @Environment(\.themeGlow) private var themeGlow
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
@@ -40,13 +59,9 @@ private struct KestrelBoxModifier: ViewModifier {
                     .overlay {
                         if let glow {
                             GeometryReader { proxy in
-                                RadialGradient(
-                                    colors: [Color.kestrelRed.opacity(Self.maxGlowOpacity), .clear],
-                                    center: glow,
-                                    startRadius: 0,
-                                    endRadius: 240
-                                )
-                                .opacity(glowOpacity(for: proxy.size) / Self.maxGlowOpacity)
+                                BoxGlow(slateAmount: themeGlow.slateAmount, center: glow, opacity: Self.maxGlowOpacity)
+                                    .animation(themeGlow.animation, value: themeGlow.slateAmount)
+                                    .opacity(glowOpacity(for: proxy.size) / Self.maxGlowOpacity)
                             }
                         }
                     }
@@ -58,8 +73,29 @@ private struct KestrelBoxModifier: ViewModifier {
 
     private func glowOpacity(for size: CGSize) -> Double {
         let largeness = min(max((sqrt(size.width * size.height) - 100) / 220, 0), 1)
-        let opacity = min((Self.maxGlowOpacity - 0.17 * largeness) * glowIntensity, Self.maxGlowOpacity)
+        let opacity = min(fixedGlowOpacity ?? (Self.maxGlowOpacity - 0.17 * largeness) * glowIntensity, Self.maxGlowOpacity)
         return reduceTransparency ? opacity * 0.5 : opacity
+    }
+}
+
+// Works out its colour on every frame of a theme change, so that all glows pass through the same colours.
+private struct BoxGlow: View, Animatable {
+    var slateAmount: Double
+    let center: UnitPoint
+    let opacity: Double
+
+    var animatableData: Double {
+        get { slateAmount }
+        set { slateAmount = newValue }
+    }
+
+    var body: some View {
+        RadialGradient(
+            colors: [Color.kestrelGlow(slateAmount: slateAmount).opacity(opacity), .clear],
+            center: center,
+            startRadius: 0,
+            endRadius: 240
+        )
     }
 }
 

@@ -1,14 +1,22 @@
 import OSLog
+import RideActivity
 import SwiftData
 import SwiftUI
 
 struct RideDetailView: View {
+    // What the shared image shows that can change while the screen is open.
+    private struct ShareContent: Equatable {
+        let name: String
+        let slateAmount: Double
+    }
+
     let ride: Ride
 
     @Environment(\.modelContext) private var modelContext
     @Environment(RideDeletion.self) private var deletion: RideDeletion?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.themeGlow) private var themeGlow
 
     @State private var width: CGFloat = 370
     @State private var samples: [RideSample] = []
@@ -55,12 +63,12 @@ struct RideDetailView: View {
                 menu
             }
         }
-        .task(id: ride.name) {
+        .task(id: ShareContent(name: ride.name, slateAmount: themeGlow.slateAmount)) {
             if !isLoaded {
                 load()
             }
             exportGPX()
-            shareImage = await RideShareImage.render(ride: ride, route: route, scale: displayScale)
+            shareImage = await RideShareImage.render(ride: ride, route: route, scale: displayScale, glow: themeGlow)
         }
         .alert("Rename ride", isPresented: $isRenaming) {
             TextField("Name", text: $newName)
@@ -136,10 +144,14 @@ struct RideDetailView: View {
                     Label("Share as image", systemImage: "photo")
                 }
             }
-            if let gpxFile {
-                ShareLink(item: gpxFile, preview: SharePreview(gpxFile.lastPathComponent)) {
-                    Label("Export GPX", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+            Section("The export contains your route and ride data.") {
+                if let gpxFile {
+                    ShareLink(item: gpxFile, preview: SharePreview(gpxFile.lastPathComponent)) {
+                        Label("Export GPX", systemImage: "point.topleft.down.to.point.bottomright.curvepath")
+                    }
                 }
+                rideLogLink(.csv, title: "Export ride log (CSV)", systemImage: "tablecells")
+                rideLogLink(.json, title: "Export ride log (JSON)", systemImage: "curlybraces")
             }
             Section {
                 Button(role: .destructive) {
@@ -150,6 +162,15 @@ struct RideDetailView: View {
             }
         } label: {
             Label("More", systemImage: "ellipsis")
+        }
+    }
+
+    // The file is built off the main actor when the share sheet asks for it; the sheet shows its own
+    // progress while it waits.
+    private func rideLogLink(_ format: RideLogExport.Format, title: String, systemImage: String) -> some View {
+        let export = RideLogExport(format: format, source: RideLogSource(ride: ride))
+        return ShareLink(item: export, preview: SharePreview(export.fileName)) {
+            Label(title, systemImage: systemImage)
         }
     }
 
@@ -208,6 +229,7 @@ struct RideDetailHeader: View {
     }
 }
 
+#if DEBUG
 #Preview("Sortie", traits: .seededData) {
     @Previewable @Query(sort: \Ride.startDate, order: .reverse) var rides: [Ride]
     NavigationStack {
@@ -227,3 +249,4 @@ struct RideDetailHeader: View {
     }
     .preferredColorScheme(.dark)
 }
+#endif

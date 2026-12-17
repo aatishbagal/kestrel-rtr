@@ -13,7 +13,7 @@ struct PacketLogView: View {
             ContentUnavailableView(
                 "No packets yet",
                 systemImage: "list.bullet.rectangle",
-                description: Text("Packets appear here as the mock bike connects and rides.")
+                description: Text("Entries appear here as the selected bike source connects and reports.")
             )
             .foregroundStyle(Color.bone, Color.boneSecondary)
             .kestrelListRow(top: 24)
@@ -44,7 +44,7 @@ struct PacketLogRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Label(directionTitle, systemImage: directionSymbol)
+                Label(entry.isSynthetic ? directionTitle : "\(directionTitle) · Real bike", systemImage: directionSymbol)
                     .font(.kestrelLabelEmphasized)
                 Spacer(minLength: 8)
                 Text(entry.date, format: Self.timeFormat)
@@ -55,8 +55,14 @@ struct PacketLogRow: View {
             Text(entry.note)
                 .font(.kestrelSecondaryLabel)
                 .foregroundStyle(Color.boneSecondary)
-            if let packet = entry.packet {
-                HexDump(bytes: packet.bytes)
+            if let bytes = entry.bytes {
+                if entry.isIdentifying {
+                    Text("\(bytes.count) bytes hidden: they may identify the bike")
+                        .font(.kestrelMeta)
+                        .foregroundStyle(Color.boneSecondary)
+                } else {
+                    HexDump(bytes: bytes, maskedOffsets: entry.maskedOffsets)
+                }
             }
         }
         .kestrelBox(cornerRadius: KestrelRadius.listRow)
@@ -80,11 +86,13 @@ struct PacketLogRow: View {
     }
 }
 
-// Ten bytes per line so a 20-byte packet fits the row on every phone width.
+// Ten bytes per line so a 20-byte packet or notification fits the row on every phone width. Masked
+// unique ID bytes show as XX.
 struct HexDump: View {
     static let bytesPerLine = 10
 
     let bytes: [UInt8]
+    var maskedOffsets: Set<Int> = []
 
     var body: some View {
         Text(lines)
@@ -94,7 +102,7 @@ struct HexDump: View {
 
     private var lines: String {
         stride(from: 0, to: bytes.count, by: Self.bytesPerLine)
-            .map { Packet.hex(bytes[$0..<min($0 + Self.bytesPerLine, bytes.count)]) }
+            .map { BikeIdentifierMask.hex(bytes[$0..<min($0 + Self.bytesPerLine, bytes.count)], masking: maskedOffsets, startingAt: $0) }
             .joined(separator: "\n")
     }
 }

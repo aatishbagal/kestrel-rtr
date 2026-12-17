@@ -7,7 +7,13 @@ struct RidesView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(RideDeletion.self) private var deletion: RideDeletion?
 
+    @Binding var openedRideID: UUID?
+
     @State private var path: [Ride] = []
+
+    init(openedRideID: Binding<UUID?> = .constant(nil)) {
+        _openedRideID = openedRideID
+    }
 
     private var rides: [Ride] {
         allRides.excludingPendingDeletion(deletion)
@@ -38,6 +44,12 @@ struct RidesView: View {
             .navigationDestination(for: Ride.self) { ride in
                 RideDetailView(ride: ride)
             }
+        }
+        .onChange(of: openedRideID, initial: true) { _, id in
+            guard let id else { return }
+            // A ride that no longer exists leaves the list on screen.
+            path = rides.first { $0.id == id }.map { [$0] } ?? []
+            openedRideID = nil
         }
     }
 
@@ -126,6 +138,7 @@ private extension Ride {
     }
 }
 
+#if DEBUG
 #Preview("Rides", traits: .seededData) {
     RidesView()
         .preferredColorScheme(.dark)
@@ -136,3 +149,4 @@ private extension Ride {
         .modelContainer(for: Ride.self, inMemory: true)
         .preferredColorScheme(.dark)
 }
+#endif

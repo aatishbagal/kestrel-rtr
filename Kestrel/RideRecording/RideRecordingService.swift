@@ -1,4 +1,5 @@
 import BikeKit
+import BikeProtocol
 import Foundation
 import Observation
 import OSLog
@@ -9,9 +10,21 @@ import SwiftData
 final class RideRecordingService {
     struct ActiveRide {
         let id = UUID()
-        let kind: Ride.Kind
+        var kind: Ride.Kind
         let startedAt: Date
         var distanceMetres: Double
+        var topSpeed: Double?
+    }
+
+    enum RideEvent {
+        enum Outcome {
+            case saved
+            case discarded
+            case awaitingDecision
+        }
+
+        case started(ActiveRide)
+        case ended(Ride, Outcome)
     }
 
     struct PendingShortRide {
@@ -32,12 +45,16 @@ final class RideRecordingService {
 
     private(set) var status: BikeStatus
     private(set) var activeRide: ActiveRide?
-    // An auto-detected ride under 100 m, held in memory until the rider decides to save or discard it.
+    // An auto-detected ride under 100 m, or one ended from a widget, held in memory until the rider decides to save or discard it.
     private(set) var pendingShortRide: PendingShortRide?
     // A discarded ride, kept in memory for a few seconds so the rider can undo the discard.
     private(set) var discardedRide: DiscardedRide?
     private(set) var lastSavedRideID: UUID?
     var isRideScreenPresented = false
+    @ObservationIgnored var onRideEvent: ((RideEvent) -> Void)?
+    // What became of a finished ride: saved once it is in the store (also when a short ride is kept or a discard
+    // is undone), awaiting a decision, or discarded.
+    @ObservationIgnored var onRideOutcome: ((Ride, RideEvent.Outcome) -> Void)?
 
     @ObservationIgnored private let bikeService: any BikeService
     @ObservationIgnored private let locationProvider: any LocationProvider
@@ -48,6 +65,7 @@ final class RideRecordingService {
     @ObservationIgnored private var preRoll = RideTrack()
     @ObservationIgnored private var lastFix: LocationFix?
     @ObservationIgnored private var autoRideEndedForConnection = false
+    @ObservationIgnored private var modeChanges: [RideModeChange] = []
     @ObservationIgnored private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Kestrel", category: "RideRecording")
 
     init(
@@ -84,6 +102,34 @@ final class RideRecordingService {
         begin(.sortie, at: date, track: RideTrack(samples: [sample(at: date)]))
     }
 
+    // From a widget, a control or Siri. An auto-detected ride that is recording becomes the sortie: the same ride and
+    // track go on, and from then on only the rider ends it.
+    func startOrConvertToSortie(at date: Date = .now) {
+        guard let ride = activeRide else {
+            startSortie(at: date)
+            return
+        }
+        guard ride.kind == .auto else { return }
+        activeRide?.kind = .sortie
+        detector.reset()
+    }
+
+    // Ends the ride where the app cannot ask. One under 100 m waits for the rider's decision, as a short
+    // auto-detected ride does.
+    func endRideOutsideTheApp(at date: Date = .now) {
+        guard let activeRide else { return }
+        guard isActiveRideShort else {
+            endRide(saving: true, at: date)
+            return
+        }
+        if activeRide.kind == .auto {
+            autoRideEndedForConnection = true
+        }
+        let ride = makeRide(activeRide, track: track, endingAt: date)
+        finishRecording()
+        hold(ride, reason: .rider)
+    }
+
     func endRide(saving: Bool, at date: Date = .now) {
         guard let activeRide else { return }
         if activeRide.kind == .auto {
@@ -96,6 +142,7 @@ final class RideRecordingService {
         } else {
             discard(ride, at: date)
         }
+        onRideEvent?(.ended(ride, saving ? .saved : .discarded))
     }
 
     func resolvePendingShortRide(saving: Bool, at date: Date = .now) {
@@ -118,12 +165,24 @@ final class RideRecordingService {
         save(discardedRide.ride)
     }
 
-    func apply(_ update: BikeStatus) {
+    func apply(_ update: BikeStatus, at date: Date = .now) {
         status = update
         if update.connection != .connected {
             autoRideEndedForConnection = false
         }
+        if let ride = activeRide {
+            recordRidingMode(since: ride.startedAt, at: date)
+        }
         updateLocationDemand()
+    }
+
+    // Keeps the mode at the start of the recording and every change after it. A disconnect records nothing;
+    // a reconnect in the same mode adds no entry.
+    private func recordRidingMode(since start: Date, at date: Date) {
+        guard status.connection == .connected, let telemetry = status.telemetry, let mode = telemetry.ridingMode,
+              modeChanges.last?.mode != mode else { return }
+        let changedAt = telemetry.ridingModeChangedAt.map { max($0, start) } ?? date
+        modeChanges.append(RideModeChange(date: modeChanges.isEmpty ? start : max(changedAt, modeChanges.last?.date ?? start), mode: mode))
     }
 
     func apply(_ fix: LocationFix) {
@@ -140,6 +199,9 @@ final class RideRecordingService {
         if let ride = activeRide {
             track.append(sample)
             activeRide?.distanceMetres = track.distance
+            if let speed = sample.speed, speed > ride.topSpeed ?? 0 {
+                activeRide?.topSpeed = speed
+            }
             // The last fix counts even when old: iOS sends few or no fixes while the phone stands still.
             if ride.kind == .auto, let end = detector.end(at: now, isConnected: isConnected, gpsSpeedKmh: lastFix?.speedKmh) {
                 finishAutomatically(ride, at: end)
@@ -193,9 +255,13 @@ final class RideRecordingService {
         self.track = track
         preRoll = RideTrack()
         detector.reset()
-        activeRide = ActiveRide(kind: kind, startedAt: date, distanceMetres: track.distance)
+        let ride = ActiveRide(kind: kind, startedAt: date, distanceMetres: track.distance, topSpeed: track.samples.compactMap(\.speed).max())
+        activeRide = ride
+        modeChanges = []
+        recordRidingMode(since: date, at: date)
         isRideScreenPresented = true
         updateLocationDemand()
+        onRideEvent?(.started(ride))
     }
 
     private func finishAutomatically(_ activeRide: ActiveRide, at end: RideDetector.End) {
@@ -204,14 +270,22 @@ final class RideRecordingService {
         let ride = makeRide(activeRide, track: trimmed, endingAt: endDate)
         finishRecording()
         if trimmed.distance < Self.shortRideMetres {
-            pendingShortRide = PendingShortRide(ride: ride, reason: end.reason)
+            hold(ride, reason: end.reason)
         } else {
             save(ride)
+            onRideEvent?(.ended(ride, .saved))
         }
+    }
+
+    private func hold(_ ride: Ride, reason: RideDetector.EndReason) {
+        pendingShortRide = PendingShortRide(ride: ride, reason: reason)
+        onRideOutcome?(ride, .awaitingDecision)
+        onRideEvent?(.ended(ride, .awaitingDecision))
     }
 
     private func finishRecording() {
         activeRide = nil
+        modeChanges = []
         isRideScreenPresented = false
         track = RideTrack()
         preRoll = RideTrack()
@@ -238,19 +312,23 @@ final class RideRecordingService {
             topSpeed: statistics.topSpeed,
             best0to60: statistics.best0to60,
             maxRPM: statistics.maxRPM,
-            samples: samples
+            samples: samples,
+            ridingModeChanges: RideModeChange.encode(modeChanges.filter { $0.date <= endDate })
         )
     }
 
     private func discard(_ ride: Ride, at date: Date) {
         discardedRide = DiscardedRide(ride: ride, expiresAt: date.addingTimeInterval(Self.undoDiscardWindow))
+        onRideOutcome?(ride, .discarded)
     }
 
     private func save(_ ride: Ride) {
+        ride.bikeID = Bike.activeID(in: modelContext)
         modelContext.insert(ride)
         do {
             try modelContext.save()
             lastSavedRideID = ride.id
+            onRideOutcome?(ride, .saved)
         } catch {
             logger.error("Could not save ride: \(error.localizedDescription)")
         }
@@ -268,8 +346,8 @@ final class RideRecordingService {
             horizontalAccuracy: fix?.horizontalAccuracy,
             bikeSpeed: telemetry.map { Double($0.speedKmh) },
             rpm: telemetry?.rpm,
-            gear: telemetry.map { telemetry in
-                switch telemetry.gear {
+            gear: telemetry?.gear.map { gear in
+                switch gear {
                 case .neutral: 0
                 case .engaged(let number): number
                 }

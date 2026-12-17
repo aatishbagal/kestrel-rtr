@@ -58,13 +58,14 @@ final class ParkedLocationService {
         }
     }
 
-    func pinCurrentLocation() async -> Place? {
+    // Without a name the place is named after its address.
+    func pinCurrentLocation(named name: String? = nil) async -> Place? {
         guard let fix = await locationProvider.currentLocation() else { return nil }
-        return await pin(latitude: fix.latitude, longitude: fix.longitude)
+        return await pin(latitude: fix.latitude, longitude: fix.longitude, named: name)
     }
 
-    func pin(latitude: Double, longitude: Double) async -> Place? {
-        let name = await name(latitude: latitude, longitude: longitude)
+    func pin(latitude: Double, longitude: Double, named givenName: String? = nil) async -> Place? {
+        let name = if let givenName { givenName } else { await name(latitude: latitude, longitude: longitude) }
         do {
             return try Place.addPinned(name: name, latitude: latitude, longitude: longitude, in: modelContext)
         } catch {

@@ -1,39 +1,83 @@
+import BikeKit
+import NavKit
 import SwiftData
 import SwiftUI
 
 struct HomeParkedContent: View {
     let grid: BentoGrid
+    let bikeStatus: BikeStatus
     let canStartSortie: Bool
     let startSortie: () -> Void
     let openTab: (RootTabView.Destination) -> Void
+    // Opens the Navigate tab with a route to this destination ready to start.
+    let openRoute: (NavigationDestination) -> Void
+    let openFuelLog: () -> Void
 
     @State private var isSortieExpanded = false
 
     @Query private var rides: [Ride]
     @Environment(RideDeletion.self) private var deletion: RideDeletion?
+    @Environment(LastKnownBikeStore.self) private var lastKnownBike: LastKnownBikeStore?
+    @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
+    @AppStorage(SettingsKeys.bikeSource) private var bikeSource = BikeSource.real
     @Query(sort: [SortDescriptor(\Place.sortOrder), SortDescriptor(\Place.createdAt)]) private var places: [Place]
 
     var body: some View {
         VStack(alignment: .leading, spacing: BentoGrid.spacing) {
-            bikePhoto
-            lifetime
+            bikeBox
+            fuel
             pinned
             if canStartSortie {
                 startSortieBox
                     .padding(.top, 8)
             }
+            lifetime
         }
     }
 
-    // The repo's neutral placeholder until the bike photo flow exists.
-    private var bikePhoto: some View {
-        Image(systemName: "motorcycle")
-            .font(.system(size: 110))
-            .foregroundStyle(Color.bone)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .kestrelBox(glow: .bottom)
-            .frame(height: grid.span(2))
-            .accessibilityLabel("Bike photo")
+    private var bikeBox: some View {
+        BikeStatusBox(
+            status: bikeStatus,
+            lastKnown: lastKnownBike?.value(for: bikeSource),
+            connection: connection?.state
+        )
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var fuel: some View {
+        TimelineView(.everyMinute) { context in
+            VStack(spacing: BentoGrid.spacing) {
+                fuelBox(now: context.date)
+                DemoDataScope { _ in
+                    HomeFuelBoxes(
+                        grid: grid,
+                        odometer: FuelOdometer.reading(
+                            status: bikeStatus,
+                            lastKnown: lastKnownBike?.value(for: bikeSource),
+                            connection: connection?.state,
+                            now: context.date
+                        ),
+                        openFuelLog: openFuelLog
+                    )
+                }
+            }
+        }
+    }
+
+    private func fuelBox(now: Date) -> some View {
+        let values = BikeStatusBox.Values(status: bikeStatus, lastKnown: lastKnownBike?.value(for: bikeSource), connection: connection?.state)
+        return Button(action: openFuelLog) {
+            VStack(spacing: BentoGrid.spacing) {
+                FuelGauge(reading: values.fuel, now: now)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                RidingModeStrip(mode: RidingModeStrip.mode(bikeStatus, connection: connection?.state))
+            }
+            .padding(.vertical, BentoGrid.spacing)
+            .kestrelBox()
+            .contentShape(RoundedRectangle(cornerRadius: KestrelRadius.box, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint("Opens the fuel log in Garage")
     }
 
     private var lifetime: some View {
@@ -76,16 +120,17 @@ struct HomeParkedContent: View {
                     .frame(width: grid.span(pins.isEmpty ? 3 : 2), height: grid.unit)
 
                 if !pins.isEmpty {
-                    Button {
-                        openTab(.navigate)
-                    } label: {
-                        VStack(spacing: BentoGrid.spacing) {
-                            ForEach(pins) { place in
+                    VStack(spacing: BentoGrid.spacing) {
+                        ForEach(pins) { place in
+                            Button {
+                                openRoute(place.destination)
+                            } label: {
                                 PinnedPlace(name: place.name, systemImage: place.symbolName)
                             }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Shows the route in Navigate")
                         }
                     }
-                    .buttonStyle(.plain)
                     .frame(width: grid.unit, height: grid.unit)
                 }
             }
@@ -95,8 +140,9 @@ struct HomeParkedContent: View {
     @ViewBuilder
     private func parkedBox(_ parked: Place?) -> some View {
         if let parked {
+            // Stays in Kestrel: Navigate shows the parked spot, and its card there has walking directions.
             Button {
-                parked.openWalkingDirections()
+                openTab(.navigate)
             } label: {
                 TimelineView(.everyMinute) { context in
                     ParkedPlace(
@@ -107,7 +153,7 @@ struct HomeParkedContent: View {
                 }
             }
             .buttonStyle(.plain)
-            .accessibilityHint("Opens walking directions in Maps")
+            .accessibilityHint("Opens Navigate")
         } else {
             Button {
                 openTab(.navigate)

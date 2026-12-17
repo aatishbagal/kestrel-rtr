@@ -33,3 +33,16 @@ captures/
 
 # Panchang font files (see docs/DESIGN.md, licence handling)
 Fonts/
+
+# Local signing configuration (see Config/Local.xcconfig.example)
+Config/Local.xcconfig
+
+# Signing keys and exported builds
+*.p8
+*.xcarchive
+*.ipa
+*.dSYM.zip
+
+# Kestrel capture exports and other Bluetooth logs
+Kestrel*capture*.json
+*.pklg

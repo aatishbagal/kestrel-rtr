@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kestrel controls</title>
+<meta name="claude:search" content="Design mockup sheet for the Kestrel iPhone controls: Navigate Home, Sortie recording toggle, Parked bike and Pin here, shown in Control Center at small and medium sizes and in the lock screen button slots, with on and off states. A WidgetKit Controls spec sheet.">
+<style>
+/*
+VOICE: an engineering spec sheet, calm and exact, like a cluster drawing pinned to a workshop wall.
+IDEA: the Watch faces are the picture; every state laid out as a contact sheet at true points.
+PICTURE: real-size Watch screens in DESIGN.md tokens, switchable size, zoom and Always-On.
+COLOUR and TYPE: Kestrel tokens only (Background, Box, BoxRaised, Bone, BoneSecondary, BoneTertiary, Ink, KestrelRed glow). System font stands in for Panchang.
+LAYOUT: header, controls, size comparison row, then a wrapping grid of state cards.
+*/
+:root{color-scheme:dark;
+--background:#000;--box:#1C1C1E;--box-raised:#2C2C2E;--bone:#DAD8D4;
+--bone-2:rgba(218,216,212,.6);--bone-3:rgba(218,216,212,.35);--ink:#000;--red:#D02830;
+--sheet:#0c0c0d;
+--panchang:"SF Pro Display",-apple-system,system-ui,"Segoe UI",Roboto,sans-serif;
+--sf:-apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--sheet);color:var(--bone);font:15px/1.5 var(--sf);overflow-x:clip}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+header,.controls,section{padding:0 max(4vw,16px)}
+header{padding-top:28px;padding-bottom:8px}
+h1{font:600 30px/1.1 var(--panchang);font-stretch:expanded;letter-spacing:.02em;text-transform:uppercase;margin:0 0 6px;text-wrap:balance}
+h2{font:600 18px/1.2 var(--panchang);font-stretch:expanded;text-transform:uppercase;letter-spacing:.03em;margin:28px 0 12px}
+.meta{color:var(--bone-2);margin:0;max-width:70ch}
+.pill{display:inline-block;background:var(--box-raised);border-radius:999px;padding:2px 10px;font-size:13px;color:var(--bone);margin-right:6px}
+.controls{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;padding-top:14px;padding-bottom:4px;position:sticky;top:0;background:var(--sheet);z-index:5}
+.seg{display:inline-flex;background:var(--box);border-radius:999px;padding:3px}
+.seg button{all:unset;cursor:pointer;padding:8px 14px;min-height:20px;border-radius:999px;color:var(--bone-2);font-size:14px}
+.seg button[aria-pressed=true]{background:var(--bone);color:var(--ink);font-weight:600}
+.seg button:focus-visible{outline:2px solid var(--bone);outline-offset:2px}
+.lbl{font-size:13px;color:var(--bone-2);margin-right:6px}
+.grid{display:flex;flex-wrap:wrap;gap:28px 24px;align-items:flex-start}
+.card{display:flex;flex-direction:column;gap:8px;width:min-content}
+.card h3{margin:0;font:600 14px/1.3 var(--sf);color:var(--bone)}
+.card p{margin:0;font-size:12.5px;color:var(--bone-2);line-height:1.4}
+.pair{display:flex;gap:14px}
+.tag{font-size:11.5px;color:var(--bone-3)}
+footer{padding:32px max(4vw,16px) 48px;color:var(--bone-3);font-size:13px}
+/* Watch screen, 1 CSS px = 1 pt before zoom */
+.zoom{zoom:var(--z,1.5)}
+.watch{position:relative;width:var(--w);height:var(--h);border-radius:var(--r);background:var(--background);overflow:hidden;
+ outline:7px solid #161617;outline-offset:6px;margin:13px;font-family:var(--sf);color:var(--bone)}
+.bar{height:var(--bar);display:flex;align-items:flex-end;justify-content:space-between;padding:0 calc(var(--m) + 8px) 4px calc(var(--m) + 10px);font-size:15px;font-weight:600}
+.bar .st{font-size:14px;font-weight:600;color:var(--bone);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.bar .st.dim{color:var(--bone-2)}
+.bar .clock{color:var(--bone);font-variant-numeric:tabular-nums}
+.content{position:absolute;left:var(--m);right:var(--m);top:var(--bar);bottom:0;padding-top:4px;display:flex;flex-direction:column;gap:var(--gap)}
+.box{background:var(--box);border-radius:22px;padding:var(--pad);position:relative;overflow:hidden}
+.num{font-family:var(--panchang);font-stretch:expanded;font-weight:600;line-height:1;letter-spacing:.01em;white-space:nowrap}
+.unit{font-size:13px;color:var(--bone-2);line-height:1.2}
+.cap{font-size:12px;color:var(--bone-2);line-height:1.25;white-space:nowrap}
+.aod .clock{color:var(--bone-2)}
+.aod .box{background:transparent}
+.aod .hide-aod{visibility:hidden}
+svg{display:block}
+.tile{border-radius:22px;padding:8px 10px}
+.tile .tv{display:flex;align-items:baseline;gap:3px;flex-wrap:wrap}
+.tile .cap{margin-top:3px}
+.compact{display:flex;align-items:center;justify-content:space-between;gap:8px;border-radius:22px;padding:8px 12px}
+.compact .l{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--bone-2)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.title{font-family:var(--panchang);font-stretch:expanded;font-weight:600;font-size:17px;text-transform:uppercase;line-height:1.15;padding:2px 4px 0}
+.light{background:var(--bone);color:var(--ink);border-radius:999px;height:44px;display:flex;align-items:center;justify-content:center;font-weight:600;font-size:17px;flex:none}
+.scrollhint{position:absolute;left:0;right:0;bottom:0;height:18px;background:linear-gradient(transparent,#000)}
+
+.cc{background:linear-gradient(160deg,#30343f,#14161b);border-radius:36px;padding:22px;display:grid;grid-template-columns:repeat(4,72px);grid-auto-rows:72px;gap:14px;width:max-content}
+.t{border-radius:22px;background:rgba(255,255,255,.14);color:#fff;display:flex;align-items:center;gap:10px;padding:0 14px;overflow:hidden;font-family:var(--sf)}
+.t.sq{justify-content:center;padding:0}
+.t.w2{grid-column:span 2}
+.t.on{background:var(--bone);color:var(--ink)}
+.t .ic{width:40px;height:40px;border-radius:50%;background:rgba(255,255,255,.14);display:flex;align-items:center;justify-content:center;flex:none}
+.t.on .ic{background:rgba(0,0,0,.1)}
+.t .tx{display:flex;flex-direction:column;min-width:0}
+.t b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t span{font-size:12px;opacity:.65;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t.empty{background:rgba(255,255,255,.05)}
+.lsb{background:radial-gradient(120% 80% at 30% 0%,#3a3f4d 0%,#1a1c22 60%,#0d0d10 100%);width:393px;height:150px;border-radius:0 0 44px 44px;position:relative}
+.lsb .b{position:absolute;bottom:34px;width:50px;height:50px;border-radius:50%;background:rgba(0,0,0,.35);backdrop-filter:blur(8px);color:#fff;display:flex;align-items:center;justify-content:center}
+.lsb .b.on{background:var(--bone);color:var(--ink)}
+.lsb .hb{position:absolute;bottom:8px;left:50%;width:134px;height:5px;border-radius:3px;background:rgba(255,255,255,.8);transform:translateX(-50%)}
+.legend2{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:14px;max-width:1100px}
+.legend2 div{background:var(--box);border-radius:22px;padding:14px 16px}
+.legend2 b{display:block;margin-bottom:4px}
+.legend2 span{font-size:13px;color:var(--bone-2)}
+</style>
+</head>
+<body>
+<header>
+  <h1>iPhone · Controls</h1>
+  <p class="meta"><span class="pill">Draft v2</span>docs/design/widgets/controls/ · placeholder data only · simple shapes stand in for SF Symbols · Control Center, the lock screen and their glass are drawn by iOS: Kestrel supplies only a symbol, a title, a value and a tint</p>
+</header>
+<div class="controls" role="toolbar" aria-label="Preview options">
+  <span><span class="lbl">State</span><span class="seg" id="c-state"></span></span>
+  <span><span class="lbl">Zoom</span><span class="seg" id="c-zoom"></span></span>
+</div>
+<section><h2>The four controls</h2><div class="legend2" id="legend"></div></section>
+<section><h2>Control Center</h2><p class="meta">Small (symbol only) and medium (symbol, title, value) sizes. Empty slots are other controls.</p><div class="zoom" id="cc" style="margin-top:14px;width:max-content"></div></section>
+<section><h2>Lock screen buttons</h2><p class="meta">The two bottom slots. Shown: Go Home on the left, Sortie on the right.</p><div class="zoom" id="ls" style="margin-top:14px;width:max-content"></div></section>
+<footer>The Action button can run any of these controls; iOS draws its own confirmation. Sizes and glass are approximate.</footer>
+<script>
+// Shared drawing helpers. Sizes are points. Geometry mirrors the app's SlantedBars (14 degree slant, gap ratio 0.9).
+const DEVICES = {
+  '42': { name: '42 mm', sub: 'Series 10 and later, 187 × 223 pt', w: 187, h: 223, r: 36, bar: 30, m: 8, pad: 8, gap: 5, hero: 46, num: 28, arrow: 70 },
+  '46': { name: '46 mm', sub: 'Series 10 and later, 208 × 248 pt', w: 208, h: 248, r: 40, bar: 34, m: 8, pad: 10, gap: 6, hero: 52, num: 32, arrow: 84 },
+  '49': { name: '49 mm Ultra', sub: 'Ultra 3, 211 × 257 pt', w: 211, h: 257, r: 42, bar: 36, m: 9, pad: 10, gap: 6, hero: 56, num: 34, arrow: 86 },
+};
+const SLANT = Math.tan(14 * Math.PI / 180);
+const C = { bone: '#DAD8D4', raised: '#2C2C2E', red: '#D02830', ink: '#000', bone3: 'rgba(218,216,212,.35)' };
+let uid = 0;
+const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Tachometer: 25 bars, one per 500 rpm, 0 to 12,000. Bars from 9,000 are red. Labels every 2,000 rpm.
+function tach(W, rpm, bh, labels, ls = 10.5) {
+  const n = 25, g = 0.9, sl = bh * SLANT, bw = (W - sl) / (n + (n - 1) * g), firstRed = 18;
+  const f = rpm == null ? 0 : Math.min(rpm / 12000, 1), edge = (W - sl) * f, id = 'c' + (++uid);
+  let base = '', lit = '';
+  for (let i = 0; i < n; i++) {
+    const x = i * bw * (1 + g), p = `${x},${bh} ${x + sl},0 ${x + sl + bw},0 ${x + bw},${bh}`;
+    const t = i < firstRed ? 0 : (i - firstRed) / (n - 1 - firstRed);
+    base += `<polygon points="${p}" fill="${C.raised}"/>`;
+    if (i >= firstRed) base += `<polygon points="${p}" fill="${C.red}" fill-opacity="${(0.15 + 0.25 * t).toFixed(2)}"/>`;
+    lit += i < firstRed ? `<polygon points="${p}" fill="${C.bone}"/>` : `<polygon points="${p}" fill="${C.red}" fill-opacity="${(0.75 + 0.25 * t).toFixed(2)}"/>`;
+  }
+  let lab = '';
+  const lh = labels ? Math.round(ls * 1.3) : 0;
+  if (labels) for (let v = 0; v <= 12; v += 2) {
+    const x = (v * 2) * bw * (1 + g) + bw / 2, cx = Math.min(Math.max(x, ls * 0.4), W - ls * 0.6);
+    lab += `<text x="${cx}" y="${bh + lh}" fill="${C.bone3}" font-size="${ls}" text-anchor="middle" font-family="-apple-system,system-ui,sans-serif">${v}</text>`;
+  }
+  return `<svg width="${W}" height="${bh + lh}" viewBox="0 0 ${W} ${bh + lh}" aria-hidden="true"><defs><clipPath id="${id}"><polygon points="${-sl},${bh} ${-sl},0 ${edge + sl},0 ${edge},${bh}"/></clipPath></defs>${base}<g clip-path="url(#${id})">${lit}</g>${lab}</svg>`;
+}
+
+// Fuel gauge: 8 slanted segments, lit from the left. One lit segment alone is red. Unknown: all unlit.
+function fuel(W, bars, h) {
+  const n = 8, gap = 3, sl = h * SLANT, sw = (W - sl - gap * (n - 1)) / n;
+  let s = '';
+  for (let i = 0; i < n; i++) {
+    const x = i * (sw + gap), on = bars != null && i < bars;
+    const fill = !on ? C.raised : bars === 1 ? C.red : C.bone;
+    s += `<polygon points="${x},${h} ${x + sl},0 ${x + sl + sw},0 ${x + sw},${h}" fill="${fill}"/>`;
+  }
+  return `<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" aria-hidden="true">${s}</svg>`;
+}
+
+// Riding mode strip: Rain, Urban, Sport; active at full opacity, others at 30%.
+function modeStrip(W, mode, h, fs = 10) {
+  const order = ['rain', 'urban', 'sport'], gap = 3, half = h * SLANT / 2, sw = (W - 2 * gap - 2 * half) / 3;
+  let s = '';
+  order.forEach((m, i) => {
+    const x = half + i * (sw + gap), op = m === mode ? 1 : 0.3;
+    s += `<g opacity="${op}"><polygon points="${x - half},${h} ${x + half},0 ${x + sw + half},0 ${x + sw - half},${h}" fill="${C.bone}"/>
+      <text x="${x + sw / 2}" y="${h / 2 + fs * 0.36}" text-anchor="middle" font-size="${fs}" font-weight="700" letter-spacing=".04em" fill="${C.ink}" font-family="-apple-system,system-ui,sans-serif">${m.toUpperCase()}</text></g>`;
+  });
+  return `<svg width="${W}" height="${h}" viewBox="0 0 ${W} ${h}" aria-hidden="true">${s}</svg>`;
+}
+
+// Simple stand-ins for SF Symbols. The real symbol names are in spec.md.
+const SYM = {
+  straight: '<path d="M50 90V24" /><path d="M28 44 50 18 72 44" />',
+  right: '<path d="M32 92V56q0-18 18-18h26" /><path d="M64 18l22 20-22 20" />',
+  left: '<g transform="translate(100 0) scale(-1 1)"><path d="M32 92V56q0-18 18-18h26" /><path d="M64 18l22 20-22 20" /></g>',
+  slight: '<path d="M38 92V66l36-38" /><path d="M50 24h28v28" />',
+  uturn: '<path d="M70 92V44q0-22-20-22T30 44v24" /><path d="M14 54l16 20 16-20" />',
+  round: '<path d="M50 92V70" /><path d="M50 70a22 22 0 1 1 22-22" /><path d="M58 40l14 10 10-14" />',
+  flag: '<path d="M30 92V14" /><path d="M30 16h46v30H30" /><path d="M30 31h46M45 16v30M61 16v30" stroke-width="5" opacity=".6"/>',
+  house: '<path d="M14 48 50 16l36 32M26 40v46h48V40M42 86V62h16v24" />',
+  case: '<path d="M14 34h72v50H14zM36 34V22h28v12M14 54h72" />',
+  pin: '<path d="M50 90S20 58 20 38a30 30 0 0 1 60 0c0 20-30 52-30 52Z" /><circle cx="50" cy="38" r="9" />',
+  walk: '<circle cx="54" cy="14" r="7" /><path d="M50 30 40 58l16 14 4 22M50 30l18 18 14 2M44 42l-16 10-4 14M40 58 30 92" />',
+  play: '<path d="M30 16 82 50 30 84Z" />',
+  plus: '<path d="M50 18v64M18 50h64" />',
+  pump: '<path d="M22 88V20q0-6 6-6h28q6 0 6 6v68M16 88h52M30 30h24v18H30zM62 40h10q6 0 6 6v28q0 6 6 6V40l-8-10" />',
+};
+function sym(name, size, opts = '') {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" fill="none" stroke="${C.bone}" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${opts}>${SYM[name]}</svg>`;
+}
+// Filled stand-ins: location.north.fill (rotated by bearing), heart.fill, motorcycle.
+const FILLED = {
+  north: '<path d="M50 6 84 90 50 72 16 90Z"/>',
+  heart: '<path d="M50 88C20 66 8 50 8 32 8 18 19 8 32 8c8 0 14 4 18 10 4-6 10-10 18-10 13 0 24 10 24 24 0 18-12 34-42 56Z"/>',
+  moto: '<circle cx="20" cy="68" r="14" fill="none" stroke="#DAD8D4" stroke-width="8"/><circle cx="80" cy="68" r="14" fill="none" stroke="#DAD8D4" stroke-width="8"/><path d="M20 68 42 40h26l12 28M50 40l-6-12h-12M62 40l8-12h12" fill="none" stroke="#DAD8D4" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>',
+};
+function fsym(name, size, rotate = 0) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" fill="${C.bone}" aria-hidden="true"><g transform="rotate(${rotate} 50 50)">${FILLED[name]}</g></svg>`;
+}
+// StatBox at Watch size: number with its unit, title under it.
+function statTile(title, value, unit, d, opts = {}) {
+  const glow = opts.glow ? 'background-image:radial-gradient(circle 180px at 0% 0%, rgba(208,40,48,.32), transparent);' : '';
+  return `<div class="box tile ${opts.cls || ''}" style="${glow}"><div class="tv"><span class="num" style="font-size:${opts.size || 20}px">${esc(value)}</span>${unit ? `<span class="unit">${esc(unit)}</span>` : ''}</div><div class="cap">${esc(title)}</div></div>`;
+}
+function spinner(size) {
+  let s = '';
+  for (let i = 0; i < 8; i++) s += `<line x1="50" y1="12" x2="50" y2="30" transform="rotate(${i * 45} 50 50)" stroke-opacity="${(0.25 + i * 0.1).toFixed(2)}"/>`;
+  return `<svg width="${size}" height="${size}" viewBox="0 0 100 100" stroke="${C.bone}" stroke-width="10" stroke-linecap="round" aria-hidden="true">${s}</svg>`;
+}
+
+function watch(d, aod, top, body) {
+  return `<div class="watch ${aod ? 'aod' : ''}" style="--w:${d.w}px;--h:${d.h}px;--r:${d.r}px;--bar:${d.bar}px;--m:${d.m}px;--pad:${d.pad}px;--gap:${d.gap}px">
+    <div class="bar"><span class="st ${top && top.dim ? 'dim' : ''}">${top ? esc(top.t) : ''}</span><span class="clock">10:09</span></div>
+    <div class="content">${body}</div></div>`;
+}
+
+// Page controller: size, Always-On and zoom controls re-render the state grid.
+function mount(render, states, hero) {
+  const ui = { size: '46', aod: false, zoom: 1.5 };
+  const seg = (id, key, values) => {
+    const el = document.getElementById(id);
+    el.innerHTML = values.map(([v, t]) => `<button type="button" data-v="${v}">${t}</button>`).join('');
+    const sync = () => el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(String(ui[key]) === b.dataset.v)));
+    el.addEventListener('click', (e) => {
+      const b = e.target.closest('button'); if (!b) return;
+      ui[key] = key === 'aod' ? b.dataset.v === 'true' : key === 'zoom' ? Number(b.dataset.v) : b.dataset.v;
+      sync(); draw();
+    });
+    sync();
+  };
+  seg('c-size', 'size', [['42', '42 mm'], ['46', '46 mm'], ['49', '49 mm Ultra']]);
+  seg('c-aod', 'aod', [['false', 'Active'], ['true', 'Always-On']]);
+  seg('c-zoom', 'zoom', [['1', '1×'], ['1.5', '1.5×'], ['2', '2×']]);
+  function draw() {
+    document.documentElement.style.setProperty('--z', ui.zoom);
+    document.getElementById('sizes').innerHTML = ['42', '46', '49'].map((k) => `
+      <div class="card"><h3>${DEVICES[k].name}</h3><p>${DEVICES[k].sub}</p>
+      <div class="pair zoom">${render(hero, DEVICES[k], false)}${render(hero, DEVICES[k], true)}</div>
+      <span class="tag">Active, then Always-On</span></div>`).join('');
+    document.getElementById('states').innerHTML = states.map((s) => `
+      <div class="card" id="state-${s.id}"><h3>${esc(s.title)}</h3>
+      <div class="zoom">${render(s, DEVICES[ui.size], ui.aod)}</div>
+      ${s.note ? `<p>${esc(s.note)}</p>` : ''}</div>`).join('');
+  }
+  draw();
+}
+
+{
+const ui = { state: 'normal', zoom: 1.5 };
+const cs = (n, s) => sym(n, s).replace(`stroke="${C.bone}"`, 'stroke="currentColor"');
+const cf = (n, s) => fsym(n, s).replace(`fill="${C.bone}"`, 'fill="currentColor"').replaceAll('stroke="#DAD8D4"', 'stroke="currentColor"');
+const MARK = (s) => `<svg width="${s}" height="${s * 0.74}" viewBox="230 300 564 420" fill="currentColor" aria-hidden="true"><polygon points="400,401.9 500,459.6 500,563.6 400,505.9"/><polygon points="238,308.4 388,395 388,571 284,510.9"/><polygon points="624,401.9 524,459.6 524,563.6 624,505.9"/><polygon points="786,308.4 636,395 636,571 740,510.9"/><polygon points="512,597.6 538,620.6 512,715.6 486,620.6"/></svg>`;
+const STOP = (s) => `<svg width="${s}" height="${s}" viewBox="0 0 100 100" aria-hidden="true"><rect x="24" y="24" width="52" height="52" rx="8" fill="currentColor"/></svg>`;
+function ctl(state) {
+  const riding = state === 'sortie', auto = state === 'auto', none = state === 'none';
+  return {
+    home: { icon: cs('house', 22), title: none ? 'Set Home' : 'Go Home', value: none ? 'In Places' : '12 km away', on: false },
+    sortie: { icon: riding ? STOP(22) : MARK(26), title: riding ? 'Recording' : 'Sortie', value: riding ? 'Tap to end' : auto ? 'Ride on' : 'Start', on: riding },
+    parked: { icon: cs('walk', 22), title: 'Parked bike', value: none ? 'No spot yet' : riding || auto ? 'Riding now' : 'Directions', on: false },
+    pin: { icon: cs('pin', 22), title: 'Pin here', value: 'To Places', on: false },
+  };
+}
+const tile = (c, size) => size === 's' ? `<div class="t sq ${c.on ? 'on' : ''}">${c.icon}</div>`
+  : `<div class="t w2 ${c.on ? 'on' : ''}"><div class="ic">${c.icon}</div><div class="tx"><b>${esc(c.title)}</b><span>${esc(c.value)}</span></div></div>`;
+function draw() {
+  document.documentElement.style.setProperty('--z', ui.zoom);
+  const c = ctl(ui.state);
+  document.getElementById('legend').innerHTML = [
+    ['Go Home', 'Button. Opens Kestrel and starts the route home. Without Home pinned, opens Places.'],
+    ['Sortie', 'Toggle, with the Kestrel mark as its symbol. On starts a manual recording (a sortie); off ends it.'],
+    ['Parked bike', 'Button. Opens walking directions to the parked bike.'],
+    ['Pin here', 'Button. Pins the current location in Places without opening the app.'],
+  ].map(([b, s]) => `<div><b>${b}</b><span>${s}</span></div>`).join('');
+  document.getElementById('cc').innerHTML = `<div class="cc">
+    ${tile(c.home, 'm')}${tile(c.sortie, 'm')}
+    ${tile(c.parked, 'm')}${tile(c.pin, 'm')}
+    ${tile(c.home, 's')}${tile(c.sortie, 's')}${tile(c.parked, 's')}${tile(c.pin, 's')}
+    <div class="t empty"></div><div class="t empty"></div><div class="t empty w2"></div></div>`;
+  document.getElementById('ls').innerHTML = `<div class="lsb"><div class="b" style="left:46px">${c.home.icon}</div><div class="b ${c.sortie.on ? 'on' : ''}" style="right:46px">${c.sortie.icon}</div><div class="hb"></div></div>`;
+}
+const el = document.getElementById('c-state');
+const S = [['normal', 'Parked'], ['sortie', 'Sortie recording'], ['auto', 'Auto ride recording'], ['none', 'Nothing set up']];
+el.innerHTML = S.map(([v, t]) => `<button type="button" data-v="${v}">${t}</button>`).join('');
+const sync = () => el.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(ui.state === b.dataset.v)));
+el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; ui.state = b.dataset.v; sync(); draw(); });
+sync();
+const z = document.getElementById('c-zoom');
+z.innerHTML = [['1', '1×'], ['1.5', '1.5×']].map(([v, t]) => `<button type="button" data-v="${v}">${t}</button>`).join('');
+const zs = () => z.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(String(ui.zoom) === b.dataset.v)));
+z.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; ui.zoom = Number(b.dataset.v); zs(); draw(); });
+zs();
+draw();
+}
+</script>
+</body>
+</html>

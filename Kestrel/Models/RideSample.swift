@@ -1,6 +1,6 @@
 import Foundation
 
-struct RideSample: Codable, Equatable {
+nonisolated struct RideSample: Codable, Equatable, Sendable {
     var timestamp: Date
     var latitude: Double?
     var longitude: Double?
@@ -17,7 +17,7 @@ struct RideSample: Codable, Equatable {
     var heartRate: Int?
 }
 
-extension RideSample {
+nonisolated extension RideSample {
     // The bike's speed, falling back to GPS for samples recorded while it was disconnected.
     var speed: Double? {
         bikeSpeed ?? gpsSpeed

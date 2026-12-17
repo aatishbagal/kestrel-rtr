@@ -1,0 +1,8 @@
+// Copy to Config/Local.xcconfig (git-ignored) and replace the placeholders with your own values.
+
+KESTREL_DEVELOPMENT_TEAM = YOUR_TEAM_ID
+KESTREL_BUNDLE_ID_PREFIX = com.yourname.kestrel
+
+// Optional. They default to group.<prefix> and iCloud.<prefix>.
+// KESTREL_APP_GROUP = group.com.yourname.kestrel
+// KESTREL_ICLOUD_CONTAINER = iCloud.com.yourname.kestrel

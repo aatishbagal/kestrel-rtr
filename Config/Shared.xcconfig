@@ -1,0 +1,8 @@
+// Neutral defaults for every target. Your own values go in Config/Local.xcconfig (git-ignored); see Config/Local.xcconfig.example.
+
+KESTREL_DEVELOPMENT_TEAM =
+KESTREL_BUNDLE_ID_PREFIX = com.example.kestrel
+KESTREL_APP_GROUP = group.$(KESTREL_BUNDLE_ID_PREFIX)
+KESTREL_ICLOUD_CONTAINER = iCloud.$(KESTREL_BUNDLE_ID_PREFIX)
+
+#include? "Local.xcconfig"

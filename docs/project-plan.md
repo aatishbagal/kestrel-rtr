@@ -11,7 +11,7 @@ Kestrel is a native iOS app, with Apple Watch and Live Activity extensions, that
 **Scope:**
 
 - Primary user: the author, on an iPhone.
-- Open source, so other RTR owners can build and install it themselves via Xcode. No App Store release planned.
+- Open source, so other RTR owners can build and install it themselves via Xcode. Distribution is planned through TestFlight first, then the App Store.
 - Portfolio project: new stack (Swift, SwiftUI, CoreBluetooth, MapKit, ActivityKit, watchOS), real hardware reverse engineering.
 - Development is agentic: Claude Code and ChatGPT do most of the implementation and APK analysis; the author directs, reviews and tests on the bike.
 - Zero running cost: no backend servers, no paid map APIs.
@@ -126,6 +126,8 @@ flowchart TD
     ENC --> BLE
     BLE --> PKT[Packet codec<br/>framing, checksum, handshake]
     UI --> LA[Live Activity]
+    UI --> SNAP[Widget snapshot<br/>App Group file]
+    SNAP --> WID[Widgets and controls]
     UI --> WC[Watch via WatchConnectivity]
 ```
 
@@ -134,6 +136,8 @@ Modules, as Swift packages inside one Xcode workspace:
 - **BikeProtocol**: pure Swift, no iOS imports. Packet building, parsing, checksum, handshake crypto. Fully unit-tested with captured real packets.
 - **BikeKit**: `BikeService` protocol, `MockBikeService`, `BLEBikeService`, connection state machine.
 - **NavKit**: route following, off-route detection, distance to next maneuver, turn-type inference from route geometry, maneuver-to-arrow mapping.
+- **FuelKit**: pure Swift. Fuel economy, range, service schedule, costs, document expiry, reminder planning, and CSV import and export.
+- **RideActivity**: shared by the app and the widgets extension. Live Activity attributes and state, the widget snapshot with its file store and 30-second limit, and the text each widget and control shows.
 - **App, LiveActivity, Watch** targets on top.
 
 **Auto-connect design (iOS):**
@@ -154,18 +158,18 @@ The starting hypothesis is that the RTR uses the same TVS protocol family docume
 
 | Item | Jupiter value | RTR status |
 | --- | --- | --- |
-| Service UUID | `5456534D-5647-5341-5342-454E544F5251` (ASCII "TVSMVGSASBENTORQ") | To check in nRF Connect |
-| Write characteristic | `00005352-0000-1000-8000-00805f9b34fb` | To check |
-| Notify characteristic | `00005354-0000-1000-8000-00805f9b34fb` | To check |
-| Handshake | Bike sends `9A F2` + 16 random bytes; app replies `9A F1` with AES-128-CTR-derived bytes (key in the Jupiter report) | To check; reply format is vaguely documented |
-| Framing | Start `0x5B`, data ID, payload, checksum, end `0xFF` (20 bytes) | To check |
-| Checksum | 255 − (sum of bytes 0–17 mod 256) | To check |
+| Service UUID | `5456534D-5647-5341-5342-454E544F5251` (ASCII "TVSMVGSASBENTORQ") | Not used: the RTR exposes service 5500 (the N112 family, see `docs/PROTOCOL.md`) |
+| Write characteristic | `00005352-0000-1000-8000-00805f9b34fb` | Not used: the RTR takes writes on 5502 |
+| Notify characteristic | `00005354-0000-1000-8000-00805f9b34fb` | Not used: the RTR notifies on 5501 |
+| Handshake | Bike sends `9A F2` + 16 random bytes; app replies `9A F1` with AES-128-CTR-derived bytes (key in the Jupiter report) | None seen: the RTR sent nothing before START and no challenge at any point |
+| Framing | Start `0x5B`, data ID, payload, checksum, end `0xFF` (20 bytes) | Not used: RTR records are a tag byte and fixed-length fields, with no start or end byte |
+| Checksum | 255 − (sum of bytes 0–17 mod 256) | None in the RTR's records |
 | Phone status (`0x4A`) | Signal/battery bars, temperature, time, network type (byte 11, `0x04` = 4G), date | To check |
 | Navigation (`0x5A 0x4E`) | Distance to turn, ETA, remaining distance, pictogram ID, text rows | To check |
 | Text (`0x4F`, `0x4C`, `0x63`) | Up to 17 characters per row | To check |
-| Telemetry (`0x10`, `0x11`, `0x19`) | Odometer, fuel bars, service, economy, distance to empty | To check |
+| Telemetry (`0x10`, `0x11`, `0x19`) | Odometer, fuel bars, service, economy, distance to empty | The RTR sends odometer, fuel bars and service records as N112 records; it never sends distance to empty |
 
-The Jupiter report is partly AI-written and ships no source code. Treat it as leads; our own captures are the source of truth. Until captures exist, the official app's screens are the only source for which data the RTR provides; Jupiter-only fields (fuel, distance to empty, economy) are not assumed. Anything extra found in captures is a bonus.
+The Jupiter report is partly AI-written and ships no source code. Treat it as leads; our own captures are the source of truth. The first on-bike capture shows the RTR does send fuel bars (1 to 8) and service records, but never distance to empty, which it neither shows nor calculates (see `docs/PROTOCOL.md`). Anything extra found in captures is a bonus.
 
 **Verification order:**
 
@@ -242,7 +246,7 @@ Dark-first native SwiftUI using iOS 26's Liquid Glass design, standard Apple com
 - Bone `#DAD8D4`, a warm off-white, replaces plain white everywhere the app controls: all text, icons, chart lines, the app tint (`AccentColor`) and the light boxes. Defined once as a `Bone` colour asset. Contrast: 14.8:1 on black, 12:1 on the dark boxes. System-drawn parts (toggle knobs, keyboard, alerts, share sheet) stay Apple's white.
 - Secondary text: Bone at 60% opacity.
 - Light boxes: Bone fill with black text, for the main action on a screen (Start sortie, Navigate, Pin current location).
-- Red `#D02830` (the bike's stripe red) is used **only** as a soft glow inside boxes: a radial gradient or a blurred shape clipped to the box, one or two boxes per screen. Never as text, icons, buttons, borders or chart lines.
+- Red `#D02830` (the bike's stripe red) is used **only** as a soft glow inside boxes: a radial gradient or a blurred shape clipped to the box, one or two boxes per screen. Never as text, icons, buttons, borders or chart lines. In the second colour theme, Slate, the same glows are slate; the fixed reds stay red (DESIGN.md 2, Themes).
 - Background: pure black (`Color(.systemBackground)` in dark mode). Dark boxes: `.secondarySystemBackground` (#1C1C1E). Chips inside boxes: `.tertiarySystemBackground` (#2C2C2E).
 - Connection status is plain text, "Connected" or "Disconnected"; no coloured or pulsing dots anywhere.
 
@@ -263,7 +267,7 @@ Dark-first native SwiftUI using iOS 26's Liquid Glass design, standard Apple com
 
 ## Screens and flow
 
-Three tabs (Home, Rides, Settings) plus Navigate as iOS 26's separated search tab, which also holds Places, a one-time setup flow, and a ride flow that runs itself: bike connected and moving starts recording, bike off ends it. Visual rules for every screen are in DESIGN.md.
+Four tabs (Home, Rides, Settings, Garage) plus Navigate as iOS 26's separated search tab, which also holds Places, a one-time setup flow, and a ride flow that runs itself: bike connected and moving starts recording, bike off ends it. Visual rules for every screen are in DESIGN.md.
 
 ```mermaid
 flowchart TD
@@ -274,6 +278,7 @@ flowchart TD
     H --> R[Rides]
     H --> N[Navigate]
     H --> T[Settings]
+    H --> G[Garage<br/>fuel, service,<br/>documents, costs]
     B[Bike turns on] --> LR[Ride recording<br/>+ Live Activity]
     N --> NV[Navigation screen]
     NV --> LR
@@ -289,7 +294,7 @@ Recording starts from the bike, not a button; navigation only adds turn-by-turn 
 
 1. Welcome: one line on what the app does.
 2. Permissions, one screen each with the reason: Bluetooth, Location (Always), Notifications, Motion.
-3. Pair bike: "Turn the ignition on"; scan, show the found bike, connect, handshake. Clear error states (not found, handshake failed).
+3. Pair bike: "Turn the ignition on"; scan, show the found bike, connect. On a new bond iOS asks for the number shown on the bike's display in its own pop-up; the app adds no pairing screen. Clear error states (not found, pairing not completed).
 4. Bike photo: pick from Photos, background removed automatically; skippable.
 5. Done: lands on Home.
 
@@ -297,7 +302,7 @@ Recording starts from the bike, not a button; navigation only adds turn-by-turn 
 
 | Screen | Shows | Actions |
 | --- | --- | --- |
-| Home (parked) | Bike photo; status text (Connected / Disconnected / Bluetooth off); lifetime box: total rides, distance, top speed; Start sortie light box; pinned places with the parked spot first | Open last ride; walking directions to the bike; open lifetime stats |
+| Home (parked) | Status text (Connected / Disconnected / Bluetooth is off / No bike paired yet); bike box; fuel gauge; range and efficiency; pinned places with the parked spot first; Start sortie light box; lifetime boxes: total rides, distance, top speed, time | Open last ride; walking directions to the bike; open lifetime stats |
 | Home (riding) | Same screen, top card becomes live: speed, gear, RPM, heart rate, ride time, distance | Start navigation; end ride manually |
 | Lifetime stats | Total distance, rides, total time, average speed, top speed, best 0–60, gear shift pattern across all rides (speed / RPM toggle) | View all rides |
 | Navigate: search | Full-screen map, glass search field, saved places (Home, Work), recents | Search, pick a result or a pin on the map |
@@ -305,6 +310,7 @@ Recording starts from the bike, not a button; navigation only adds turn-by-turn 
 | Navigation | Glass maneuver banner on top (SF Symbol arrow, distance, street); map follows with heading and tilt; glass bottom panel (arrival time, remaining time and distance) | End, mute voice, recenter, overview |
 | Rides | List grouped by month; two sections, Sorties (manual) and Auto-detected; each row: name, date, distance, duration, small route thumbnail | Open, swipe to share or delete |
 | Ride detail | Map track coloured by speed; stats grid (distance, duration, avg speed, top speed, best 0–60, max RPM, max lean, max g-force, altitude, average and max heart rate); speed / RPM / lean / heart rate charts with a scrubber synced to a marker on the map; gear shift pattern chart | Rename, share (image or GPX), delete |
+| Garage | The bike with its last odometer; boxes for fuel, service, documents and costs | Open the fuel and service log, documents (add, scan, renew), costs |
 | Settings | Bike (name, photo, re-pair, forget); Navigation (voice, units, avoid tolls/highways); Recording (phone-mounted toggle for lean and g-force, calibration); Watch; Appearance (dark / follow system); Developer; About and licenses | — |
 | Developer | Live packet log, manual packet sender, cluster tests (arrow IDs, network byte, text) | Export capture |
 
@@ -330,20 +336,36 @@ One Live Activity per ride, with two modes: Riding (no destination) and Navigati
 - Riding-mode stats refresh about every 30 s.
 - Buttons use App Intents (`LiveActivityIntent`), so ending a ride or navigation works from the lock screen without opening the app.
 - Live speed, RPM and gear are left out: they change too fast for a Live Activity and the cluster already shows them.
+- A Live Activity cannot start from the background: iOS allows that only while the app is on screen, or through a server push, which is not planned. An auto-detected ride that starts with the phone in a pocket gets its Live Activity when Kestrel is next opened. A local notification is added instead: "Ride recorded" when the ride has been saved, which opens the ride (10.1, `docs/SCREENS_AND_DATA.md` 3.17).
 
 ## Widgets and controls
 
-Two widgets and one control earn a place; everything else the Live Activity already covers while riding.
+Built in 7.2. One home screen widget, four lock screen widgets and four controls, from the designs in `docs/design/widgets/`. They replace the first plan (Parked bike, Riding stats and Navigate Home).
 
-| Item | Where | Shows or does | Why it's worth it |
-| --- | --- | --- | --- |
-| Parked bike | Lock screen (rectangular, circular), home screen (small) | "Parked · 2h ago" and the place name; tap opens walking directions | Finding the bike in a big lot is the question you actually ask off the bike |
-| Riding stats | Home screen (small, medium), StandBy | This week: km, rides, ride time; medium adds a 7-day bar chart and last ride | Glanceable progress without opening the app |
-| Navigate Home | Control Center, lock screen control, Action button | Starts navigation to the saved Home place in one press | Set it up before gloves go on; the bike connects and the cluster shows the first turn |
+| Item | Where | Shows or does |
+| --- | --- | --- |
+| Kestrel | Home screen (small, medium, large), matching the app's theme or fixed to Red glow or Slate | Where the bike is parked, fuel, Start or End sortie, Directions; large adds a map, the odometer and this week's distance and rides |
+| Parked, Sortie, Directions | Lock screen (rectangular and two circular) | Parked place, sortie button inside a fuel ring, walking directions |
+| Inline | Lock screen, beside the date | Place and fuel, or fuel alone where the line is too short |
+| Go Home | Control Center, lock screen, Action button | Opens Kestrel with the route to Home, or to another pinned place chosen in its settings |
+| Sortie | Same | Starts and ends a sortie without opening the app |
+| Parked bike | Same | Walking directions to the bike in Apple Maps |
+| Pin here | Same | Saves the current location to Places as "Dropped pin" |
 
-**Skipped:** a bike status widget (connection only matters while riding, and the Live Activity shows it then) and any fuel or service widget (no such data from the RTR, per the official app).
+**How they work:**
 
-All three are built with WidgetKit and App Intents, which also expose "Navigate home" and "Where's my bike?" to Siri and Shortcuts at no extra cost.
+- **Snapshot:** widgets and controls never talk to the bike or open the ride store. The app writes one small file, the widget snapshot, to the App Group container: parked place, fuel, odometer, this week's totals, pinned places, whether a ride is recording and the app's colour theme. It is written only when something changed and at most once every 30 seconds, so a widget can be up to 30 seconds behind. There are two exceptions: a theme switch is written at once, and when iOS is about to suspend the app with a change still waiting, the change is written early.
+- **Privacy:** the snapshot holds the parked location and the pinned places, so it stays in that container. It is never logged, exported or sent anywhere. Clearing the parked location removes it from the snapshot and deletes the cached map image.
+- **No dates or times** on any widget or control.
+- **Intents:** the buttons and controls are App Intents that run in the app. Starting a sortie during an auto-detected ride turns that ride into the sortie.
+- **Live Activity:** a sortie started while the app is in the background can be refused a Live Activity by iOS. The recording does not depend on it.
+- **Lock screen buttons:** if iOS opens the app instead of running the button, the widget's link asks the app for the same action.
+
+**Verified in the Simulator:** every size and style, tinted icons, starting and ending a sortie from the home screen with the app closed, ending one from the lock screen control, saving a pin from Control Center, and opening Apple Maps from Directions.
+
+**Not verified on a phone yet:** widget sizes on other phones, starting a sortie without the app opening, the lock screen buttons, the light button in tinted mode, the controls on the Action button, and the map drawn by the timeline.
+
+**Skipped:** a bike status widget, because the connection only matters while riding and the Live Activity shows it then.
 
 ## Ride data and bike photo
 
@@ -409,8 +431,49 @@ Work runs in two parallel tracks, UI and protocol, that meet at milestone 4.
 | 6 | Ride recording, parked location | UI | Rides saved and replayable |
 | 7 | Live Activity | UI | Next turn on lock screen and Dynamic Island |
 | 8 | Watch app | UI | Haptic turn cues on the wrist |
+| 9 | Production readiness | UI | Development tools hidden by default; demo mode for people without the bike; onboarding, privacy manifest and release checklist done |
 
-**Installing on iPhone (no App Store):**
+**Milestone 2 notes, Home and colour themes (2.8, built):**
+
+- Home runs bike box, fuel gauge, Range and Efficiency, Pinned, Start sortie, Lifetime. Range and Efficiency come from the fill-ups with the Fuel log's own calculations; the bike sends neither.
+- Two colour themes, Red (default) and Slate, which change only the colour of the glows. The theme is switched by pulling Home past its end until the Kestrel mark is fully open; there is no row in Settings.
+- The home screen widget and the Live Activity follow the theme. The Watch receives it, but has no glow to change yet.
+- The shared ride image carries the Kestrel mark instead of a line of text.
+- Still to check on a phone: how far the pull feels, the haptics, and the Slate glow outdoors.
+
+**Milestone 9 notes, production readiness (started):**
+
+- 9.1 Developer mode: development tools and demo data are hidden unless Developer mode is turned on (seven taps on the version row in About). Without it the bike source is always the real bike and Kestrel shows the real Bluetooth and pairing states instead of demo data. Details in `docs/SCREENS_AND_DATA.md` 3.9.2.
+- 9.2 Ride log export: each ride as CSV (one row per sample: time, position, speeds, RPM, gear, riding mode, heart rate and the phone sensors) and JSON (summary, mode changes, compact samples, heart rate), next to the unchanged GPX on the ride detail menu; Export all rides in Settings builds one zip of every ride's CSV, JSON and GPX with a README. Nothing about the bike's identity or the rider is exported. Formats in `docs/EXPORT.md`; the formatters are in FuelKit (`RideLog/`), so the Xcode project gains no new package reference.
+- 9.4 Landscape ride dashboard (built): the ride screen has a landscape layout for a phone on a handlebar mount, with the speed, tachometer, gear, riding mode, fuel, time and distance, and the next turn while navigating. A tap shows Minimise and Slide to end ride for a few seconds. The screen stays on during a ride and the dashboard slows down on a hot phone. Every other screen stays portrait until it has a landscape design. The iPad is not supported. Heart rate has a place in the layout but nothing supplies it during a ride yet. Design in `docs/design/app/ride-dashboard-landscape/`.
+- 9.5 Demo mode (built): Try without a bike shows the whole app with a simulated bike and invented sample data, for testers and App Review. It runs on its own services: an in-memory store without iCloud, its own settings, no Bluetooth, and no widgets, notifications, Live Activities or Watch. It is separate from Developer mode: demo mode is for everyone and cannot reach the rider's records, while Developer mode's mock bike is a development tool that runs on the rider's own store. Details in `docs/SCREENS_AND_DATA.md` 3.9.3, reviewer text in `docs/app-review-notes.md`.
+- Release path: TestFlight first, then the App Store. Both need demo mode, because testers and reviewers have no bike. The submission steps are 9.3.
+- Later: first-run onboarding, privacy manifest, App Store text and a release checklist.
+
+**Milestone 6 notes, fuel log:**
+
+- Fill-ups hold date, litres, total cost (price per litre is derived), odometer, full or partial, missed previous fill-up, brand and notes. No location is stored. They are synced to the rider's private iCloud with the rides.
+- The range is computed, because the bike sends no range and no litres: only fuel bars. It uses the economy over all valid tanks and the distance since the last full fill, from the bike's odometer or else from recorded rides. Partial fills since then are not counted.
+- Tank capacity defaults to 12 L. The reserve is not known, so it is an optional setting with no assumed value.
+- The odometer on a new fill-up comes from the last value the bike sent, or the last fill-up plus recorded rides, and can always be typed.
+- Export: a CSV of all fields, and a Fuelly CSV whose columns are not verified against Fuelly's import page.
+- Calculations and CSV writing are in the FuelKit package.
+- Service log (6.6): service entries hold date, odometer, one or more service names (presets for this oil-cooled bike, so no coolant, plus the rider's own) with one shared total cost, and notes. Intervals per service, in km and months, both optional and with no defaults; "Last done", "Next due" and a Due soon or Overdue chip from the current odometer (the bike's last value, else the highest in any record).
+- Costs: total spent on fuel, service and documents, this year, cost per km over the odometer span of all records, and the split between them, on both segments of the Fuel log and on the Garage's Costs screen.
+- Service export: a CSV with every field, names joined by semicolons.
+- Import: fill-ups and service entries from another app's CSV export or Kestrel's own, with a column mapping step, unit and format options, duplicate skipping, a preview and undo per import. Details in `docs/IMPORT.md`. The service and import logic is in FuelKit (`Service/` and `Import/`), not a separate package, so the Xcode project gains no new package reference.
+
+**Milestone 6 notes, Garage (6.7, built):**
+
+- A Garage tab holds the bike's fuel, service, documents and costs. The fuel gauge on Home opens its Fuel log.
+- Documents: PUC and insurance are built in, anything else has the rider's own name. Each has an expiry date and optionally an issue date, number, provider, cost and notes. Kestrel has no default validity periods and no legal rules. Renewing adds a new document and archives the old one.
+- Scans (camera, photo or PDF) are stored with the document and sync to the rider's private iCloud. They are shown only after Face ID, Touch ID or the passcode, unless that is turned off in Settings. They are never read by Kestrel and never exported.
+- Reminders are local notifications at 9:00: 30, 7 and 1 days before a document expires and on the day, and 7 days before a service is due by date. A service due by distance is announced once when it becomes due soon and once when overdue, from the odometer the app already stores. At most 48 are handed to iOS at a time, the nearest first.
+- Service reminders use only the rider's intervals and entries. The bike's own service data is still to be decoded and is not used.
+- Ready for more than one bike: `Bike` has an id, and fill-ups, service entries, intervals, documents, rides and places carry an optional `bikeID`. Nil means the first bike. There is no bike selection and nothing is filtered by it yet. Details in `docs/SCREENS_AND_DATA.md` 2.
+- New screens adapt to landscape and to large text (DESIGN.md 3, Adaptive layout), but since 9.4 only the ride screen rotates. Still to be designed in landscape: Home, Rides, ride detail, Navigate, Settings and the Fuel log.
+
+**Installing on iPhone (until the App Store release):**
 
 - Personal: build and run from Xcode with the paid developer account; enable Developer Mode on the iPhone; builds last one year.
 - Friends: TestFlight internal testing (no review, builds expire after 90 days) or Ad Hoc builds (up to 100 registered iPhones per year).
@@ -435,11 +498,4 @@ These depend on how often the bike actually sends speed, RPM and gear; revisit o
 - **Effort:** heart rate against riding intensity across a ride.
 - **Unused bike data:** anything extra found in captures (e.g. engine temperature, riding mode) gets its own tiles and charts.
 
-**Fuel log (later):** Fuelly-style fuel tracking, tailored to the RTR 200 4V.
-
-- Log each fill-up: date, litres, price per litre or total, full or partial fill, missed previous fill-up, fuel brand, notes, location (from the phone).
-- Odometer filled in automatically from bike data if the RTR sends it; otherwise from the distance of recorded rides since the last fill, with manual override.
-- Stats: km per litre per tank and overall, cost per km, monthly spend, trend chart, best and worst tanks, and economy compared by riding style (average speed, RPM from recorded rides).
-- Bike-specific: tank capacity and reserve preset for the RTR 200 4V; estimated range left from the last fill and recorded riding since.
-- Export: a CSV in Fuelly's import format so the rider can move their history to Fuelly. Check Fuelly's current import columns when implementing; also offer a plain CSV of all fields.
-- Stored in iCloud alongside rides; same design rules (fill-ups as boxes, big numbers in Panchang).
+**Fuel log:** built, with the service log, costs and CSV import; with documents and reminders; see the milestone 6 notes under Roadmap and repo. Still open: economy compared by RPM; the bike's own service data; choosing between bikes.

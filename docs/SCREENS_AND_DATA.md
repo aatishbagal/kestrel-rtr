@@ -92,6 +92,14 @@ From the screens above, the bike streams at least **speed, RPM and gear**. Nothi
 
 SwiftData, synced through CloudKit (rules in the project plan: every property optional or defaulted, no unique constraints, UUID ids, samples stored as one compressed blob per ride).
 
+### Bike id
+
+`Bike.id` identifies a bike, and `Ride`, `Place`, `FuelFill`, `ServiceRecord`, `ServiceIntervalSetting` and `BikeDocument` each carry an optional `bikeID`. This prepares the records for more than one bike; there is no bike selection and nothing is filtered by it yet.
+
+- **Nil means the first bike.** So does an id that matches no bike. Records made before 0.26.0 keep nil and are not rewritten.
+- New records get the current bike's id. The `Bike` record is created when the bike is first named; until then new records have nil.
+- An existing `Bike` record gets its id once, at launch. Two records of the same bike, made on two devices, share one id.
+
 ### Ride
 
 | Field | Type | Notes |
@@ -145,22 +153,37 @@ Computed from samples: best 0–60, gear shift points (speed and RPM at each gea
 | Field | Notes |
 | --- | --- |
 | peripheralIdentifier | Saved after first pairing; used for auto-connect |
+| id | UUID?, see Bike id above |
 | displayName | Default "RTR 200 4V", editable |
 | photo | Transparent PNG after background removal |
 
-### FuelFillUp (later)
+### FuelFill
 
-Date, litres, price per litre, total cost, full / partial, missed previous fill-up, fuel brand, odometer, location, notes. Export as Fuelly-compatible CSV.
+Date, litres, total cost (price per litre derived), odometer, full / partial, missed previous fill-up, fuel brand, notes, created date. No location. Export as a CSV of all fields or a Fuelly CSV.
+
+### BikeDocument
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| id | UUID | |
+| rawKind | `puc`, `insurance`, `custom` | `customName` holds the rider's name for a custom one |
+| expiryDate | Date | Chosen by the rider, no default period |
+| issueDate, referenceNumber, provider, cost, notes | Optional | Never logged. The number, provider and notes are never exported |
+| remindersEnabled | Bool | On by default |
+| isArchived, renewedFromID | Bool, UUID? | Renewing archives the old document and links the new one to it |
+| attachments | [DocumentAttachment] | Deleted with the document |
+
+**DocumentAttachment:** id, kind (`image`, `pdf`), data (external storage, synced as a CloudKit asset), created date. Images are reduced to 1600 px and saved as JPEG without location or camera details; a PDF can be up to 10 MB.
 
 ---
 
 ## 3. Kestrel screens, box by box
 
-All screens: black background, content in borderless boxes, Bone text, red only as an inner glow on at most two boxes. Values shown are example data from the author's real rides.
+All screens: black background, content in borderless boxes, Bone text, red only as an inner glow on at most two boxes (slate in the second colour theme; DESIGN.md 2, Themes). Values shown are example data from the author's real rides.
 
 ### 3.1 Tab bar
 
-System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings**, plus **Navigate** as the separated round search tab on the right. Places lives inside Navigate (3.8), not as its own tab. Selected tab tints Bone. It minimises on scroll. While a ride records and its screen is minimised, a bottom accessory above it reads "Recording · 12:41"; tapping it reopens the ride screen (3.4). For 8 seconds after a ride is discarded, the accessory reads "Sortie discarded" or "Ride discarded" with an **Undo** button that saves the ride after all.
+System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings, Garage**, plus **Navigate** as the separated round search tab on the right. Places lives inside Navigate (3.8), not as its own tab. Selected tab tints Bone. It minimises on scroll. While a ride records and its screen is minimised, a bottom accessory above it reads "Recording · 12:41"; tapping it reopens the ride screen (3.4). For 8 seconds after a ride is discarded, the accessory reads "Sortie discarded" or "Ride discarded" with an **Undo** button that saves the ride after all.
 
 ### 3.2 Setup flow (first launch only)
 
@@ -175,21 +198,24 @@ System iOS 26 tab bar (Liquid Glass, floating): **Home, Rides, Settings**, plus 
 The Home tab always shows this layout. It is a bento grid of big boxes in different sizes (DESIGN.md 3, Bento layout) that fills the screen.
 
 - **Mark:** the Kestrel mark (Bone wings, red beak), centred above the header.
-- **Pull reveal:** pulling past the bottom of Home reveals a larger mark that opens like wings from the centre out, with rising haptic taps. It disappears when the finger lets go.
-- **Header:** the bike name "RTR 200 4V" in Panchang, with status text on the right ("Connected", "Connecting" or "Disconnected").
-- **Bike photo:** a full-width glow box, two units tall, glowing from the bottom, with the rider's cutout photo centred (the `motorcycle` symbol until a photo is set).
+- **Pull reveal:** pulling past the bottom of Home reveals a larger mark that opens like wings from the centre out, with rising haptic taps. When it is fully open, with the final hard tap, the app switches between the Red and Slate colour themes. The mark disappears when the finger lets go.
+- **Header:** the bike's name (default "RTR 200 4V", changed in Settings) in Panchang, with status text on the right ("Connected", "Connecting" or "Disconnected").
+- **Notification card:** offers the ride recorded notification once (3.17). Gone for good after **Turn on** or a dismissal.
+- **Bike box:** a full-width glow box, glowing from the bottom, with the odometer and the bike's top and average ride speeds. Unknown values show "—".
+- **Fuel gauge:** a box with the bike's fuel bars once the bike has sent them. Tapping it opens the Fuel log in the Garage tab.
+- **Range and Efficiency:** two boxes under the gauge, from the fill-ups in the Fuel log. Range is an estimate in km, not a bike reading; Efficiency is the overall km/l. Without enough fill-ups both show "—" and "Add fill-ups in Garage". Tapping them opens the Fuel log.
+- **PINNED:** a section title on the background with a chevron; tapping it goes to Navigate, where Places lives. Below it:
+  - A wide Parked box with the `motorcycle` symbol, the place name "Balaji Nagar", "Parked · 2 hr" and a small `figure.walk` symbol. Tapping it opens walking directions to the bike in Apple Maps. Without a parked spot it reads "No parked spot" and goes to Navigate.
+  - The first two pinned places (Home and Work) beside it as two stacked half-height boxes, which go to Navigate. One pin fills the whole square; with none, the Parked box spans the full width.
+- **Start sortie** light box: "START SORTIE" in Panchang, the subline "Record manually. Everyday rides are detected on their own." and a play symbol.
+  - Tapping it expands the box downward to reveal a "Slide to start" slide-to-confirm control, and the play symbol becomes a close symbol.
+  - Confirming starts a sortie and opens the ride screen.
+  - The box is hidden while a ride is active.
 - **LIFETIME:** a section title on the background with a chevron; tapping it goes to Rides (later, Lifetime stats). Below it, stat boxes:
   - Distance 194.5 km (wide)
   - Rides 21 (square)
   - Top speed 74 km/h (square, glow from the top-left)
   - Time ridden 13h 57m (wide)
-- **PINNED:** a section title on the background with a chevron; tapping it goes to Navigate, where Places lives. Below it:
-  - A wide Parked box with the `motorcycle` symbol, the place name "Balaji Nagar", "Parked · 2 hr" and a small `figure.walk` symbol. Tapping it opens walking directions to the bike in Apple Maps. Without a parked spot it reads "No parked spot" and goes to Navigate.
-  - The first two pinned places (Home and Work) beside it as two stacked half-height boxes, which go to Navigate. One pin fills the whole square; with none, the Parked box spans the full width.
-- **Start sortie** light box at the very bottom: "START SORTIE" in Panchang, the subline "Record manually. Everyday rides are detected on their own." and a play symbol.
-  - Tapping it expands the box downward to reveal a "Slide to start" slide-to-confirm control, and the play symbol becomes a close symbol.
-  - Confirming starts a sortie and opens the ride screen.
-  - The box is hidden while a ride is active.
 
 ### 3.4 Ride screen
 
@@ -234,7 +260,7 @@ Dark boxes: total distance, total rides (split sorties / auto), total time, aver
 - **Map** dark box: route line in Bone, start and end markers.
 - **Stats grid**, 3 × 3 small tiles, Panchang numbers: Distance 10.3 km · Duration 32:59 · Top speed 74 km/h (glow) · 0–60 9.9 s · Max RPM 5000 · Max lean 19° · G-force 1.11 · Altitude · Avg heart. Lean and g-force tiles hidden when the phone wasn't mounted; missing values show "—".
 - **Chart** dark box: segmented control Speed / RPM / Lean / Heart / Gears, one Swift Charts line in Bone, a vertical scrubber that moves a marker on the map.
-- Toolbar menu: Rename, Share as image, Export GPX, Delete. Delete asks first (a confirmation dialog), returns to Rides, then offers the same 8-second Undo.
+- Toolbar menu: Rename, Share as image (the route and stats with the Kestrel mark below them), then a section captioned "The export contains your route and ride data." with Export GPX, Export ride log (CSV) and Export ride log (JSON) (formats in `docs/EXPORT.md`), Delete. Delete asks first (a confirmation dialog), returns to Rides, then offers the same 8-second Undo.
 
 ### 3.8 Places (inside Navigate)
 
@@ -250,26 +276,75 @@ Places is part of the Navigate tab, not a tab of its own. The map is the screen;
 ### 3.9 Settings
 
 Grouped dark boxes, no divider lines:
-- **Bike:** bike name ("Connected" / "Disconnected" as trailing text), Bike photo, Re-pair, Forget bike.
-- **Rides:** Detect rides automatically (toggle), Phone mounted (toggle), Calibrate sensors.
+- **Bike:** bike name ("Connected" / "Disconnected" as trailing text), Bike name (editable, up to 24 characters, trimmed; empty goes back to the default), Bike photo, Re-pair, Forget bike.
+- **Rides:** Detect rides automatically (toggle), Phone mounted (toggle), Calibrate sensors, Export all rides (a zip of every ride as CSV, JSON and GPX and the documents list as CSV, with progress and Cancel; see `docs/EXPORT.md`).
+- **Fuel:** Open Garage, Tank capacity, Reserve and Currency.
+- **Documents:** Lock document scans (toggle, on by default; turning it off needs Face ID, Touch ID or the passcode).
 - **Navigation:** Voice guidance (toggle), Avoid tolls (toggle), Avoid highways (toggle), Units (Kilometres).
+- **Notifications:** Ride recorded, Document reminders and Service reminders (toggles, on by default), Allowed by iOS (status), and Allow notifications or Open Settings when needed (3.17).
 - **General:** Haptics (toggle), Appearance (Dark / Follow system), Apple Watch.
-- **More:** About and licences (includes the TVS disclaimer and font credits), then Developer, which opens the developer card (3.9.1).
-- **Pull reveal:** pulling past the bottom of Settings traces the developer's ATSH monogram, which fills in when the pull completes and disappears when the finger lets go.
+- **Try without a bike:** Demo mode (toggle, 3.9.3), visible without Developer mode.
+- **More:** About and licences (includes the TVS disclaimer, the source code link, About Developer, which opens the developer card (3.9.1), and font credits).
+- **Developer** (only in Developer mode, 3.9.2): Developer mode (toggle), Use demo data (toggle) and Developer tools (3.10).
+- **Pull reveal:** pulling past the bottom of Settings traces the developer's ATSH monogram, which fills in when the pull completes; once the fill has finished a small "aatish.io" fades in under it. Both disappear when the finger lets go.
 
 #### 3.9.1 Developer card
 
 A card over a dimmed screen, entering with a spring (scale 90% to 100% and fade). It shows the ATSH monogram, which traces its outline and then fills in as the card opens, with "About the developer", the name "Aatish Bagal", an **aatish.io** light capsule, a **Kestrel on GitHub** dark capsule and a **Close** text button. Tapping outside also closes it. The background artwork and the content shift in opposite directions as the phone tilts (parallax), and the card turns slightly towards the tilt. A held tilt settles back to centre.
 
+#### 3.9.2 Developer mode
+
+Everything meant only for development and testing is hidden unless Developer mode is on. It is a setting stored on this phone only (off by default), not a build flag, so installed builds can still reach the tools for field tests.
+
+- **Turning it on:** in Settings > More > About and licences, tap the version row seven times in a row (a pause of more than 3 seconds starts the count again). Nothing shows while counting; the seventh tap shows "Developer mode is on. Its tools are at the end of Settings." with a success haptic (when haptics are on) and a VoiceOver announcement. Tapping again while it is on shows "Developer mode is already on." Nothing else offers to turn it on.
+- **Turning it off:** the Developer mode toggle at the top of the Developer group in Settings. Everything below is hidden again at once, without restarting, and Kestrel goes back to the real bike.
+- **Hidden while off:** the Developer group in Settings (Use demo data and its demo-fallback note, the developer card, Developer tools with the real-bike trials, cluster tests, phone status test, manual packet sender, packet log, capture export, owner markers, observation notes, navigation simulator, Live Activity and Watch link test screens), the demo fuel log, and the raw cause and error code after a connection's plain sentence in Settings ("Details: ...").
+- **Bike source while off:** always the real bike, whatever was stored. When there is no usable Bluetooth or the bike is forgotten, Kestrel stays on the real bike and Home and Settings show the real state ("Bluetooth is off", "Bluetooth not allowed" with "Allow Bluetooth in Settings", "No bike paired yet" with Pair bike) instead of switching to demo data. In Developer mode the owner can choose demo data, and the automatic fallback to demo data on a device without Bluetooth (such as the Simulator) still applies.
+- **Still visible to everyone:** the bike's connection status, Pair bike, Re-pair, Forget bike, Connect automatically, Retry and Reconnect, Cluster greeting (rider name), Cluster phone status, the fuel log and its settings, rides, places, navigation and the Apple Watch settings.
+- **Still recorded while off:** the connection manager's state history and connection timings (the last 500 of each), the Bluetooth service's write-trial sessions and its last 50 unparsed records, all in memory only. The packet log starts on the first visit to Developer tools in a session, as before, and then keeps capturing until the app quits, including after Developer mode is turned off.
+- Demo rides and parked spots: rides and parked spots recorded while demo data is selected are saved like real ones and cannot be told apart from them; with Developer mode off demo data cannot be selected, so none are created. Demo fill-ups live in an in-memory store of their own and are never saved.
+
+#### 3.9.3 Demo mode
+
+Shows the whole app without a bike, for testers, App Review and anyone curious. Visible to everyone, off by default.
+
+- **Starting it:** Try without a bike on Home (while no bike is paired) or in the Pair bike sheet, or the Demo mode toggle in Settings. It cannot start while a ride is recording or navigation is active; the reason is shown in its place.
+- **Ending it:** Exit demo in the banner, or the toggle. Both ask first. Everything added in demo mode is removed and the app is as it was.
+- **How it is kept apart:** `AppServices` is one complete set of the app's services. The rider's set is stopped, not changed, while demo mode has a set of its own: the mock bike on a transport that does nothing, an in-memory SwiftData container without CloudKit, and its own `UserDefaults` suite, emptied when demo mode starts and ends. The connection manager, widget snapshot, Watch link, Live Activity, notifications and garage reminders do not exist in the demo set, so nothing in demo mode can reach them. Appearance, colour theme and haptics carry over into demo mode; changes to them there do not carry back.
+- **What is stored:** only whether demo mode is on. After a relaunch it starts again with fresh sample data.
+- **Sample data:** "Demo bike", ten rides, seven fill-ups, one service entry with an interval, two documents, a parked spot and two pins. All of it is invented. The route is a computed loop in the open ocean.
+- **The simulated bike** connects within seconds and stands still. It rides while a sortie records and stops when the sortie ends.
+- **Permissions:** none are requested. Voice guidance works, as it needs none.
+
+| Tab | In demo mode | Not available in demo |
+| --- | --- | --- |
+| Home | Everything, including Start sortie and the ride screen in both orientations | The notification card is not shown |
+| Rides | Everything: maps, charts, share image, exports, rename and delete | |
+| Settings | Rides, Fuel, Navigation, General, Bike name, About | Pairing, Cluster greeting, Cluster phone status, Scan lock, Reminders, Apple Watch. The Developer group is hidden |
+| Garage | Everything: fuel, service, documents and costs can be added, edited, imported and exported | Scans and document reminders |
+| Navigate | Sample places and search, made-up routes, guidance with voice, pins | The phone's location, Apple Maps search, walking directions |
+
+**Demo mode or Developer mode:** demo mode is for people and leaves the rider's records alone. Developer mode (3.9.2) is for development: its Use demo data swaps only the bike for a mock that also drops out and sends odd values on purpose, and rides recorded with it are saved like real ones. They are independent, and Developer mode's tools are hidden while demo mode is on.
+
 ### 3.10 Developer tools
 
-Settings > More > **Developer tools** (the Developer row above it opens the developer card, 3.9.1). Synthetic until Bluetooth arrives in milestone 4: received packets are built from the mock bike, sent packets only reach the log, and every byte layout beyond the Jupiter report's framing, checksum, data IDs and network byte is a guess. A segmented control switches between three views:
+Settings > **Developer** > **Developer tools**, only in Developer mode (3.9.2). Synthetic until Bluetooth arrives in milestone 4: received packets are built from the mock bike, sent packets only reach the log, and every byte layout beyond the Jupiter report's framing, checksum, data IDs and network byte is a guess. A segmented control switches between three views:
 
 - **Log:** newest first, one dark list-row box per entry with direction (Sent, Received, Event), a millisecond timestamp, a decoded summary and the 20 bytes in monospaced hex. It captures from the first visit until the app quits, with a telemetry packet every second and connection changes as events.
 - **Send:** telemetry, navigation, text row, phone status or raw bytes, with a live preview and the checksum computed for you. A telemetry packet can override the mock bike so the rest of the app reacts; **Resume simulation** in the top box undoes it.
 - **Tests:** arrow ID sweep 0–255, text limits (1–17 characters of letters, digits, symbols, accented and Hindi text) and network-type byte sweep 0–255, each holding every step for 0.25, 1, 3 or 5 s and logging every packet. The screen stays awake while a test runs.
 
 **Export capture** in the toolbar shares the log as a JSON file (timestamp, direction, hex, note).
+
+**Navigation simulator** (a row under the mock bike box) replays a route as a moving rider through the guidance engine, with no GPS or network:
+
+- **Route:** one of four synthetic fixtures (one right turn; sharp left and U-turn; roundabout; short step then long) or the last Navigate preview.
+- **Ride:** speed, start offset, playback 1x to 8x, GPS noise, reported accuracy, whether the rider follows reroutes, and the fake reroute provider's behaviour (route, offline, throttled, slow). **Start ride**, then **Stop ride** and **Pause**.
+- **Deviation:** **Leave route** drifts the rider 60, 120 or 250 m to the left or right of the route; **Return to route** drifts back.
+- **Guidance state:** the engine's live values (status, distance along and remaining, remaining time, arrival, step, next and following maneuver with type, arrow and instruction, distance off route, speed, reroute failures).
+- **Events:** the guidance events with millisecond timestamps, newest first, and below them the engine constants in use.
+
+Launch with `-KestrelNavigationSimulate YES` to make Navigate's **Go** ride the route with the same simulated rider.
 
 ### 3.11 Navigate: search
 
@@ -290,15 +365,20 @@ Map with the route in Bone and a destination marker. Glass sheet: destination na
 ### 3.14 Lock screen and Dynamic Island
 
 - **Live Activity, navigating:** glow box with a large turn arrow, "300 m", "Turn right onto Pune Bypass"; bottom row "Arrive 9:23 · 8.1 km left" and "Kestrel".
-- **Live Activity, riding:** status text, ride timer (self-updating), distance, top speed so far.
+- **Live Activity, riding:** bike name and status text, ride timer (self-updating), distance, top speed so far.
 - **Dynamic Island compact:** turn arrow + "300 m" (navigating) or motorcycle symbol + timer (riding). Minimal: arrow or motorcycle symbol. Expanded: adds street, arrival time and an End button.
 - After the ride: "Ride ended · 10.3 km · 32m 59s" for a few minutes; tap opens ride detail.
 
 ### 3.15 Widgets and controls
 
-- **Parked bike** (lock screen rectangular/circular, home small): "Parked · 2 hr ago", place name; tap opens walking directions.
-- **Riding stats** (home small/medium, StandBy): this week's km, rides and ride time; medium adds a 7-day bar chart and the last ride.
-- **Navigate Home** control (Control Center, lock screen, Action button).
+Built in 7.2 from `docs/design/widgets/`. None of them shows a date or a time.
+
+- **Kestrel** (home small, medium and large): parked place, fuel, **Start sortie** or **End**, and **Directions**. Large adds a map of the parked spot, the odometer, and this week's distance and rides. The style, chosen in Edit Widget, is Match app (the default, following the app's colour theme), Red glow or Slate. During a ride the place gives way to "Sortie recording" or "Ride recording".
+- **Lock screen:** Parked (rectangular), Sortie inside a fuel ring (circular), Directions (circular), and an inline line with the place and fuel.
+- **Controls** (Control Center, lock screen, Action button): **Go Home** (or another pinned place), **Sortie**, **Parked bike** and **Pin here**.
+- **Data:** the widget snapshot, a file the app writes to the App Group container. Fields: parked place (name and coordinates), fuel bars, odometer, this week's distance and number of rides, pinned places, the recording state (idle, ride, sortie) and the app's colour theme. It is written at most once every 30 seconds, except that a theme switch is written at once.
+- Directions opens walking directions in Apple Maps. With no parked spot, it opens Places.
+- Ending a sortie from a widget or control ends it at once. A ride under the minimum distance waits, and Kestrel asks about it when next opened.
 
 ### 3.16 Apple Watch
 
@@ -308,6 +388,39 @@ Pages switched with the Digital Crown:
 - **Stats:** duration, distance, average speed, heart rate.
 - **After the ride:** summary, then a compass arrow and distance to the parked bike.
 - Complications: parked location, last ride.
+
+**Phone link (8.1).** The phone is the only source; the Watch shows display values and never receives or stores coordinates. It never connects to the bike.
+- **Messages** (WatchLink package, versioned, unknown values fall back instead of failing): `WatchState` (mode idle, riding, navigating or ended; bike link; speed, gear and RPM; ride start; navigation arrow, distance, street, arrival, remaining distance and route status; whether cues are on), `WatchCue` and `WatchCommand` (repeat instruction).
+- **Update rules:** the latest state goes through the application context on mode, navigation step, route status and connection changes, and at most every 5 s while the distance changes. Live speed, gear and RPM go as messages only while the Watch is reachable, at most twice per second, coalesced, and dropped when it is not.
+- **Cue rules:** cues go as messages only, never queued; a cue older than 3 s is dropped. Approaching turn fires once per maneuver at about 300 m (at once for a shorter step), turn now at the engine's maneuver-now event, off route and arrived from engine events. Bike disconnected fires only when a connected bike drops during a ride that the rider did not end. Left and right follow the arrow; straight, U-turn, roundabout and arrive are neutral.
+- **Workout:** the Watch runs a workout session while a ride is active so it stays awake for cues with the wrist down; it is discarded when the ride ends and nothing is saved to Health.
+- **Settings:** Apple Watch group shows paired, installed and reachable, with **Send rides to Apple Watch** and **Haptic turn cues** (both on by default). Developer tools has a **Watch link** screen for sending test states and cues.
+
+### 3.17 Notifications
+
+Local notifications only: the phone posts them itself. There is no server and no push.
+
+- **What is posted for a ride:** "Ride · 7:04 PM recorded" with "12.4 km in 31 min": the ride's name, distance and moving time.
+- **When:** once, when a ride (auto-detected or a sortie) has been saved and Kestrel is not on screen. An auto-detected ride is saved about two minutes after the bike disconnects, so the notification comes then. Nothing is posted for a short ride while the app still has to ask about it, for a discarded ride, or while Kestrel is open. Short rides are kept from an alert inside the app, so keeping one there posts nothing either.
+- **What a tap does:** opens Rides and that ride's detail, also when the tap starts the app. If the ride no longer exists, only the Rides list opens. Deleting a ride removes its notification once the undo window has passed.
+- **Documents:** "PUC expires in 30 days", "in 7 days", "tomorrow" and "today", at 9:00. None for an archived document or one with its reminders off. Editing, renewing or deleting a document replaces its reminders. A tap opens the document.
+- **Service:** "Engine oil due in 7 days" at 9:00 for an interval in months. For an interval in km, "Engine oil due soon" and "Engine oil overdue", each posted once per service entry, when the stored odometer passes the limit. A tap opens the Service segment of the Fuel log.
+- Document and service reminders that come while Kestrel is open go to Notification Center without a banner. iOS keeps 64 pending notifications per app; Kestrel plans the nearest 48 and fills up again at launch and after every change.
+- **Never included:** a location, an address, a place name or anything about the bike's identity, and nothing about a document beyond its own name.
+- **Permission:** iOS asks only after **Turn on** on the Home card, **Allow notifications** or a switch in Settings, or the reminder option when adding a document, never at launch. Turning a switch off stops new notifications and leaves delivered ones alone.
+- **Adding a kind:** a destination is a case of `AppRoute`, carried in the notification's userInfo; a switch goes in `NotificationSettingsSection`.
+
+### 3.18 Garage
+
+The bike's own records, in a tab of their own. Layout rules are in DESIGN.md 10.
+
+- **Garage:** the bike (name, photo, last stored odometer and when it was read), then Fuel, Service, Documents and Costs boxes with a summary each. Nothing here talks to the bike; the odometer is the value the app already stores.
+- **Fuel and Service:** the Fuel log with its two segments, import and export.
+- **Documents:** the list by expiry date with the days left and a status: Valid, Expiring soon (30 days or less) or Expired (from the day after the expiry date). Rows offer to add a PUC or insurance while there is none. Archived documents are in a section that starts closed.
+- **Document:** details, scans, Edit, Renew (new expiry date, cost and notes; the old document is archived, its number is not carried over) and Delete (with its scans, after a confirmation).
+- **Scans:** from the camera, Photos or Files. Shown after Face ID, Touch ID or the passcode, and locked again when Kestrel leaves the screen.
+- **Costs:** total, this year, cost per km, and the split between fuel, service and documents. A document's cost counts on its issue date, or on the day it was added when that is earlier or there is no issue date.
+- **Demo data** (Developer mode's mock bike; demo mode is in 3.9.3): fuel, service and documents live in an in-memory store and are never saved.
 
 ---
 
@@ -328,14 +441,18 @@ Pages switched with the Digital Crown:
 | Pinned places | Phase 2 | Auto parked spot, custom pins, Go to navigate |
 | iCloud sync | Phase 2 | Rider's own private iCloud via SwiftData + CloudKit |
 | Live Activity | Phase 2 | Lock screen and Dynamic Island, riding and navigating modes |
-| Widgets and control | Phase 2 | Parked bike, riding stats, Navigate Home |
+| Ride recorded notification | Phase 2, built | Local notification when a ride was saved in the background; a tap opens the ride |
+| Widgets and controls | Phase 2, built | Parked place, fuel, sortie and directions on the home and lock screen; Go Home, Sortie, Parked bike and Pin here controls |
 | Call alerts on cluster | Phase 2 | Limited by iOS (see plan's open questions) |
 | Apple Watch app | Phase 3 | Haptic turn cues, bike data, stats, parked compass |
 | Heart rate | Phase 3 | From the Watch workout session, per ride average, max and chart |
-| Fuel log | Later | Fuelly-style fill-up tracking tailored to the RTR 200 4V, Fuelly CSV export |
+| Fuel log | Phase 2, built | Fill-up tracking for the RTR 200 4V, economy statistics, computed range, CSV export |
+| Garage | Phase 2, built | Fuel, service, documents and costs in one tab |
+| Documents | Phase 2, built | Expiry dates, reminders, locked scans and renewals |
+| Service reminders | Phase 2, built | From the rider's own intervals and the stored odometer |
 | Riding analysis | Later | Rev-matching precision, shift quality, launch and cornering analysis, depending on the bike's data rate |
 
-Out of scope: SOS and crash alert, multiple bikes, TVS community and shop, App Store release.
+Out of scope: SOS and crash alert, choosing between bikes (the records are prepared for it), TVS community and shop.
 
 ---
 
