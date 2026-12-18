@@ -37,7 +37,7 @@ a:focus-visible{outline:2px solid var(--bone);outline-offset:3px;border-radius:6
 .device::after{content:"";position:absolute;background:var(--island);border-radius:20px}
 .land{border-radius:5.86%/12.73%;box-shadow:0 0 0 10px var(--frame),0 0 0 11px var(--frame-edge)}
 .land::after{left:1.15%;top:50%;width:3.87%;height:28.64%;transform:translateY(-50%)}
-.phone{width:300px;border-radius:17.33%/8.39%}
+.phone{width:300px;border-radius:17.33%/7.98%}
 .phone::after{left:50%;top:0;margin-top:2.5%;width:28.64%;aspect-ratio:126/37;transform:translateX(-50%)}
 .watch{width:208px;margin:10px;border-radius:19.23%/16.13%;box-shadow:none;outline:7px solid var(--frame);outline-offset:6px}
 .watch::after{content:none}
