@@ -44,5 +44,5 @@ Background modes: Bluetooth (the bike connection), location (recording and guida
 ## Contact
 
 - Name: PLACEHOLDER
-- Email: PLACEHOLDER
+- Email: kestrel@aatish.io
 - Phone: PLACEHOLDER
