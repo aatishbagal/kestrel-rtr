@@ -10,8 +10,8 @@ Kestrel is a native iOS app for the TVS Apache RTR 200 4V motorcycle. It connect
 
 **Kestrel is an unofficial, independent project. It is not affiliated with, endorsed by, or connected to TVS Motor Company.** See [Trademarks](#trademarks).
 
-- Website: PLACEHOLDER: website URL
-- TestFlight: PLACEHOLDER: TestFlight public link
+- Website: [kestrel.aatish.io](https://kestrel.aatish.io)
+- TestFlight: coming soon
 
 ## Status
 
@@ -25,7 +25,7 @@ Pre-release. Kestrel has been tested on one bike, the author's own. Expect rough
 | Phone | iPhone with iOS 26.0 or later |
 | Watch (optional) | Apple Watch with watchOS 26.0 or later |
 
-Other models, model years and cluster versions are untested. The cluster protocol was worked out for interoperability, and [docs/PROTOCOL.md](docs/PROTOCOL.md) marks which details were checked on the bike and which were not. If you try Kestrel on another bike, a [compatibility report](.github/ISSUE_TEMPLATE/compatibility_report.md) helps.
+The RTR 160 4V uses the same Bluetooth cluster, so Kestrel is meant for it too, but it has not been tested on one. Other models, model years and cluster versions are untested. The cluster protocol was worked out for interoperability, and [docs/PROTOCOL.md](docs/PROTOCOL.md) marks which details were checked on the bike and which were not. If you try Kestrel on another bike, a [compatibility report](.github/ISSUE_TEMPLATE/compatibility_report.md) helps.
 
 ## Features
 
@@ -93,7 +93,7 @@ Rides, places, the bike and the Garage are stored with SwiftData and synced to t
 
 ## Website
 
-The project website, PLACEHOLDER: website URL, is not live yet. Its source is the [`site/`](site/) folder: one static page with no build step. [docs/SITE.md](docs/SITE.md) explains how to change it and how it is deployed.
+The project website is [kestrel.aatish.io](https://kestrel.aatish.io). Its source is the [`site/`](site/) folder: one static page with no build step. [docs/SITE.md](docs/SITE.md) explains how to change it and how it is deployed.
 
 ## Documentation
 
