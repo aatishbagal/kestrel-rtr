@@ -213,7 +213,7 @@ function siteDash() {
 function siteWatch(kind) {
   const d = DEVICES['46'], inner = d.w - 2 * d.m - 2 * d.pad;
   if (kind === 'nav') return watch(d, false, null, `<div class="box" style="background-image:radial-gradient(circle 240px at 50% 0%, rgba(208,40,48,.35), transparent)">
-      <div style="display:flex;align-items:center;gap:8px">${sym('right', d.arrow)}<div style="display:flex;flex-direction:column;gap:3px"><div class="num" style="font-size:35px">300</div><div class="unit">m</div></div></div>
+      <div style="display:flex;align-items:center;gap:8px">${sym('right', d.arrow)}<div style="display:flex;flex-direction:column;gap:3px"><div class="num" style="font-size:26px">300</div><div class="unit">m</div></div></div>
       <div style="margin-top:8px;font-weight:600;font-size:17px;line-height:1.2">Riverside Avenue</div></div>
       <div style="font-size:14px;color:var(--bone-2);text-align:center">Arrive 9:23 · 8.1 km left</div>`);
   return watch(d, false, { t: 'Connected' }, `
