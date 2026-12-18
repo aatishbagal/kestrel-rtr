@@ -14,6 +14,7 @@ This folder holds screen designs made outside the codebase: the Watch app, iOS w
 | `docs/design/complications/` | Watch face complications |
 | `docs/design/live-activity/` | Live Activity and Dynamic Island |
 | `docs/design/shared/` | Elements and placeholder data used by more than one surface |
+| `docs/design/site/` | The public website |
 
 Each design has its own subfolder, named after the surface in kebab-case:
 
@@ -81,6 +82,7 @@ A design is implemented only after its status is `approved`. Only the owner sets
 | Controls | `widgets/controls/` | implemented | 0.28.0 | v2. Go Home shows no distance. Sortie shows the custom symbol `kestrel.mark` |
 | Live Activity and Dynamic Island | `live-activity/ride-activity/` | not started | — | The app already has this, built without a design here |
 | Watch Smart Stack widget | `watch/smart-stack-widget/` | not started | — | No Watch widget extension yet |
+| Website landing page | `site/landing/` | draft | — | v2, option 2 "Showcase". Built in `site/` (see `docs/SITE.md`), not deployed. The Watch line reads "speed, gear and revs" on the page: the Bike page shows no fuel. Added on the owner's request, outside the mockup: a Home Screen widgets row, the mark without its box in the header and a larger mark above the headline |
 
 ## Changes and superseded designs
 
