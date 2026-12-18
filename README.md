@@ -6,12 +6,33 @@
 
 # Kestrel
 
+> [!NOTE]
+> Kestrel is under active development. Some features are still being built, including navigation and call alerts on the bike's cluster.
+
 Kestrel is a native iOS app for the TVS Apache RTR 200 4V motorcycle. It connects over Bluetooth Low Energy to the bike's instrument cluster, shows what the cluster reports, records rides, keeps a fuel, service and document log, and gives turn by turn navigation on the phone and Apple Watch. It is built only with Apple frameworks: no third-party dependencies, no account, no server and no analytics.
 
 **Kestrel is an unofficial, independent project. It is not affiliated with, endorsed by, or connected to TVS Motor Company.** See [Trademarks](#trademarks).
 
 - Website: [kestrel.aatish.io](https://kestrel.aatish.io)
 - TestFlight: coming soon
+
+## Screenshots
+
+<p align="center">
+  <img src="site/assets/screens/ride.png" alt="Ride screen during a sortie: speed, tachometer, riding mode, RPM, gear, fuel, odometer, time and distance" width="300" align="top">
+  &nbsp;
+  <img src="site/assets/screens/garage.png" alt="Garage: estimated range from the fuel log, the next engine oil service and a document that is expiring soon" width="300" align="top">
+</p>
+<p align="center">
+  <img src="site/assets/screens/dashboard.png" alt="Landscape ride dashboard while navigating: speed, gear, riding mode, the next turn and fuel" width="720">
+</p>
+<p align="center">
+  <img src="site/assets/screens/widget-small.png" alt="Small Home Screen widget: parked place, fuel, Sortie and Directions" width="170">
+  &nbsp;
+  <img src="site/assets/screens/widget-medium.png" alt="Medium Home Screen widget: parked place, fuel, Start sortie and Directions" width="364">
+</p>
+
+Captured in the iOS Simulator in demo mode. Every value is invented.
 
 ## Status
 
