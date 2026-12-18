@@ -15,8 +15,8 @@ Kestrel's code has no third-party dependencies. The Swift packages in `Packages/
 | --- | --- | --- |
 | SF Symbols | Apple, used through the system | Apple's SF Symbols licence terms |
 | `kestrel.mark` custom symbol, Kestrel mark and app icon (`Kestrel/AppIcon.icon`, `Kestrel/Assets.xcassets`, `docs/design/shared/kestrel-mark`, `docs/images/kestrel-icon.png`) | Made for this project | Apache License 2.0, as the rest of the repository |
-| `DeveloperBackground` image | PLACEHOLDER: source to confirm | PLACEHOLDER: licence to confirm |
-| ATSH monogram (`ATSHMark.swift`) | The author's personal mark | PLACEHOLDER: confirm whether it is covered by the repository licence |
+| `DeveloperBackground` image, also `site/assets/atsh-card-bg` | Made by the author | Apache License 2.0 |
+| ATSH monogram (`ATSHMark.swift`, `site/assets/atsh-symbol.svg`) | The author's personal mark | Apache License 2.0 |
 
 The two Kestrel mark SVG files carry an embedded content credentials (C2PA) manifest from the tool used to create them.
 
