@@ -13,6 +13,24 @@ Kestrel is a native iOS app for the TVS Apache RTR 200 4V motorcycle. It connect
 - Website: [kestrel.aatish.io](https://kestrel.aatish.io)
 - TestFlight: coming soon
 
+## Screenshots
+
+<p align="center">
+  <img src="site/assets/screens/ride.png" alt="Ride screen during a sortie: speed, tachometer, riding mode, RPM, gear, fuel, odometer, time and distance" width="300" align="top">
+  &nbsp;
+  <img src="site/assets/screens/garage.png" alt="Garage: estimated range from the fuel log, the next engine oil service and a document that is expiring soon" width="300" align="top">
+</p>
+<p align="center">
+  <img src="site/assets/screens/dashboard.png" alt="Landscape ride dashboard while navigating: speed, gear, riding mode, the next turn and fuel" width="720">
+</p>
+<p align="center">
+  <img src="site/assets/screens/widget-small.png" alt="Small Home Screen widget: parked place, fuel, Sortie and Directions" width="170">
+  &nbsp;
+  <img src="site/assets/screens/widget-medium.png" alt="Medium Home Screen widget: parked place, fuel, Start sortie and Directions" width="364">
+</p>
+
+Captured in the iOS Simulator in demo mode. Every value is invented.
+
 ## Status
 
 Pre-release. Kestrel has been tested on one bike, the author's own. Expect rough edges.
