@@ -5,11 +5,11 @@
 Please report security problems privately, not in a public issue:
 
 - GitHub private vulnerability reporting on this repository (Security tab, Report a vulnerability), or
-- Email: PLACEHOLDER: security contact address
+- Email: [kestrel@aatish.io](mailto:kestrel@aatish.io)
 
 Include what you found, how to reproduce it and which version or commit you used. Leave out personal data, serials and captures from a real bike unless they are needed, and redact them if they are.
 
-You can expect an acknowledgement within PLACEHOLDER: response time. Kestrel is maintained by one person in their spare time; there is no bug bounty.
+Kestrel is maintained by one person; there is no bug bounty.
 
 ## Scope
 
