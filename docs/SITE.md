@@ -46,9 +46,9 @@ The pictures are PNG files with a WebP copy. Each is stored at twice its size on
 
 | File | Shown at | Picture | Source |
 | --- | --- | --- | --- |
-| `assets/screens/dashboard` | 956 × 440 | Landscape ride dashboard while navigating (hero) | Drawn for now; app screenshot once Panchang is installed |
-| `assets/screens/ride` | 300 × 620 | Portrait ride screen | Drawn for now; the screenshot is 300 × 652 |
-| `assets/screens/garage` | 300 wide | Garage boxes: fuel, service, documents | Drawn for now; app screenshot once Panchang is installed |
+| `assets/screens/dashboard` | 956 × 440 | Landscape ride dashboard while navigating (hero) | App screenshot, SF Pro Expanded for now |
+| `assets/screens/ride` | 300 × 652 | Portrait ride screen | App screenshot, SF Pro Expanded for now |
+| `assets/screens/garage` | 300 wide | Garage boxes: fuel, service, documents | App screenshot, SF Pro Expanded for now |
 | `assets/screens/widget-small`, `widget-medium` | 170 × 170, 364 × 170 | Home Screen widget, small and medium | Screenshot from the simulator's home screen |
 | `assets/screens/watch-nav`, `watch-bike` | 208 × 248 | Watch Navigation and Bike pages, 46 mm | Drawn from the Watch mockups: demo mode does not run on the Watch |
 
@@ -75,7 +75,7 @@ The frames go to a work folder (`$TMPDIR/kestrel-site-screens`, or `KESTREL_SCRE
 PICK_DASHBOARD=02 PICK_RIDE=20 site/tools/screenshots/capture.sh --reuse
 ```
 
-`--draft` captures without the font check and changes nothing in `site/`. After the first real capture, set the ride picture to `width="300" height="652"` and the Garage height to what `check.sh` reports.
+`--draft` captures without the font check and changes nothing in `site/`. If the Garage picture comes out a different height, set its `height` to what `check.sh` reports; an odd pixel height cannot be halved, so trim one row first.
 
 #### Drawn pictures
 
@@ -106,7 +106,7 @@ Nothing here is automated, and no CI workflow deploys the site.
 
 ## Going live, in order
 
-1. Replace the drawn iPhone pictures with screenshots from the app (see Pictures): they come from the mockup, which shows a heart-rate tile the app does not have and a different portrait layout.
+1. Optional: take the iPhone pictures again with Panchang in `Kestrel/Fonts/` (see Pictures). The ones on the page are app screenshots taken without it, so their titles and numbers are in SF Pro Expanded.
 2. Merge `dev` to `main` by pull request.
 3. Cloudflare deploys `main`. Check https://kestrel.aatish.io: the page, the 404 page, the favicon and the headers (for example `curl -sI https://kestrel.aatish.io`).
 4. Make the repository public.
