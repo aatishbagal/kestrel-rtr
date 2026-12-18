@@ -37,7 +37,7 @@ done
 # Claims the spec forbids. The page may name TVS only to say it is not affiliated.
 grep -niE 'app ?store|download on the' index.html && fail "mentions the App Store"
 grep -niE 'turn[- ](by[- ]turn|cues?|arrows?|directions?)[^.<]{0,40}(cluster|dash)' index.html && fail "claims turn cues on the cluster"
-grep -niE 'RTR ?(160|180|310)|Apache RR|Ronin|Raider|Jupiter|NTorq|iQube|other (bikes|models|motorcycles)|(any|all|every|most) (TVS|bikes?|motorcycles?)' index.html && fail "claims other bikes"
+grep -niE 'RTR ?(180|310)|Apache RR|Ronin|Raider|Jupiter|NTorq|iQube|other (bikes|models|motorcycles)|(any|all|every|most) (TVS|bikes?|motorcycles?)' index.html && fail "claims other bikes"
 if sed 's/<[^>]*>/ /g' index.html | tr '.' '\n' | grep -iE '\b(affiliated|endorsed|official|partner(ed|ship)?|sponsored|approved|certified|authori[sz]ed)\b' | grep -viE '\b(not|unofficial)\b'; then
   fail "affiliation wording that is not a denial"
 fi

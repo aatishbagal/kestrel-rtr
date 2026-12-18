@@ -16,7 +16,7 @@ Superseded: v1 (the first landing page, never saved to the repo) and website opt
 Every claim on the page comes from the repo `README.md` as of 2026-12-17. When the README changes (TestFlight goes live, turn cues on the cluster ship, more bikes are tested), the copy must change with it. Never claim:
 - an App Store release;
 - turn cues on the cluster (README: not implemented yet);
-- support for bikes other than the RTR 200 4V with the Bluetooth (SmartXonnect) cluster;
+- support for bikes other than the RTR 160 4V and RTR 200 4V with the Bluetooth (SmartXonnect) cluster;
 - any affiliation with TVS Motor Company.
 
 ## Structure and copy
@@ -33,7 +33,7 @@ The page has a header with a Slate background, then a black body. Copy is final 
 | Element | Copy |
 | --- | --- |
 | Headline (h1) | **The ride, at a glance** |
-| Intro | Kestrel is an iPhone and Apple Watch app for the TVS Apache RTR 200 4V. It connects when you switch the ignition on, shows what the cluster reports and records every ride. |
+| Intro | Kestrel is an iPhone and Apple Watch app for the TVS Apache RTR 160/200 4V. It connects when you switch the ignition on, shows what the cluster reports and records every ride. |
 | Buttons | Primary: "Join the TestFlight beta" (only when the link exists, see TestFlight). Secondary: "View on GitHub" |
 | Note | Pre-release, tested on one bike. Unofficial: not affiliated with TVS Motor Company. |
 | Picture | The landscape ride dashboard (layout A) on an iPhone, full width up to 980 px, scaled down to fit narrow screens |
@@ -102,8 +102,8 @@ Panchang loads from Fontshare (`https://api.fontshare.com/v2/css?f[]=panchang@60
 
 ## Meta
 
-- `<title>`: "Kestrel for the RTR 200 4V"
-- `description`: "Kestrel is an unofficial native iPhone and Apple Watch app for the TVS Apache RTR 200 4V. Not affiliated with TVS Motor Company."
+- `<title>`: "Kestrel for the RTR 160/200 4V"
+- `description`: "Kestrel is an unofficial native iPhone and Apple Watch app for the TVS Apache RTR 160/200 4V. Not affiliated with TVS Motor Company."
 - `theme-color`: `#0D0D10`
 - **Not yet designed:** a social preview image (Open Graph). Suggest the hero (headline and dashboard) at 1200 × 630, as a follow-up.
 
