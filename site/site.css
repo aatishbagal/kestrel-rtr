@@ -4,7 +4,9 @@
 --slate-top:#3A3F4D;--slate-mid:#1A1C22;
 --frame:#161617;--frame-edge:#2A2A2C;--island:#0A0A0A;
 --panchang:"Panchang","SF Pro Display",-apple-system,system-ui,sans-serif;
---sf:-apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif}
+--sf:-apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;
+--ease:cubic-bezier(.22,1,.36,1);--white:#fff;--sig-scrim:rgba(0,0,0,.8);--sig-shadow:rgba(0,0,0,.6);
+--sig-08:rgba(255,255,255,.08);--sig-10:rgba(255,255,255,.1);--sig-15:rgba(255,255,255,.15);--sig-25:rgba(255,255,255,.25);--sig-30:rgba(255,255,255,.3);--sig-40:rgba(255,255,255,.4);--sig-60:rgba(255,255,255,.6);--sig-95:rgba(255,255,255,.95)}
 *{box-sizing:border-box;min-width:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
 body{margin:0;background:var(--background);color:var(--bone);font:17px/1.6 var(--sf);overflow-x:clip}
@@ -72,3 +74,30 @@ a:focus-visible{outline:2px solid var(--bone);outline-offset:3px;border-radius:6
 .lost h1{font-size:clamp(32px,5vw,56px);line-height:1.05;margin:0 0 24px}
 @media(max-width:800px){.row,.band{grid-template-columns:1fr}.row.flip .txt{order:0}.pic{order:2}}
 @media(max-width:420px){.phone{width:270px}.facts{grid-template-columns:1fr}}
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.sig-trigger{position:fixed;bottom:2rem;right:2rem;z-index:100}
+.sig-link{display:flex;align-items:center;justify-content:center;padding:0;background:transparent;border:none;cursor:pointer;opacity:.55;transition:opacity .3s ease}
+.sig-icon{display:block;width:36px;height:36px}
+.sig-link:hover,.sig-link:focus-visible{opacity:1}
+.sig-overlay{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;background:var(--sig-scrim);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:0;pointer-events:none;transition:opacity .2s ease}
+.sig-overlay[data-open="true"]{opacity:1;pointer-events:auto;transition-duration:.25s}
+.sig-card{position:relative;width:280px;height:340px;background:var(--island);border:1px solid var(--sig-08);border-radius:24px;box-shadow:0 0 50px 15px var(--sig-shadow);overflow:hidden;opacity:0;transform:scale(.9);transition:opacity .2s ease,transform .2s ease}
+.sig-overlay[data-open="true"] .sig-card{opacity:1;transform:scale(1);transition:opacity .25s var(--ease),transform .25s var(--ease)}
+.sig-card-inner{position:relative;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+.sig-bg{position:absolute;inset:-30px;z-index:0;transition:transform .5s var(--ease)}
+.sig-bg picture,.sig-bg img{width:100%;height:100%}
+.sig-bg img{object-fit:cover;opacity:.5}
+.sig-content{position:relative;z-index:1;width:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--sf);line-height:normal;transition:transform .5s var(--ease)}
+.sig-label{font-size:11px;font-weight:300;letter-spacing:1.5px;color:var(--sig-95);margin-bottom:20px}
+.sig-name{font-size:22px;font-weight:700;letter-spacing:.5px;color:var(--white);margin-bottom:16px}
+.sig-divider{width:40px;height:1px;background:var(--sig-30);margin-bottom:20px}
+.sig-capsule{display:inline-block;padding:10px 20px;border:1px solid var(--sig-40);border-radius:100px;color:var(--white);font-size:14px;font-weight:300;text-decoration:none;background:transparent;transition:background .2s}
+.sig-capsule:hover,.sig-capsule:focus-visible{background:var(--sig-10)}
+.sig-socials{display:flex;align-items:center;justify-content:center;gap:16px;margin-top:16px}
+.sig-icon-link{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--sig-30);border-radius:50%;color:var(--white);background:transparent;transition:background .2s,border-color .2s}
+.sig-icon-link:hover,.sig-icon-link:focus-visible{background:var(--sig-10);border-color:var(--sig-60)}
+.sig-icon-link svg{width:18px;height:18px;fill:currentColor}
+.sig-close{margin-top:24px;padding:10px 24px;border:none;border-radius:100px;background:var(--sig-15);color:var(--white);font-family:var(--sf);font-size:13px;font-weight:300;cursor:pointer;transition:background .2s}
+.sig-close:hover,.sig-close:focus-visible{background:var(--sig-25)}
+@media(max-width:768px){.sig-trigger{bottom:1.5rem;right:1.5rem}}
+@media(prefers-reduced-motion:reduce){.sig-overlay,.sig-card,.sig-bg,.sig-content{transition:none}}
