@@ -6,6 +6,9 @@
 
 # Kestrel
 
+> [!NOTE]
+> Kestrel is under active development. Some features are still being built, including navigation and call alerts on the bike's cluster.
+
 Kestrel is a native iOS app for the TVS Apache RTR 200 4V motorcycle. It connects over Bluetooth Low Energy to the bike's instrument cluster, shows what the cluster reports, records rides, keeps a fuel, service and document log, and gives turn by turn navigation on the phone and Apple Watch. It is built only with Apple frameworks: no third-party dependencies, no account, no server and no analytics.
 
 **Kestrel is an unofficial, independent project. It is not affiliated with, endorsed by, or connected to TVS Motor Company.** See [Trademarks](#trademarks).
