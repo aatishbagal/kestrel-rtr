@@ -226,7 +226,7 @@ Two families only.
 
 Load Panchang with `Font.custom("Panchang-Semibold", size: 28, relativeTo: .largeTitle)` so it scales with Dynamic Type.
 
-**Licence handling:** Panchang's free licence allows embedding in an app but does not clearly allow publishing the font files in a public repo. The files live in a git-ignored `Fonts/` folder; the README tells builders to download them from Fontshare. If the files are missing, fall back to `Font.system(size:weight:).width(.expanded)` (SF Pro Expanded), which keeps a similar wide feel.
+**Licence handling:** Panchang's licence (ITF Free Font License 2.0) allows embedding in an app but not publishing the font files in a public repo. The files live in a git-ignored `Fonts/` folder; the README tells builders to download them from Fontshare. If the files are missing, fall back to `Font.system(size:weight:).width(.expanded)` (SF Pro Expanded), which keeps a similar wide feel.
 
 Numbers use Panchang even inside SF Pro sentences only when they are the headline value of a box. Units next to big numbers are SF Pro, 13 pt, BoneSecondary.
 

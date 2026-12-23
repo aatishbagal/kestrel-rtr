@@ -15,6 +15,7 @@ Kestrel is a native iOS app for the TVS Apache RTR 200 4V motorcycle. It connect
 
 - Website: [kestrel.aatish.io](https://kestrel.aatish.io)
 - TestFlight: coming soon
+- Privacy: [privacy policy](https://kestrel.aatish.io/privacy)
 
 ## Screenshots
 
@@ -114,7 +115,7 @@ Rides, places, the bike and the Garage are stored with SwiftData and synced to t
 
 ## Website
 
-The project website is [kestrel.aatish.io](https://kestrel.aatish.io). Its source is the [`site/`](site/) folder: one static page with no build step. [docs/SITE.md](docs/SITE.md) explains how to change it and how it is deployed.
+The project website is [kestrel.aatish.io](https://kestrel.aatish.io). Its source is the [`site/`](site/) folder: static pages with no build step. [docs/SITE.md](docs/SITE.md) explains how to change it and how it is deployed.
 
 ## Documentation
 
