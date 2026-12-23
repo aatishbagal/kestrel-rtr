@@ -6,7 +6,7 @@ Kestrel's code has no third-party dependencies. The Swift packages in `Packages/
 
 | Font | Use | Source | Licence | In this repository |
 | --- | --- | --- | --- | --- |
-| Panchang (Semibold) | Titles and large numbers | [Fontshare](https://www.fontshare.com/fonts/panchang) | Fontshare's licence, which does not allow the font files to be published here | No. `Kestrel/Fonts/` is git-ignored; without the file the app uses SF Pro Expanded |
+| Panchang (Semibold) | Titles and large numbers | [Fontshare](https://www.fontshare.com/fonts/panchang) | [ITF Free Font License 2.0](https://www.fontshare.com/licenses/itf-ffl): free to use and embed in apps, no credit required; the font files may not be changed or published here | No. `Kestrel/Fonts/` is git-ignored; without the file the app uses SF Pro Expanded |
 | SF Pro | All other text | Apple, part of iOS and watchOS | Apple's terms for system fonts | No, provided by the system |
 
 ## Icons and images

@@ -1,6 +1,6 @@
 # Website
 
-The website is one static page for kestrel.aatish.io. Its source is the `site/` folder of this repository; Cloudflare Pages serves that folder as it is, with no build step. The design is in [`docs/design/site/landing/`](design/site/landing/): `spec.md` holds the copy and the rules, `mockup.html` the layout.
+The website is one static page for kestrel.aatish.io, plus the privacy policy at kestrel.aatish.io/privacy. Its source is the `site/` folder of this repository; Cloudflare Pages serves that folder as it is, with no build step. The design is in [`docs/design/site/landing/`](design/site/landing/): `spec.md` holds the copy and the rules, `mockup.html` the layout.
 
 ## What is in `site/`
 
@@ -8,6 +8,7 @@ The website is one static page for kestrel.aatish.io. Its source is the `site/` 
 | --- | --- |
 | `index.html` | The page. Copy, structure and the one script (the `SITE` settings) |
 | `site.css` | All styles. Colours are custom properties at the top |
+| `privacy.html` | The privacy policy. Cloudflare serves it at `/privacy` |
 | `404.html` | The page Cloudflare shows for an unknown address |
 | `_headers` | Cloudflare Pages headers: security, Content-Security-Policy, caching |
 | `robots.txt`, `sitemap.xml` | For search engines |
@@ -26,6 +27,10 @@ The page loads one thing from outside: the Fontshare stylesheet for Panchang. Th
 ### The copy follows the README
 
 Every claim on the page comes from the repository's `README.md`. When the README changes (TestFlight goes live, more bikes are tested, turn cues on the cluster ship), the page changes with it, and `docs/design/site/landing/spec.md` is updated first. The page must never claim an App Store release, turn cues on the cluster, support for other bikes, or any affiliation with TVS Motor Company; `check.sh` looks for these.
+
+### The privacy policy
+
+`site/privacy.html` describes what the app really does. When a change adds a permission, a kind of stored data, an outside service or a new record sent to the bike, update it and its "Last updated" date in the same pull request. App Store Connect needs its address, `https://kestrel.aatish.io/privacy`. In the local preview open `/privacy.html`; the address without `.html` works only on Cloudflare.
 
 ### The TestFlight link
 

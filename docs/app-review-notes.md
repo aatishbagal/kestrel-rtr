@@ -4,7 +4,7 @@ Draft text for App Store Connect. Replace the placeholders before submitting; ke
 
 ## What Kestrel is
 
-Kestrel is a companion app for the TVS Apache RTR 200 4V motorcycle. It connects over Bluetooth Low Energy to the bike's own instrument cluster, shows what the bike reports (speed, RPM, gear, fuel level, odometer, riding mode), records rides, keeps a fuel, service and document log, and gives turn by turn navigation that the cluster can also show.
+Kestrel is a companion app for the TVS Apache RTR 200 4V motorcycle. It connects over Bluetooth Low Energy to the bike's own instrument cluster, shows what the bike reports (speed, RPM, gear, fuel level, odometer, riding mode), records rides, keeps a fuel, service and document log, and gives turn by turn navigation on the phone and Apple Watch.
 
 It is an independent project, not affiliated with or endorsed by TVS Motor Company. There is no account, no sign-in, no purchase and no server of ours. Records are stored on the phone and in the user's private iCloud.
 
@@ -40,6 +40,10 @@ Demo mode does not use Bluetooth and asks for no permission. Its data is made ag
 | Health, on Apple Watch | When a ride starts with the Watch app open | Runs a workout so that the Watch stays awake for turn cues. Discarded at the end, nothing is saved to Health |
 
 Background modes: Bluetooth (the bike connection), location (recording and guidance) and remote notifications (iCloud sync of the user's own records; Kestrel sends no push notifications).
+
+## Privacy policy
+
+https://kestrel.aatish.io/privacy
 
 ## Contact
 

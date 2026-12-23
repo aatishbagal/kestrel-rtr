@@ -9,7 +9,7 @@ fix=0; [ "${1:-}" = "--fix" ] && fix=1
 fails=0
 fail() { echo "FAIL  $*"; fails=$((fails + 1)); }
 ok() { echo "ok    $*"; }
-pages="index.html 404.html"
+pages="index.html privacy.html 404.html"
 
 script_hash() {
   { printf '\n'; sed -n '/^<script>$/,/^<\/script>$/{/^<script>$/d;/^<\/script>$/d;p;}' "$1"; } | openssl dgst -sha256 -binary | openssl base64
@@ -30,7 +30,7 @@ if [ $fix = 1 ]; then
   echo "fixed  CSP hash and asset stamps"
 fi
 
-for f in index.html 404.html site.css robots.txt sitemap.xml _headers; do
+for f in index.html privacy.html 404.html site.css robots.txt sitemap.xml _headers; do
   [ -f "$f" ] || fail "missing $f"
 done
 
@@ -43,6 +43,8 @@ if sed 's/<[^>]*>/ /g' index.html | tr '.' '\n' | grep -iE '\b(affiliated|endors
 fi
 grep -q 'not affiliated with, endorsed by, or connected to TVS Motor Company' index.html || fail "footer disclaimer missing"
 grep -q 'not affiliated with TVS Motor Company' index.html || fail "hero note missing"
+grep -q 'href="/privacy"' index.html || fail "footer link to the privacy policy missing"
+grep -qE 'Last updated [0-9]{1,2} [A-Z][a-z]+ 20[0-9]{2}' privacy.html || fail "privacy.html: date missing"
 
 # No TVS logo or brand artwork.
 find assets -iname '*tvs*' -o -iname '*apache*' -o -iname '*smartxonnect*' -o -iname '*logo*' | grep . && fail "brand artwork in assets"
@@ -72,7 +74,7 @@ for p in $pages; do
   grep -oE '<img\b[^>]*>' "$p" | grep -vE '\balt="' && fail "$p: img without alt"
   grep -oE '<img\b[^>]*>' "$p" | grep -vE '\bwidth="[0-9]+"[^>]*\bheight="[0-9]+"|\bheight="[0-9]+"[^>]*\bwidth="[0-9]+"' && fail "$p: img without width and height"
 done
-[ "$(grep -c '<h1\b' index.html)" = 1 ] || fail "index.html must have exactly one h1"
+for p in $pages; do [ "$(grep -c '<h1\b' "$p")" = 1 ] || fail "$p must have exactly one h1"; done
 
 # Settings object and the TestFlight fallback.
 grep -qE "^  testflight: '[^']*'," index.html || fail "SITE.testflight missing"

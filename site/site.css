@@ -72,6 +72,16 @@ a:focus-visible{outline:2px solid var(--bone);outline-offset:3px;border-radius:6
 .foot a{display:inline-flex;align-items:center;min-height:44px;color:var(--bone-2)}
 .lost{padding:clamp(56px,10vw,120px) 0 0;text-align:center}
 .lost h1{font-size:clamp(32px,5vw,56px);line-height:1.05;margin:0 0 24px}
+.doc-head{padding-bottom:clamp(32px,5vw,56px)}
+.doc{max-width:720px;margin:0 auto}
+.doc h1{font-size:clamp(28px,5vw,52px);line-height:1.05;margin:clamp(28px,5vw,56px) 0 12px}
+.doc .note{margin:0;font-size:14px;color:var(--bone-header)}
+.doc h2{font-size:21px;line-height:1.3;margin:40px 0 10px}
+.doc p,.doc li{color:var(--bone-header)}
+.doc p{margin:0 0 12px}
+.doc ul{margin:0 0 12px;padding-left:20px}
+.doc li{margin:8px 0}
+.doc b{color:var(--bone)}
 @media(max-width:800px){.row,.band{grid-template-columns:1fr}.row.flip .txt{order:0}.pic{order:2}}
 @media(max-width:420px){.phone{width:270px}.facts{grid-template-columns:1fr}}
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}

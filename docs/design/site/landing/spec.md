@@ -61,7 +61,7 @@ Two `Box`-coloured bands with 32 px corners, each with text on the left and smal
 
 ### 5. Footer
 
-"Kestrel is unofficial and not affiliated with, endorsed by, or connected to TVS Motor Company. TVS, Apache, RTR and SmartXonnect are trademarks of their respective owners. Screens show sample data." On the right: "GitHub · Apache License 2.0".
+"Kestrel is unofficial and not affiliated with, endorsed by, or connected to TVS Motor Company. TVS, Apache, RTR and SmartXonnect are trademarks of their respective owners. Screens show sample data." On the right: "Privacy · GitHub · Apache License 2.0". "Privacy" opens the privacy policy at `/privacy` (`site/privacy.html`), a plain text page in the same colours.
 
 ## TestFlight
 
@@ -90,7 +90,7 @@ The page reads one setting, `SITE.testflight`, at the top of its script. While i
 
 ## Fonts
 
-Panchang loads from Fontshare (`https://api.fontshare.com/v2/css?f[]=panchang@600&display=swap`). **Check** that the Fontshare licence covers use on a website; the README already says the font files cannot be published in the repository. The fallback is the system sans with `font-stretch: expanded`.
+Panchang loads from Fontshare (`https://api.fontshare.com/v2/css?f[]=panchang@600&display=swap`). Checked 2026-12-22: the ITF Free Font License 2.0 allows use on websites; the font files still cannot be published in the repository. The fallback is the system sans with `font-stretch: expanded`.
 
 ## Behaviour
 
