@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AboutView: View {
     private static let repositoryURL = URL(string: "https://github.com/aatishbagal/kestrel-rtr")!
+    private static let privacyPolicyURL = URL(string: "https://kestrel.aatish.io/privacy")!
 
     @Environment(DeveloperMode.self) private var developerMode: DeveloperMode?
     @AppStorage(SettingsKeys.haptics) private var isHapticsEnabled = true
@@ -46,22 +47,11 @@ struct AboutView: View {
                 }
                 .kestrelBox()
 
-                Link(destination: Self.repositoryURL) {
-                    HStack {
-                        Text("Source code on GitHub")
-                            .font(.kestrelLabel)
-                        Spacer(minLength: 8)
-                        Image(systemName: "arrow.up.right")
-                            .font(.kestrelMeta.weight(.semibold))
-                            .foregroundStyle(Color.boneTertiary)
-                            .accessibilityHidden(true)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
-                    .kestrelBox()
-                }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens github.com in Safari")
+                ExternalLinkRow(title: "Source code on GitHub", destination: Self.repositoryURL)
+                    .accessibilityHint("Opens github.com in Safari")
+
+                ExternalLinkRow(title: "Privacy policy", destination: Self.privacyPolicyURL)
+                    .accessibilityHint("Opens kestrel.aatish.io in Safari")
 
                 Button {
                     showDeveloperCard($isDeveloperCardPresented)
@@ -129,6 +119,29 @@ struct AboutView: View {
         let version = info?["CFBundleShortVersionString"] as? String ?? "—"
         let build = info?["CFBundleVersion"] as? String ?? "—"
         return "Version \(version) (\(build))"
+    }
+}
+
+private struct ExternalLinkRow: View {
+    let title: String
+    let destination: URL
+
+    var body: some View {
+        Link(destination: destination) {
+            HStack {
+                Text(title)
+                    .font(.kestrelLabel)
+                Spacer(minLength: 8)
+                Image(systemName: "arrow.up.right")
+                    .font(.kestrelMeta.weight(.semibold))
+                    .foregroundStyle(Color.boneTertiary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+            .kestrelBox()
+        }
+        .buttonStyle(.plain)
     }
 }
 

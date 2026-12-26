@@ -284,7 +284,7 @@ Grouped dark boxes, no divider lines:
 - **Notifications:** Ride recorded, Document reminders and Service reminders (toggles, on by default), Allowed by iOS (status), and Allow notifications or Open Settings when needed (3.17).
 - **General:** Haptics (toggle), Appearance (Dark / Follow system), Apple Watch.
 - **Try without a bike:** Demo mode (toggle, 3.9.3), visible without Developer mode.
-- **More:** About and licences (includes the TVS disclaimer, the source code link, About Developer, which opens the developer card (3.9.1), and font credits).
+- **More:** About and licences (includes the TVS disclaimer, the source code link, the privacy policy link, About Developer, which opens the developer card (3.9.1), and font credits).
 - **Developer** (only in Developer mode, 3.9.2): Developer mode (toggle), Use demo data (toggle) and Developer tools (3.10).
 - **Pull reveal:** pulling past the bottom of Settings traces the developer's ATSH monogram, which fills in when the pull completes; once the fill has finished a small "aatish.io" fades in under it. Both disappear when the finger lets go.
 
