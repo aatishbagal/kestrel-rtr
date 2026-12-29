@@ -20,6 +20,17 @@ struct ThemeTests {
     }
 
     @Test
+    func theExtensionReadsTheSavedTypefaceAndSFProOtherwise() throws {
+        let shared = try defaults()
+        #expect(SharedTypeface.load(from: shared) == .system)
+        #expect(SharedTypeface.load(from: nil) == .system)
+        SharedTypeface.save(.panchang, to: shared)
+        #expect(SharedTypeface.load(from: shared) == .panchang)
+        shared.set("addedLater", forKey: SharedTypeface.key)
+        #expect(SharedTypeface.load(from: shared) == .system)
+    }
+
+    @Test
     func anUnknownThemeDecodesToRed() throws {
         let themes = try JSONDecoder().decode([Theme].self, from: Data(#"["slate", "red", "addedLater"]"#.utf8))
         #expect(themes == [.slate, .red, .red])

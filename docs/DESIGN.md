@@ -109,7 +109,7 @@ Dashboard-style screens (Home, the ride screen) fill the screen with big boxes o
 
 - **Grid:** three columns with a 12 pt gap. One unit is a third of the content width minus the gaps (`BentoGrid`). Boxes are a square (1 × 1), wide (2 × 1), tall (1 × 2), full width, or two half-height boxes stacked in one unit.
 - **Stat box** (`StatBox`): big Panchang number in the top-left corner, its unit beside it (or under it when it doesn't fit), and the title in the bottom-left corner as a caption in BoneSecondary. Two-digit values sit in square boxes; longer values get wide boxes.
-- **Compact stat box** (`CompactStatBox`): half-height, title on the left, 22 pt Panchang value on the right.
+- **Compact stat box** (`CompactStatBox`): half-height, title on the left, 22 pt Panchang value on the right (32 pt for RPM and Gear on a short phone's ride screen).
 - **Section titles** such as "Lifetime" and "Pinned" sit on the background above their boxes, never inside a box. They use the section title style (see Typography), with a BoneTertiary chevron when the group is tappable.
 - **Home's order:** bike box, fuel gauge, Range and Efficiency, Pinned, Start sortie, Lifetime. Start sortie shows only when no ride is active.
 - **Primary actions** sit at the very bottom of the screen or content. Home is the exception: Start sortie sits above Lifetime, which is only a summary.
@@ -190,9 +190,16 @@ Glow placement: `.top` for hero numbers, `.bottomLeading` for the ride speedomet
 
 Two families only.
 
+**Title font.** Titles and big numbers have a choice of two typefaces in Settings > General: **SF Pro Expanded** (the default) and **Panchang**. Where this document says Panchang for a title or number, it means the chosen one, at the same size and weight.
+
+- **In views:** use the `kestrel…` display fonts in `Font+Kestrel.swift`. They read `CurrentTypeface`, so a change shows at once.
+- **Fit:** Panchang is the wider of the two. Check new layouts with both.
+- **Dynamic Type:** Panchang grows with the text size; SF Pro Expanded keeps its size.
+- **Where it applies:** the app, the share image, the Live Activity (from its next update), the home screen widget and the Watch. The choice is stored on the phone (`ThemeStore`) and is not synced.
+
 | Family | Used for |
 | --- | --- |
-| **Panchang** (Indian Type Foundry, via Fontshare) | Screen titles, section titles in caps, and the big numbers inside boxes |
+| **SF Pro Expanded** (system) or **Panchang** (Indian Type Foundry, via Fontshare) | Screen titles, section titles in caps, and the big numbers inside boxes |
 | **SF Pro** (system) | Everything else: labels, body, buttons, lists, settings |
 
 ### Scale
@@ -226,7 +233,7 @@ Two families only.
 
 Load Panchang with `Font.custom("Panchang-Semibold", size: 28, relativeTo: .largeTitle)` so it scales with Dynamic Type.
 
-**Licence handling:** Panchang's licence (ITF Free Font License 2.0) allows embedding in an app but not publishing the font files in a public repo. The files live in a git-ignored `Fonts/` folder; the README tells builders to download them from Fontshare. If the files are missing, fall back to `Font.system(size:weight:).width(.expanded)` (SF Pro Expanded), which keeps a similar wide feel.
+**Licence handling:** Panchang's licence (ITF Free Font License 2.0) allows embedding in an app but not publishing the font files in a public repo. The files live in a git-ignored `Fonts/` folder; the README tells builders to download them from Fontshare. If the files are missing, Kestrel uses SF Pro Expanded and hides the Title font setting.
 
 Numbers use Panchang even inside SF Pro sentences only when they are the headline value of a box. Units next to big numbers are SF Pro, 13 pt, BoneSecondary.
 
@@ -419,7 +426,7 @@ The Watch patterns for each cue are defined in one place, `WatchHapticPattern` i
 - **Estimated range card** (`FuelRangeCard`): the screen's one glow box (`.top`). A caption "Estimated range", the number in Panchang at 44 pt with "km" in the meta size, the basis line in the secondary label size ("From your last full fill and the bike's odometer, 8 tanks of data", or "recorded rides"), and `BoneSecondary` captions: the reserve and uncounted top-ups when they apply, and always "A computed estimate, not a bike reading. The fuel bars on the dash are the bike's own reading." Without an estimate the number is "—" with a line on what to add. While the bike is live and has sent its fuel level, the `FuelGauge` sits below under the caption "Bike's own reading", with the gauge's own freshness caption.
 - **Statistics:** `StatBox` tiles on the bento grid, one unit tall: Overall economy (wide) and Last tank; Cost per km and Spent this month (wide); Best tank and Worst tank, half the width each. The tiles grow with Dynamic Type and unknown values show "—". From two valid tanks, a box holds "Economy per tank, km/l": a Swift Chart with a Bone line and points, styled as in Charts below.
 - **Fill-up box** (`FuelFillRow`): a list-row box (22 pt). Date with "Full tank" or "Partial" in the meta size; litres and cost as Panchang tile numbers; odometer and brand in `BoneSecondary`; then the tank's economy, with the average speed of the rides recorded in it, when the tank is valid. Tapping edits it.
-- **Costs** (`CostsSection`): `StatBox` tiles on the bento grid, one unit tall, shown on both segments only when a record has a cost: Total spent (wide) and This year; Cost per km, all costs, and two stacked `CompactStatBox` rows, "Fuel, 80%" and "Service, 20%", with their amounts (wide). "Documents, 5%" is a third, full-width row once a document has a cost. In compact height the totals are one row and the categories another, as tall as their text; at accessibility text sizes every tile has its own line. Money uses the currency setting.
+- **Costs** (`CostsSection`): `StatBox` tiles on the bento grid, one unit tall, shown on both segments only when a record has a cost: Total spent (wide) and This year, in whole currency units because its tile is narrow; Cost per km, all costs, and two stacked `CompactStatBox` rows, "Fuel, 80%" and "Service, 20%", with their amounts (wide). "Documents, 5%" is a third, full-width row once a document has a cost. In compact height the totals are one row and the categories another, as tall as their text; at accessibility text sizes every tile has its own line. Money uses the currency setting.
 - **Empty:** one dark box, "No fill-ups yet", with how to add the first.
 - **Demo data** (demo mode, and Developer mode's mock bike): a `BoneSecondary` line under the title says the log is demo data and not kept.
 - Fuel colours are only Bone, `BoneSecondary`, `Box` and `BoxRaised`; red appears only as the card's glow and the gauge's lowest bar.
@@ -524,7 +531,7 @@ The designs are in `docs/design/widgets/`: `home-screen/`, `lock-screen/` and `c
 - [ ] Black background, content in flat boxes, no borders or dividers
 - [ ] All text Bone (or Ink on light boxes); no pure white, no red text
 - [ ] Colour only as an inner glow from `kestrelGlow`, at most two boxes; check both themes
-- [ ] Titles and big numbers in Panchang; everything else SF Pro
+- [ ] Titles and big numbers in the display fonts, checked with SF Pro Expanded and Panchang; everything else SF Pro
 - [ ] Icons are SF Symbols only; no emoji
 - [ ] Status as plain text; no dots
 - [ ] System components used and left to style themselves (glass, toggles, sheets)

@@ -15,7 +15,7 @@ Terms used below:
 - **Glow box**: dark box with a soft red (#D02830) radial glow inside.
 - **Light box**: Bone fill (#DAD8D4), black text; the main action on a screen.
 - **Chip**: small `BoxRaised` (#2C2C2E) tile inside a box.
-- **Panchang**: font for titles and big numbers. Everything else is SF Pro.
+- **Panchang**: stands for the title font, used for titles and big numbers: SF Pro Expanded, or Panchang when chosen in Settings. Everything else is SF Pro.
 
 ---
 
@@ -199,7 +199,7 @@ The Home tab always shows this layout. It is a bento grid of big boxes in differ
 
 - **Mark:** the Kestrel mark (Bone wings, red beak), centred above the header.
 - **Pull reveal:** pulling past the bottom of Home reveals a larger mark that opens like wings from the centre out, with rising haptic taps. When it is fully open, with the final hard tap, the app switches between the Red and Slate colour themes. The mark disappears when the finger lets go.
-- **Header:** the bike's name (default "RTR 200 4V", changed in Settings) in Panchang, with status text on the right ("Connected", "Connecting" or "Disconnected").
+- **Header:** the bike's name (default "RTR 200 4V", changed in Settings) in Panchang, on one line that shrinks to fit, with status text on the right ("Connected", "Connecting" or "Disconnected").
 - **Notification card:** offers the ride recorded notification once (3.17). Gone for good after **Turn on** or a dismissal.
 - **Bike box:** a full-width glow box, glowing from the bottom, with the odometer and the bike's top and average ride speeds. Unknown values show "—".
 - **Fuel gauge:** a box with the bike's fuel bars once the bike has sent them. Tapping it opens the Fuel log in the Garage tab.
@@ -225,7 +225,7 @@ A full-screen cover with no tab bar.
 - **Ends:** an auto-detected ride ends two minutes after the bike disconnects or three minutes after GPS shows it standing still, and is saved as ending at the disconnect or stop; or with the end slider, after which it does not restart until the next connection. A sortie ends only with the end slider.
 - **Short rides that end on their own:** an auto-detected ride under 100 m that ends because the bike disconnected or stopped moving is held rather than saved or dropped. The next time the app is open and in the foreground, an alert asks: "Your 40 m ride from 8:46 PM ended when your bike disconnected. Save it anyway or discard it?" ("ended when you stopped moving" for a stop). The options are **Save anyway**, **Discard ride** and **Decide later**. Decide later asks again the next time the app opens. Discard ride can be undone for 8 seconds from the bottom accessory.
 
-Layout, top to bottom, all on one screen:
+Layout, top to bottom, all on one screen (`RideViewLayout`; it scrolls only when very large text does not fit):
 - **Header:**
   - A round minimise button (`chevron.down`) that returns to the tabs and shows the bottom accessory.
   - "Ride detected" or "Sortie", with "Recording since 8:46" below it.
@@ -234,6 +234,7 @@ Layout, top to bottom, all on one screen:
 - **RPM and Gear:**
   - A wide RPM box: 5200 in Panchang, number only.
   - A square Gear box: 3 (N in neutral).
+  - On short phones such as the iPhone SE, both are half-height and the tachometer is lower. On all but the tallest phones both step aside while the end-ride confirmation is open; short phones hide the fuel and odometer row then too.
 - **Navigate, Time and Distance:**
   - A square **Navigate** light box with a large `location.fill` arrow and the label "Navigate".
   - Beside it, two half-height boxes: **Time** 12:41 and **Distance** 5.2 km (metres under 1 km, e.g. 340 m).
@@ -282,7 +283,7 @@ Grouped dark boxes, no divider lines:
 - **Documents:** Lock document scans (toggle, on by default; turning it off needs Face ID, Touch ID or the passcode).
 - **Navigation:** Voice guidance (toggle), Avoid tolls (toggle), Avoid highways (toggle), Units (Kilometres).
 - **Notifications:** Ride recorded, Document reminders and Service reminders (toggles, on by default), Allowed by iOS (status), and Allow notifications or Open Settings when needed (3.17).
-- **General:** Haptics (toggle), Appearance (Dark / Follow system), Apple Watch.
+- **General:** Haptics (toggle), Appearance (Dark / Follow system), Title font (SF Pro, the default, shown in its expanded width, or Panchang; hidden in builds without the Panchang file), Apple Watch.
 - **Try without a bike:** Demo mode (toggle, 3.9.3), visible without Developer mode.
 - **More:** About and licences (includes the TVS disclaimer, the source code link, the privacy policy link, About Developer, which opens the developer card (3.9.1), and font credits).
 - **Developer** (only in Developer mode, 3.9.2): Developer mode (toggle), Use demo data (toggle) and Developer tools (3.10).

@@ -2,14 +2,16 @@ import Observation
 import RideActivity
 import SwiftUI
 
-// The chosen colour theme, stored on this device only. Every themed glow follows `glow`, so all of them change together.
+// The chosen colour theme and title typeface, stored on this device only. Every themed glow follows `glow`, so all of them change together.
 @MainActor
 @Observable
 final class ThemeStore {
     private(set) var theme: Theme
     private(set) var glow: ThemeGlow
+    private(set) var typeface: DisplayTypeface
 
     @ObservationIgnored var onChange: () -> Void = {}
+    @ObservationIgnored var onTypefaceChange: () -> Void = {}
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let shared: UserDefaults?
     @ObservationIgnored private let switchesInstantly: () -> Bool
@@ -26,6 +28,13 @@ final class ThemeStore {
         self.theme = theme
         glow = ThemeGlow(theme: theme)
         SharedTheme.save(theme, to: shared)
+        let typeface = Self.storedTypeface(in: defaults)
+        self.typeface = typeface
+        SharedTypeface.save(typeface, to: shared)
+    }
+
+    static func storedTypeface(in defaults: UserDefaults) -> DisplayTypeface {
+        defaults.string(forKey: SettingsKeys.displayTypeface).flatMap(DisplayTypeface.init(rawValue:)) ?? .system
     }
 
     static func stored(in defaults: UserDefaults) -> Theme {
@@ -38,6 +47,14 @@ final class ThemeStore {
         defaults.set(theme.rawValue, forKey: SettingsKeys.colorTheme)
         SharedTheme.save(theme, to: shared)
         onChange()
+    }
+
+    func select(_ typeface: DisplayTypeface) {
+        guard typeface != self.typeface else { return }
+        self.typeface = typeface
+        defaults.set(typeface.rawValue, forKey: SettingsKeys.displayTypeface)
+        SharedTypeface.save(typeface, to: shared)
+        onTypefaceChange()
     }
 }
 
@@ -52,6 +69,10 @@ private struct ThemedRoot: ViewModifier {
     @Environment(ThemeStore.self) private var store: ThemeStore?
 
     func body(content: Content) -> some View {
-        content.environment(\.themeGlow, store?.glow ?? ThemeGlow(theme: .red))
+        content
+            .environment(\.themeGlow, store?.glow ?? ThemeGlow(theme: .red))
+            .onChange(of: store?.typeface ?? .system, initial: true) { _, typeface in
+                CurrentTypeface.shared.typeface = typeface
+            }
     }
 }

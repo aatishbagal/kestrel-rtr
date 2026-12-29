@@ -104,7 +104,7 @@ Without `Config/Local.xcconfig` the project still builds for the simulator, with
 
 ### Fonts
 
-Kestrel uses [Panchang](https://www.fontshare.com/fonts/panchang) for titles and large numbers. Its licence does not allow the font files to be published in this repository, so download Panchang from Fontshare and copy `Panchang-Semibold.otf` into `Kestrel/Fonts/` (the folder is git-ignored). Without it the app builds and runs with SF Pro Expanded in its place.
+Titles and large numbers use SF Pro Expanded, or [Panchang](https://www.fontshare.com/fonts/panchang) when it is chosen in Settings. Panchang's licence does not allow the font files to be published in this repository. To include it, download it from Fontshare and copy `Panchang-Semibold.otf` into `Kestrel/Fonts/`, `KestrelLiveActivity/Fonts/` and `KestrelWatch Watch App/Fonts/` (git-ignored). Without it the app builds and runs, and the setting is hidden.
 
 ### iCloud sync
 

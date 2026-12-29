@@ -41,6 +41,31 @@ private func freshDefaults() throws -> UserDefaults {
         store.toggle()
         #expect(store.glow == ThemeGlow(theme: .slate, animation: nil))
     }
+
+    @Test func startsWithSFProAndKeepsTheChosenTypeface() throws {
+        let defaults = try freshDefaults()
+        let shared = try freshDefaults()
+        let store = ThemeStore(defaults: defaults, shared: shared)
+        var changes = 0
+        store.onTypefaceChange = { changes += 1 }
+        #expect(store.typeface == .system)
+
+        store.select(.panchang)
+        store.select(.panchang)
+        #expect(changes == 1)
+        #expect(SharedTypeface.load(from: shared) == .panchang)
+        #expect(ThemeStore(defaults: defaults, shared: shared).typeface == .panchang)
+        #expect(store.theme == .red)
+    }
+
+    @Test func theDisplayFontFollowsTheTypeface() {
+        let current = CurrentTypeface()
+        #expect(current.value == .system)
+        current.typeface = .panchang
+        #expect(current.value == .panchang)
+        current.source = { .system }
+        #expect(current.value == .system)
+    }
 }
 
 @MainActor

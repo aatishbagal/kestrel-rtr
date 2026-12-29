@@ -169,6 +169,7 @@ private func rideSortie(on services: AppServices, seconds: Int) {
         let demo = session.services
         rideSortie(on: demo, seconds: 60)
         demo.theme.toggle()
+        demo.theme.select(.panchang)
         demo.modelContainer.mainContext.insert(FuelFill(litres: 5, odometerKm: 6_300))
         try demo.modelContainer.mainContext.save()
         session.scenePhaseChanged(to: .background)
@@ -183,6 +184,7 @@ private func rideSortie(on services: AppServices, seconds: Int) {
         #expect(try real.fetchCount(FetchDescriptor<Place>()) == 0)
         #expect(harness.widgets.load() == snapshot)
         #expect(harness.sharedTheme.string(forKey: SharedTheme.key) == theme)
+        #expect(SharedTypeface.load(from: harness.sharedTheme) == .system)
         #expect(harness.watch.sent.count + harness.watch.contexts.count == watchMessages)
         #expect(harness.activities.starts == 0)
         #expect(harness.notifications.posted.isEmpty)

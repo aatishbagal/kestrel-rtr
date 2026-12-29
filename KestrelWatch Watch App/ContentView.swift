@@ -33,6 +33,9 @@ struct ContentView: View {
         .containerBackground(Color.background, for: .tabView)
         .background(Color.background)
         .environment(\.themeGlow, ThemeGlow(theme: model.state.theme))
+        .onChange(of: model.state.typeface, initial: true) { _, typeface in
+            CurrentTypeface.shared.typeface = typeface
+        }
         .onChange(of: model.state.mode.isRideActive) { _, isActive in
             if isActive {
                 page = .navigation

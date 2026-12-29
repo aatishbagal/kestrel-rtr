@@ -8,6 +8,7 @@ struct RideDetailView: View {
     private struct ShareContent: Equatable {
         let name: String
         let slateAmount: Double
+        let typeface: DisplayTypeface
     }
 
     let ride: Ride
@@ -49,10 +50,12 @@ struct RideDetailView: View {
                     GearShiftChartView(shifts: shifts)
                 }
             }
+            // Takes the screen's width rather than the boxes', which start out wider than a small phone.
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
             .padding(.horizontal, 16)
             .padding(.bottom, 16)
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width - 32 } action: { width = $0 }
         .background(Color.background)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -63,7 +66,7 @@ struct RideDetailView: View {
                 menu
             }
         }
-        .task(id: ShareContent(name: ride.name, slateAmount: themeGlow.slateAmount)) {
+        .task(id: ShareContent(name: ride.name, slateAmount: themeGlow.slateAmount, typeface: CurrentTypeface.shared.value)) {
             if !isLoaded {
                 load()
             }

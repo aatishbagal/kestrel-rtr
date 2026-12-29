@@ -57,7 +57,7 @@ struct CostsSection: View {
             HStack(spacing: BentoGrid.spacing) {
                 StatBox(title: "Total spent", value: FuelText.money(summary.total, code: currencyCode), numberSize: 32)
                     .frame(width: grid.span(2))
-                StatBox(title: "This year", value: FuelText.money(summary.thisYear, code: currencyCode), numberSize: 22)
+                StatBox(title: "This year", value: FuelText.roundedMoney(summary.thisYear, code: currencyCode), numberSize: 22)
                     .frame(width: grid.unit)
             }
             .frame(height: tileHeight)

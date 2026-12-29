@@ -39,9 +39,9 @@ nonisolated enum LandscapeTokens {
 
 extension Font {
     static func kestrelRideHeroLandscape(speedKmh: Int?, gridWidth: CGFloat) -> Font {
-        panchang(size: LandscapeTokens.rideHero(speedKmh: speedKmh, gridWidth: gridWidth), relativeTo: .largeTitle)
+        kestrelDisplay(size: LandscapeTokens.rideHero(speedKmh: speedKmh, gridWidth: gridWidth), relativeTo: .largeTitle)
     }
 
-    static let kestrelRideGearLandscape = panchang(size: LandscapeTokens.rideGear, relativeTo: .largeTitle)
-    static let kestrelRideGearChipLandscape = panchang(size: LandscapeTokens.rideGearChip, relativeTo: .largeTitle)
+    static var kestrelRideGearLandscape: Font { kestrelDisplay(size: LandscapeTokens.rideGear, relativeTo: .largeTitle) }
+    static var kestrelRideGearChipLandscape: Font { kestrelDisplay(size: LandscapeTokens.rideGearChip, relativeTo: .largeTitle) }
 }

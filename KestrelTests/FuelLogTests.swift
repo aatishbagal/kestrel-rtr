@@ -96,4 +96,10 @@ private let now = Date(timeIntervalSince1970: 1_900_000_000)
         #expect(FuelText.editable(1234.5, places: 1, locale: Locale(identifier: "en_US")) == "1234.5")
         #expect(FuelEntry.number("1234,5") == 1234.5)
     }
+
+    @Test func roundedMoneyDropsTheDecimals() {
+        #expect(FuelText.roundedMoney(8900.4, code: "INR") == 8900.formatted(.currency(code: "INR").precision(.fractionLength(0))))
+        #expect(!FuelText.roundedMoney(8.75, code: "INR").contains("75"))
+        #expect(FuelText.roundedMoney(nil, code: "INR") == "—")
+    }
 }
