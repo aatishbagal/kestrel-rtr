@@ -282,6 +282,9 @@ extension AppServices {
         theme.onChange = { [weak widgetSnapshots] in
             widgetSnapshots?.themeChanged()
         }
+        theme.onTypefaceChange = { [weak widgetSnapshots] in
+            widgetSnapshots?.typefaceChanged()
+        }
         widgetActions.onRecordingChanged = { [weak widgetSnapshots] in
             widgetSnapshots?.refresh()
         }

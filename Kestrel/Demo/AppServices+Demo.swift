@@ -8,7 +8,7 @@ extension AppServices {
     static let demoDefaultsName = "io.aatish.kestrel.demo"
 
     // How the app looks and feels carries over; everything else starts at its default.
-    private static let carriedOverSettings = [SettingsKeys.appearance, SettingsKeys.colorTheme, SettingsKeys.haptics]
+    private static let carriedOverSettings = [SettingsKeys.appearance, SettingsKeys.colorTheme, SettingsKeys.displayTypeface, SettingsKeys.haptics]
 
     static func demo(copyingLookFrom rider: UserDefaults = .standard, defaultsName: String = demoDefaultsName) throws -> AppServices {
         let defaults = UserDefaults(suiteName: defaultsName) ?? UserDefaults()

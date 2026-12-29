@@ -3,16 +3,41 @@ import BikeProtocol
 import RideActivity
 import SwiftUI
 
+// What the portrait ride screen shrinks or leaves out so that the end-ride control always stays on screen.
+nonisolated struct RideViewLayout: Equatable {
+    static let compactHeight: CGFloat = 700
+    static let fullConfirmationHeight: CGFloat = 820
+
+    let isCompact: Bool
+    let showsEngineBoxes: Bool
+    let showsClusterBoxes: Bool
+
+    init(height: CGFloat, isConfirmingEnd: Bool) {
+        isCompact = height < Self.compactHeight
+        showsEngineBoxes = !isConfirmingEnd || height >= Self.fullConfirmationHeight
+        showsClusterBoxes = !(isCompact && isConfirmingEnd)
+    }
+
+    // The least height the speedometer asks for; it takes all that is left over. Inside a scroll view it would
+    // otherwise ask for its full-size number and push the end-ride control off a small screen.
+    var speedometerIdealHeight: CGFloat {
+        isCompact ? 114 : 146
+    }
+}
+
 struct RideView: View {
     let session: RideRecordingService
     // Leaves the ride screen for the Navigate tab; the ride keeps recording.
     var openNavigate: () -> Void = {}
 
     @State private var width: CGFloat = 370
+    @State private var height: CGFloat = 760
     @State private var isConfirmingEnd = false
 
     @Environment(\.isDemoMode) private var isDemoMode
     @Environment(BikeConnectionManager.self) private var connection: BikeConnectionManager?
+
+    @ScaledMetric(relativeTo: .caption) private var compactRowHeight: CGFloat = 64
 
     // The mode strip's height at the capped text size plus a small gap above it.
     @ScaledMetric(relativeTo: .caption) private var modeStripRoom: CGFloat = 28
@@ -22,15 +47,33 @@ struct RideView: View {
     }
 
     var body: some View {
-        let grid = BentoGrid(width: width)
+        // Everything fits without scrolling except at the largest text sizes.
+        ScrollView {
+            boxes
+                .frame(minWidth: 0, maxWidth: .infinity)
+                .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 8)
+                .frame(minHeight: height)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .scrollIndicators(.hidden)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        .background(Color.background)
+    }
 
-        VStack(spacing: BentoGrid.spacing) {
+    private var boxes: some View {
+        let grid = BentoGrid(width: width)
+        let layout = RideViewLayout(height: height, isConfirmingEnd: isConfirmingEnd)
+
+        return VStack(spacing: BentoGrid.spacing) {
             header
 
-            Speedometer(speedKmh: telemetry?.speedKmh, rpm: telemetry?.rpm)
+            Speedometer(speedKmh: telemetry?.speedKmh, rpm: telemetry?.rpm, isCompact: layout.isCompact)
+                .frame(idealHeight: layout.speedometerIdealHeight, maxHeight: .infinity)
                 // Room for the mode strip on both sides keeps the speed and tachometer centred where they
-                // were, and on short screens the speed shrinks rather than running under the strip.
-                .padding(.vertical, ridingMode == nil ? 0 : modeStripRoom)
+                // were. Short screens have room only on the strip's own side.
+                .padding(layout.isCompact ? .bottom : .vertical, ridingMode == nil ? 0 : modeStripRoom)
                 .frame(maxHeight: .infinity)
                 .overlay(alignment: .bottom) {
                     RidingModeStrip(mode: ridingMode)
@@ -38,16 +81,12 @@ struct RideView: View {
                 .kestrelBox(glow: .bottomLeading, glowIntensity: glowIntensity)
                 .animation(.smooth(duration: 0.6), value: glowIntensity)
 
-            HStack(spacing: BentoGrid.spacing) {
-                StatBox(title: "RPM", value: telemetry.map { String($0.rpm) } ?? "—")
-                    .frame(width: grid.span(2), height: grid.unit)
-                    .animation(.snappy, value: telemetry?.rpm)
-                StatBox(title: "Gear", value: gearText)
-                    .frame(width: grid.unit, height: grid.unit)
-                    .animation(.snappy, value: gearText)
+            if layout.showsEngineBoxes {
+                engineBoxes(grid: grid, isCompact: layout.isCompact)
+                    .transition(.opacity)
             }
 
-            if fuel != nil || !clusterTiles.isEmpty {
+            if layout.showsClusterBoxes, fuel != nil || !clusterTiles.isEmpty {
                 HStack(spacing: BentoGrid.spacing) {
                     if let fuel {
                         FuelGauge(reading: fuel)
@@ -112,10 +151,35 @@ struct RideView: View {
                 .transition(.opacity)
             }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
-        .padding(.horizontal, 16)
-        .padding(.bottom, 8)
-        .background(Color.background)
+    }
+
+    @ViewBuilder
+    private func engineBoxes(grid: BentoGrid, isCompact: Bool) -> some View {
+        let rpmText = telemetry.map { String($0.rpm) } ?? "—"
+        HStack(spacing: BentoGrid.spacing) {
+            if isCompact {
+                CompactStatBox(title: "RPM", numberSize: 32) {
+                    Text(rpmText)
+                        .contentTransition(.numericText())
+                }
+                .frame(width: grid.span(2))
+                .animation(.snappy, value: telemetry?.rpm)
+                CompactStatBox(title: "Gear", numberSize: 32) {
+                    Text(gearText)
+                        .contentTransition(.numericText())
+                }
+                .frame(width: grid.unit)
+                .animation(.snappy, value: gearText)
+            } else {
+                StatBox(title: "RPM", value: rpmText)
+                    .frame(width: grid.span(2), height: grid.unit)
+                    .animation(.snappy, value: telemetry?.rpm)
+                StatBox(title: "Gear", value: gearText)
+                    .frame(width: grid.unit, height: grid.unit)
+                    .animation(.snappy, value: gearText)
+            }
+        }
+        .frame(height: isCompact ? compactRowHeight : grid.unit)
     }
 
     private var header: some View {

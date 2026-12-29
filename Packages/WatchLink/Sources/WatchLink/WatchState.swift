@@ -116,6 +116,7 @@ public struct WatchState: Codable, Hashable, Sendable {
     public var navigation: Navigation?
     public var cuesEnabled: Bool
     public var theme: Theme
+    public var typeface: DisplayTypeface
 
     public init(
         version: Int = WatchState.currentVersion,
@@ -129,7 +130,8 @@ public struct WatchState: Codable, Hashable, Sendable {
         rideStart: Date? = nil,
         navigation: Navigation? = nil,
         cuesEnabled: Bool = true,
-        theme: Theme = .red
+        theme: Theme = .red,
+        typeface: DisplayTypeface = .system
     ) {
         self.version = version
         self.sequence = sequence
@@ -143,12 +145,13 @@ public struct WatchState: Codable, Hashable, Sendable {
         self.navigation = navigation
         self.cuesEnabled = cuesEnabled
         self.theme = theme
+        self.typeface = typeface
     }
 
     public static let idle = WatchState(mode: .idle)
 
     private enum CodingKeys: String, CodingKey {
-        case version, sequence, sentAt, mode, bike, speedKmh, gear, rpm, rideStart, navigation, cuesEnabled, theme
+        case version, sequence, sentAt, mode, bike, speedKmh, gear, rpm, rideStart, navigation, cuesEnabled, theme, typeface
     }
 
     public init(from decoder: any Decoder) throws {
@@ -165,6 +168,7 @@ public struct WatchState: Codable, Hashable, Sendable {
         navigation = try? container.decodeIfPresent(Navigation.self, forKey: .navigation)
         cuesEnabled = try container.decodeIfPresent(Bool.self, forKey: .cuesEnabled) ?? true
         theme = try container.decodeIfPresent(Theme.self, forKey: .theme) ?? .red
+        typeface = try container.decodeIfPresent(DisplayTypeface.self, forKey: .typeface) ?? .system
     }
 
     // Whether moving from this state to the next one changes what the Watch must keep if it misses live messages.
@@ -174,6 +178,7 @@ public struct WatchState: Codable, Hashable, Sendable {
             || rideStart != other.rideStart
             || cuesEnabled != other.cuesEnabled
             || theme != other.theme
+            || typeface != other.typeface
             || navigation?.maneuverID != other.navigation?.maneuverID
             || navigation?.status != other.navigation?.status
             || navigation?.arrow != other.navigation?.arrow

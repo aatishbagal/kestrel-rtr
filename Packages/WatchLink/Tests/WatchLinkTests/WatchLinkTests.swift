@@ -324,6 +324,18 @@ struct WatchRuleTests {
         #expect(slate.differsInContext(from: riding))
     }
 
+    @Test func aTypefaceFromAnOlderOrNewerPhoneReadsAsTheDefault() throws {
+        func decoded(_ typeface: String) throws -> WatchState {
+            try JSONDecoder().decode(WatchState.self, from: Data(#"{"version":1,"mode":"idle"\#(typeface)}"#.utf8))
+        }
+        #expect(try decoded("").typeface == .system)
+        #expect(try decoded(#","typeface":"panchang""#).typeface == .panchang)
+        #expect(try decoded(#","typeface":"addedLater""#).typeface == .system)
+        var panchang = riding
+        panchang.typeface = .panchang
+        #expect(panchang.differsInContext(from: riding))
+    }
+
     @Test func staleCuesNeverPlay() {
         let cue = WatchCueMessage(cue: .turnNow(.right), sentAt: now)
         let test = WatchCueMessage(cue: .turnNow(.right), sentAt: now, isTest: true)

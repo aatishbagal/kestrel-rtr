@@ -68,6 +68,11 @@ final class WidgetSnapshotService {
         write(snapshot(at: now), at: now)
     }
 
+    // The typeface is not in the snapshot. Of the widgets, only the home screen one uses it.
+    func typefaceChanged() {
+        reload([.home])
+    }
+
     // A ride can end in the background, and iOS suspends the app soon after. Without a background task the widgets
     // would show the ride as recording until the app is opened again. If that time runs out first, the snapshot is
     // written early: it is the only write that can come before the limit has passed.

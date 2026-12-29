@@ -13,6 +13,7 @@ nonisolated enum RideGaugeSize: Equatable {
 struct Speedometer: View {
     let speedKmh: Int?
     let rpm: Int?
+    var isCompact = false
 
     static let maxSpeedKmh = 140.0
 
@@ -23,7 +24,7 @@ struct Speedometer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 24) {
+        VStack(alignment: .leading, spacing: isCompact ? 12 : 24) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(speedKmh.map(String.init) ?? "—")
                     .font(.kestrelHeroNumber)
@@ -40,7 +41,7 @@ struct Speedometer: View {
             .accessibilityValue(speedKmh.map { "\($0) kilometres per hour" } ?? "Unavailable")
 
             Tachometer(rpm: rpm ?? 0)
-                .frame(height: 72)
+                .frame(height: isCompact ? 52 : 72)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: rpm)
                 .accessibilityHidden(true)
         }

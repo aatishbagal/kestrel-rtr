@@ -73,9 +73,12 @@ struct HomeView: View {
                 .font(.kestrelScreenTitle)
                 .textCase(.uppercase)
                 .foregroundStyle(Color.bone)
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
             Spacer()
             Text(connectionText.title)
                 .font(.kestrelSecondaryLabel)
+                .layoutPriority(1)
                 .foregroundStyle(connectionText.isActive ? Color.bone : Color.boneSecondary)
         }
     }

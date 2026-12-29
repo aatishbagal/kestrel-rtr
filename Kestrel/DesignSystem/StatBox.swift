@@ -60,7 +60,7 @@ struct StatBox: View {
         Text(value)
             .font(.kestrelBoxNumber(size: numberSize))
             .lineLimit(1)
-            .minimumScaleFactor(0.5)
+            .minimumScaleFactor(0.35)
             .contentTransition(.numericText())
     }
 
@@ -76,6 +76,7 @@ struct StatBox: View {
 
 struct CompactStatBox<Value: View>: View {
     let title: String
+    var numberSize: CGFloat = 22
     @ViewBuilder let value: Value
 
     var body: some View {
@@ -85,7 +86,7 @@ struct CompactStatBox<Value: View>: View {
                 .foregroundStyle(Color.boneSecondary)
             Spacer(minLength: 8)
             value
-                .font(.kestrelBoxNumber(size: 22))
+                .font(.kestrelBoxNumber(size: numberSize))
                 .lineLimit(1)
                 .minimumScaleFactor(0.5)
         }

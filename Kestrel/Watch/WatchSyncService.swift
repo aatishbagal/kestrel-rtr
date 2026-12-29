@@ -84,10 +84,14 @@ final class WatchSyncService {
         ThemeStore.stored(in: defaults)
     }
 
+    private var typeface: DisplayTypeface {
+        ThemeStore.storedTypeface(in: defaults)
+    }
+
     // MARK: State
 
     func state(for inputs: Inputs) -> WatchState {
-        guard sendsRides else { return WatchState(mode: .idle, cuesEnabled: cuesEnabled, theme: theme) }
+        guard sendsRides else { return WatchState(mode: .idle, cuesEnabled: cuesEnabled, theme: theme, typeface: typeface) }
         let isConnected = inputs.bike.connection == .connected
         let telemetry = isConnected ? inputs.bike.telemetry : nil
         let mode: WatchState.Mode
@@ -108,7 +112,8 @@ final class WatchSyncService {
             rideStart: isActive ? inputs.rideStart ?? inputs.navigationStart : (mode == .ended ? current.rideStart : nil),
             navigation: mode == .navigating ? inputs.navigation : nil,
             cuesEnabled: cuesEnabled,
-            theme: theme
+            theme: theme,
+            typeface: typeface
         )
     }
 

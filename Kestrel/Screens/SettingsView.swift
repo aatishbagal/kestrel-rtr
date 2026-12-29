@@ -1,4 +1,5 @@
 import BikeKit
+import RideActivity
 import SwiftData
 import SwiftUI
 
@@ -25,6 +26,7 @@ struct SettingsView: View {
     @Environment(WatchSyncService.self) private var watchSync: WatchSyncService?
     @Environment(DeveloperMode.self) private var developerMode: DeveloperMode?
     @Environment(DemoMode.self) private var demoMode: DemoMode?
+    @Environment(ThemeStore.self) private var theme: ThemeStore?
     @Environment(\.isDemoMode) private var isDemoMode
 
     @State private var isConfirmingForget = false
@@ -219,6 +221,25 @@ struct SettingsView: View {
             .sensoryFeedback(trigger: appearance) { _, _ in
                 isHapticsEnabled ? .selection : nil
             }
+            if let theme, Font.isPanchangAvailable {
+                titleFont(theme)
+            }
+        }
+    }
+
+    private func titleFont(_ theme: ThemeStore) -> some View {
+        HStack {
+            Text("Title font")
+                .accessibilityHidden(true)
+            Spacer(minLength: 8)
+            Picker("Title font", selection: Binding { theme.typeface } set: { theme.select($0) }) {
+                Text("SF Pro").tag(DisplayTypeface.system)
+                Text("Panchang").tag(DisplayTypeface.panchang)
+            }
+        }
+        .settingsRowHeight()
+        .sensoryFeedback(trigger: theme.typeface) { _, _ in
+            isHapticsEnabled ? .selection : nil
         }
     }
 

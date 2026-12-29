@@ -28,6 +28,11 @@ nonisolated enum FuelText {
         amount.map { $0.formatted(.currency(code: code)) } ?? "—"
     }
 
+    // For tiles too narrow for the decimals.
+    static func roundedMoney(_ amount: Double?, code: String) -> String {
+        amount.map { $0.formatted(.currency(code: code).precision(.fractionLength(0))) } ?? "—"
+    }
+
     // For a text field: the phone's decimal mark and no grouping.
     static func editable(_ value: Double, places: Int, locale: Locale = .current) -> String {
         value

@@ -136,6 +136,15 @@ struct WatchSyncServiceTests {
         #expect(service.state(for: riding()).theme == .slate)
     }
 
+    @Test func theTypefaceReachesTheWatchWithAndWithoutRides() {
+        service.update(riding(), at: start)
+        defaults.set(DisplayTypeface.panchang.rawValue, forKey: SettingsKeys.displayTypeface)
+        service.update(riding(), at: start.addingTimeInterval(1))
+        #expect(host.contexts.map(\.typeface) == [.system, .panchang])
+        defaults.set(false, forKey: SettingsKeys.watchSendsRides)
+        #expect(service.state(for: riding()).typeface == .panchang)
+    }
+
     @Test func gearIsUnknownOrNeutral() {
         #expect(service.state(for: riding(telemetry(gear: nil))).gear == nil)
         #expect(service.state(for: riding(telemetry(gear: .neutral))).gear == WatchState.neutralGear)
